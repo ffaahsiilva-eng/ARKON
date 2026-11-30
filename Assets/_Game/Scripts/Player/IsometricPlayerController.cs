@@ -1,0 +1,319 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Survival2D.Core;
+using Survival2D.Enemies;
+
+namespace Survival2D.Player
+{
+    /// <summary>
+    /// Isometric action-RPG player controller matching the movement, dash, and mouse-aim feel of the reference video.
+    /// </summary>
+    [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
+    public class IsometricPlayerController : MonoBehaviour
+    {
+        [Header("Movement")]
+        [SerializeField] private float moveSpeed = 6.2f;
+        [SerializeField] private float rotationSpeed = 24f;
+
+        [Header("Dash & Stamina")]
+        [SerializeField] private float dashSpeed = 20f;
+        [SerializeField] private float dashDuration = 0.16f;
+        [SerializeField] private float dashCooldown = 0.25f;
+        [SerializeField] private float maxStamina = 100f;
+        [SerializeField] private float dashStaminaCost = 50f;
+        [SerializeField] private float staminaRegenRate = 45f;
+        [SerializeField] private TrailRenderer dashTrail;
+
+        private Rigidbody rb;
+        private Camera mainCamera;
+        private Health playerHealth;
+        private MonsterProceduralAnimator heroAnim;
+        private Animator heroAnimator;
+        private Renderer[] heroRenderers;
+        private MaterialPropertyBlock flashMpb;
+        private float hitFlashTimer;
+        private int lastHealth = -1;
+
+        private static readonly int SpeedHash = Animator.StringToHash("Speed");
+        private static readonly int DashHash = Animator.StringToHash("Dash");
+        private static readonly int HitHash = Animator.StringToHash("Hit");
+        private static readonly int DieHash = Animator.StringToHash("Die");
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+
+        private Vector3 moveInput;
+        private bool isDashing;
+        private bool isDead;
+        private float dashTimer;
+        private float dashCooldownTimer;
+        private float currentStamina;
+        private Vector3 dashDirection;
+
+        // Camera rotated 45° around Y: W -> (+X,+Z), D -> (+X,-Z)
+        private static readonly Vector3 IsoForward = new Vector3(1f, 0f, 1f).normalized;
+        private static readonly Vector3 IsoRight   = new Vector3(1f, 0f, -1f).normalized;
+
+        public Vector3 MoveInput => moveInput;
+        public bool IsDashing => isDashing;
+        public float StaminaNormalized => maxStamina > 0f ? currentStamina / maxStamina : 1f;
+        public float StaminaPercent => Mathf.RoundToInt(StaminaNormalized * 100f);
+
+        private void Awake()
+        {
+            rb = GetComponent<Rigidbody>();
+            rb.useGravity = true;
+            rb.constraints = RigidbodyConstraints.FreezeRotation;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            currentStamina = maxStamina;
+            mainCamera = Camera.main;
+
+            playerHealth = GetComponent<Health>();
+            heroAnim = GetComponentInChildren<MonsterProceduralAnimator>();
+            RefreshHeroVisualRefs();
+        }
+
+        private void RefreshHeroVisualRefs()
+        {
+            heroAnimator = GetComponentInChildren<Animator>();
+            if (heroAnimator != null)
+            {
+                heroAnimator.applyRootMotion = false;
+                heroAnimator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+                heroRenderers = heroAnimator.GetComponentsInChildren<Renderer>(true);
+            }
+            else if (heroAnim != null)
+            {
+                heroRenderers = heroAnim.GetComponentsInChildren<Renderer>(true);
+            }
+        }
+
+        private void Start()
+        {
+            if (playerHealth != null)
+            {
+                lastHealth = playerHealth.CurrentHealth;
+                playerHealth.onHealthChanged.AddListener(OnPlayerHealthChanged);
+                playerHealth.onDeath.AddListener(OnPlayerDeath);
+                playerHealth.SetDestroyOnDeath(false);
+            }
+        }
+
+        private void Update()
+        {
+            if (isDead) return;
+
+            ReadMoveInput();
+            HandleDash();
+            HandleFacing();
+
+            if (heroAnimator == null && heroAnim == null)
+            {
+                RefreshHeroVisualRefs();
+            }
+
+            if (heroAnimator != null && rb != null)
+            {
+                Vector3 v = rb.linearVelocity;
+                float horizSpeed = new Vector2(v.x, v.z).magnitude;
+                heroAnimator.SetFloat(SpeedHash, horizSpeed, 0.08f, Time.deltaTime);
+            }
+
+            if (hitFlashTimer > 0f)
+            {
+                hitFlashTimer -= Time.deltaTime;
+                if (hitFlashTimer <= 0f)
+                {
+                    ClearHitFlash();
+                }
+            }
+
+            dashCooldownTimer = Mathf.Max(0f, dashCooldownTimer - Time.deltaTime);
+            if (!isDashing && currentStamina < maxStamina)
+            {
+                currentStamina = Mathf.Min(maxStamina, currentStamina + staminaRegenRate * Time.deltaTime);
+            }
+        }
+
+        private void OnPlayerHealthChanged(int current, int max)
+        {
+            if (isDead) return;
+
+            if (lastHealth >= 0 && current < lastHealth)
+            {
+                if (heroAnimator == null && heroAnim == null) RefreshHeroVisualRefs();
+                heroAnimator?.SetTrigger(HitHash);
+                if (heroAnim != null)
+                {
+                    heroAnim.TriggerHit(true);
+                }
+                else
+                {
+                    ApplyHitFlash();
+                }
+            }
+            lastHealth = current;
+        }
+
+        private void OnPlayerDeath()
+        {
+            if (isDead) return;
+            isDead = true;
+
+            if (heroAnimator == null && heroAnim == null) RefreshHeroVisualRefs();
+            heroAnimator?.SetTrigger(DieHash);
+
+            if (rb != null)
+            {
+                rb.linearVelocity = Vector3.zero;
+            }
+            if (dashTrail != null) dashTrail.emitting = false;
+
+            StartCoroutine(DeathGameOverRoutine());
+        }
+
+        private System.Collections.IEnumerator DeathGameOverRoutine()
+        {
+            yield return new WaitForSeconds(2.4f);
+            Survival2D.Core.GameManager.Instance?.TriggerGameOver();
+        }
+
+        private void ApplyHitFlash()
+        {
+            if (heroRenderers == null || heroRenderers.Length == 0) return;
+            if (flashMpb == null) flashMpb = new MaterialPropertyBlock();
+
+            flashMpb.SetColor(BaseColorId, new Color(1.6f, 0.35f, 0.35f, 1f));
+            flashMpb.SetColor(EmissionColorId, new Color(0.95f, 0.12f, 0.12f, 1f));
+            for (int i = 0; i < heroRenderers.Length; i++)
+            {
+                if (heroRenderers[i] != null) heroRenderers[i].SetPropertyBlock(flashMpb);
+            }
+            hitFlashTimer = 0.14f;
+        }
+
+        private void ClearHitFlash()
+        {
+            if (heroRenderers == null) return;
+            for (int i = 0; i < heroRenderers.Length; i++)
+            {
+                if (heroRenderers[i] != null) heroRenderers[i].SetPropertyBlock(null);
+            }
+        }
+
+        private void FixedUpdate()
+        {
+            if (isDead)
+            {
+                rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+                return;
+            }
+
+            if (isDashing)
+            {
+                dashTimer -= Time.fixedDeltaTime;
+                rb.linearVelocity = new Vector3(dashDirection.x * dashSpeed, rb.linearVelocity.y, dashDirection.z * dashSpeed);
+                if (dashTimer <= 0f)
+                {
+                    isDashing = false;
+                    if (dashTrail != null) dashTrail.emitting = false;
+                }
+                return;
+            }
+
+            rb.linearVelocity = new Vector3(moveInput.x * moveSpeed, rb.linearVelocity.y, moveInput.z * moveSpeed);
+        }
+
+        private void ReadMoveInput()
+        {
+            if (isDashing) return;
+
+            Vector2 rawInput = Vector2.zero;
+            if (Keyboard.current != null)
+            {
+                if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed) rawInput.y += 1f;
+                if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed) rawInput.y -= 1f;
+                if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed) rawInput.x += 1f;
+                if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed) rawInput.x -= 1f;
+            }
+            if (Gamepad.current != null && rawInput == Vector2.zero)
+            {
+                rawInput = Gamepad.current.leftStick.ReadValue();
+            }
+
+            rawInput = rawInput.normalized;
+            moveInput = IsoForward * rawInput.y + IsoRight * rawInput.x;
+            if (moveInput.sqrMagnitude > 1f) moveInput.Normalize();
+        }
+
+        private void HandleDash()
+        {
+            bool dashPressed = false;
+            if (Keyboard.current != null)
+            {
+                dashPressed = Keyboard.current.leftShiftKey.wasPressedThisFrame || Keyboard.current.spaceKey.wasPressedThisFrame;
+            }
+            if (Gamepad.current != null && !dashPressed)
+            {
+                dashPressed = Gamepad.current.buttonSouth.wasPressedThisFrame;
+            }
+
+            if (dashPressed && !isDashing && dashCooldownTimer <= 0f && currentStamina >= dashStaminaCost)
+            {
+                currentStamina -= dashStaminaCost;
+                dashDirection = moveInput.sqrMagnitude > 0.01f ? moveInput : transform.forward;
+                dashDirection.y = 0f;
+                dashDirection.Normalize();
+
+                isDashing = true;
+                dashTimer = dashDuration;
+                dashCooldownTimer = dashCooldown;
+                if (heroAnimator == null) RefreshHeroVisualRefs();
+                heroAnimator?.SetTrigger(DashHash);
+
+                if (dashTrail != null) dashTrail.emitting = true;
+            }
+        }
+
+        private void HandleFacing()
+        {
+            if (mainCamera == null) { mainCamera = Camera.main; return; }
+
+            if (TryGetMouseAimDirection(transform, mainCamera, out Vector3 aimDir, 1.15f))
+            {
+                Quaternion targetRot = Quaternion.LookRotation(aimDir, Vector3.up);
+                transform.rotation = targetRot;
+                if (rb != null) rb.rotation = targetRot;
+            }
+            else if (moveInput.sqrMagnitude > 0.01f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(new Vector3(moveInput.x, 0f, moveInput.z), Vector3.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, rotationSpeed * Time.deltaTime);
+                if (rb != null) rb.rotation = transform.rotation;
+            }
+        }
+
+        public static bool TryGetMouseAimDirection(Transform targetTransform, Camera cam, out Vector3 aimDir, float heightOffset = 0.85f)
+        {
+            aimDir = targetTransform.forward;
+            if (cam == null || Mouse.current == null) return false;
+
+            Vector2 screenPos = Mouse.current.position.ReadValue();
+            Ray ray = cam.ScreenPointToRay(new Vector3(screenPos.x, screenPos.y, 0f));
+            Plane aimPlane = new Plane(Vector3.up, targetTransform.position + Vector3.up * heightOffset);
+            if (aimPlane.Raycast(ray, out float enter))
+            {
+                Vector3 hitPoint = ray.GetPoint(enter);
+                Vector3 dir = hitPoint - targetTransform.position;
+                dir.y = 0f;
+                if (dir.sqrMagnitude > 0.001f)
+                {
+                    aimDir = dir.normalized;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public void SetDashTrail(TrailRenderer trail) => dashTrail = trail;
+    }
+}

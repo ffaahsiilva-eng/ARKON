@@ -1,0 +1,106 @@
+using System;
+using System.Collections;
+using UnityEngine;
+using UnityEngine.Events;
+
+namespace Survival2D.Core
+{
+    public class Health : MonoBehaviour
+    {
+        [Header("Health Settings")]
+        [SerializeField] private int maxHealth = 100;
+        [SerializeField] private float invulnerabilityDuration = 0.15f;
+        [SerializeField] private bool destroyOnDeath = true;
+
+        [Header("Damage Visual Feedback")]
+        [SerializeField] private SpriteRenderer targetRenderer;
+        [SerializeField] private Color damageFlashColor = Color.red;
+
+        public UnityEvent<int, int> onHealthChanged;
+        public UnityEvent onDeath;
+
+        private int currentHealth;
+        private bool isInvulnerable;
+        private Color originalColor;
+        private Coroutine flashCoroutine;
+
+        public int CurrentHealth => currentHealth;
+        public int MaxHealth => maxHealth;
+        public bool IsDead => currentHealth <= 0;
+
+        private void Awake()
+        {
+            currentHealth = maxHealth;
+            if (targetRenderer == null)
+            {
+                targetRenderer = GetComponentInChildren<SpriteRenderer>();
+            }
+
+            if (targetRenderer != null)
+            {
+                originalColor = targetRenderer.color;
+            }
+        }
+
+        private void Start()
+        {
+            onHealthChanged?.Invoke(currentHealth, maxHealth);
+        }
+
+        public void TakeDamage(int damage)
+        {
+            if (IsDead || isInvulnerable) return;
+
+            currentHealth = Mathf.Max(0, currentHealth - damage);
+            onHealthChanged?.Invoke(currentHealth, maxHealth);
+
+            if (targetRenderer != null && gameObject.activeInHierarchy)
+            {
+                if (flashCoroutine != null) StopCoroutine(flashCoroutine);
+                flashCoroutine = StartCoroutine(FlashRoutine());
+            }
+
+            if (currentHealth <= 0)
+            {
+                Die();
+            }
+            else if (invulnerabilityDuration > 0f)
+            {
+                StartCoroutine(InvulnerabilityRoutine());
+            }
+        }
+
+        public void Heal(int amount)
+        {
+            if (IsDead) return;
+
+            currentHealth = Mathf.Min(maxHealth, currentHealth + amount);
+            onHealthChanged?.Invoke(currentHealth, maxHealth);
+        }
+
+        private void Die()
+        {
+            onDeath?.Invoke();
+            if (destroyOnDeath)
+            {
+                Destroy(gameObject);
+            }
+        }
+
+        public void SetDestroyOnDeath(bool val) => destroyOnDeath = val;
+
+        private IEnumerator FlashRoutine()
+        {
+            targetRenderer.color = damageFlashColor;
+            yield return new WaitForSeconds(0.08f);
+            targetRenderer.color = originalColor;
+        }
+
+        private IEnumerator InvulnerabilityRoutine()
+        {
+            isInvulnerable = true;
+            yield return new WaitForSeconds(invulnerabilityDuration);
+            isInvulnerable = false;
+        }
+    }
+}
