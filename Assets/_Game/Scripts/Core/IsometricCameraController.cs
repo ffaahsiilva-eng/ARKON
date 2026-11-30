@@ -24,7 +24,7 @@ namespace Survival2D.Core
         [SerializeField] private bool useOrthographic = true;
         [SerializeField] private float initialZoom = 8.5f;
         [SerializeField] private float minZoom = 4.0f;
-        [SerializeField] private float maxZoom = 15.0f;
+        [SerializeField] private float maxZoom = 18.5f;
         [SerializeField] private float zoomStep = 0.85f;
         [SerializeField] private float zoomSmoothSpeed = 10f;
         [SerializeField] private float fieldOfView = 35f;
@@ -138,7 +138,7 @@ namespace Survival2D.Core
             cam.orthographicSize = currentZoom;
             cam.fieldOfView = fieldOfView;
             cam.nearClipPlane = 0.1f;
-            cam.farClipPlane = 150f;
+            cam.farClipPlane = 200f;
         }
 
         public void SetTarget(Transform t)
