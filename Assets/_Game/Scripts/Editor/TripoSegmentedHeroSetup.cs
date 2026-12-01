@@ -22,7 +22,7 @@ namespace Survival2D.Editor
         private const string MatDir = "Assets/_Game/Materials/TripoHeroSeg";
         private const string HeroCtrlPath = "Assets/_Game/Animations/HeroAnimator.controller";
         private const string ScenePath = "Assets/_Game/Scenes/HadesStyle.unity";
-        private const string PrefKey = "Survival2D_TripoRiggedHero_v4";
+        private const string PrefKey = "Survival2D_TripoRiggedHero_v5";
 
         // 19 Humanoid bone names matching Unity HumanTrait
         private static readonly string[] BoneNames =
@@ -258,18 +258,17 @@ namespace Survival2D.Editor
 
             Object.DestroyImmediate(tempRoot);
 
-            // Build real Humanoid Avatar and attach Animator with HeroAnimator.controller
+            // Build real Humanoid Avatar asset and attach direct 19-bone SegmentedCharacterAnimator
+            // (Avoids two-handed Mixamo retargeting crushing the broad trench-coat shoulders!)
             Avatar humanAvatar = BuildAndSaveHumanoidAvatar(rigRoot, bones);
-            var animator = rigRoot.AddComponent<Animator>();
-            animator.avatar = humanAvatar;
-            animator.applyRootMotion = false;
-            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
-
-            var heroCtrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(HeroCtrlPath);
-            if (heroCtrl != null)
-            {
-                animator.runtimeAnimatorController = heroCtrl;
-            }
+            var segAnim = rigRoot.AddComponent<Survival2D.Player.SegmentedCharacterAnimator>();
+            segAnim.SetSkeletonBones(
+                bones[0], bones[1], bones[2], bones[4],
+                bones[6], bones[7],
+                bones[10], bones[11], bones[12],
+                bones[13], bones[14],
+                bones[16], bones[17]
+            );
 
             // Attach Player_Sword.glb RIGHT-SIDE UP in RightHand bone (bones[12])
             AttachSwordToRightHand(bones[12], toonShader);
@@ -398,19 +397,19 @@ namespace Survival2D.Editor
             }
 
             // Main Coat / Torso / Sleeves (tripo_part_2)
-            // Left sleeve vertices (p.x < -0.20)
-            if (p.x < -0.20f && p.y > 1.05f)
+            // Left sleeve vertices (above coat skirt hem!)
+            if (p.x < -0.22f && p.y > 1.36f)
             {
-                float sleeveBlend = Mathf.InverseLerp(-0.20f, -0.34f, p.x);
+                float sleeveBlend = Mathf.InverseLerp(-0.22f, -0.36f, p.x);
                 BoneWeight armW = WeightToChain(p, bp, 5, 6, 7, 8, 0.24f);
                 BoneWeight torsoW = WeightToChain(p, bp, 0, 1, 2, -1, 0.30f);
                 return BlendWeights(torsoW, armW, sleeveBlend);
             }
 
-            // Right sleeve vertices (p.x > 0.20)
-            if (p.x > 0.20f && p.y > 1.05f)
+            // Right sleeve vertices (above coat skirt hem!)
+            if (p.x > 0.22f && p.y > 1.36f)
             {
-                float sleeveBlend = Mathf.InverseLerp(0.20f, 0.34f, p.x);
+                float sleeveBlend = Mathf.InverseLerp(0.22f, 0.36f, p.x);
                 BoneWeight armW = WeightToChain(p, bp, 9, 10, 11, 12, 0.24f);
                 BoneWeight torsoW = WeightToChain(p, bp, 0, 1, 2, -1, 0.30f);
                 return BlendWeights(torsoW, armW, sleeveBlend);

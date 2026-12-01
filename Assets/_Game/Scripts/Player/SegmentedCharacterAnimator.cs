@@ -3,48 +3,50 @@ using UnityEngine;
 namespace Survival2D.Player
 {
     /// <summary>
-    /// Procedural skeletal-pivot animator for segmented Tripo3D character models (such as Player_TripoSeg.glb).
-    /// Drives separate Hip/Leg, Torso, Head, Arm/Weapon, and Body pivots for Idle breathing,
-    /// full leg-swing Running, Dash/Slide, Slash Attack, Long Attack, Hit recoil, and Death fall.
+    /// Drives the 19-bone SkinnedMeshRenderer skeleton of Player_TripoSeg directly without Mixamo
+    /// two-handed arm-crossing distortion, preserving the broad coat silhouette while animating
+    /// legs, knees, torso, head, arms, and sword cleanly for Idle, Run, Dash, Slash, Thrust, Hit, and Death.
     /// </summary>
     public class SegmentedCharacterAnimator : MonoBehaviour
     {
-        [Header("Pivot References (Auto-populated by Setup)")]
-        [SerializeField] private Transform bodyPivot;
-        [SerializeField] private Transform torsoPivot;
-        [SerializeField] private Transform headPivot;
-        [SerializeField] private Transform armPivot;
-        [SerializeField] private Transform handWeaponPivot;
-        [SerializeField] private Transform legLeftPivot;
-        [SerializeField] private Transform legRightPivot;
+        [Header("Skeleton Bone References")]
+        [SerializeField] private Transform hipsBone;
+        [SerializeField] private Transform spineBone;
+        [SerializeField] private Transform chestBone;
+        [SerializeField] private Transform headBone;
+
+        [SerializeField] private Transform leftUpperArm;
+        [SerializeField] private Transform leftLowerArm;
+        [SerializeField] private Transform rightUpperArm;
+        [SerializeField] private Transform rightLowerArm;
+        [SerializeField] private Transform rightHand;
+
+        [SerializeField] private Transform leftUpperLeg;
+        [SerializeField] private Transform leftLowerLeg;
+        [SerializeField] private Transform rightUpperLeg;
+        [SerializeField] private Transform rightLowerLeg;
 
         [Header("Locomotion Tuning")]
         [SerializeField] private float runCycleSpeed = 12.5f;
         [SerializeField] private float legSwingAngle = 36f;
-        [SerializeField] private float armSwingAngle = 24f;
-        [SerializeField] private float strideHopHeight = 0.10f;
-        [SerializeField] private float forwardLeanAngle = 12f;
-
-        [Header("Idle Breathing")]
-        [SerializeField] private float breathSpeed = 2.6f;
-        [SerializeField] private float breathAmount = 0.025f;
+        [SerializeField] private float kneeBendAngle = 42f;
+        [SerializeField] private float armSwingAngle = 22f;
+        [SerializeField] private float strideHopHeight = 0.09f;
+        [SerializeField] private float forwardLeanAngle = 11f;
 
         private Rigidbody parentRb;
         private Renderer[] renderers;
         private MaterialPropertyBlock mpb;
 
-        private Vector3 bodyBaseLocalPos;
-        private Vector3 bodyBaseLocalScale = Vector3.one;
-        private Quaternion bodyBaseLocalRot = Quaternion.identity;
-
+        private Vector3 hipsBaseLocalPos;
         private float walkPhase;
-        private float currentLegBlend;
+        private float runBlend;
         private float dashTimer;
         private float slashTimer;
         private float slashDuration = 0.28f;
         private bool slashFlip;
         private float thrustTimer;
-        private float thrustDuration = 0.34f;
+        private float thrustDuration = 0.32f;
         private float hitTimer;
         private float hitFlashTimer;
         private bool isDead;
@@ -58,36 +60,31 @@ namespace Survival2D.Player
             parentRb = GetComponentInParent<Rigidbody>();
             renderers = GetComponentsInChildren<Renderer>(true);
             mpb = new MaterialPropertyBlock();
-
-            if (bodyPivot == null) bodyPivot = transform;
-            bodyBaseLocalPos = bodyPivot.localPosition;
-            bodyBaseLocalScale = bodyPivot.localScale;
-            bodyBaseLocalRot = bodyPivot.localRotation;
+            if (hipsBone != null) hipsBaseLocalPos = hipsBone.localPosition;
         }
 
-        public void SetPivots(
-            Transform body,
-            Transform torso,
-            Transform head,
-            Transform arm,
-            Transform handWeapon,
-            Transform legLeft,
-            Transform legRight)
+        public void SetSkeletonBones(
+            Transform hips, Transform spine, Transform chest, Transform head,
+            Transform lUpperArm, Transform lLowerArm,
+            Transform rUpperArm, Transform rLowerArm, Transform rHand,
+            Transform lUpperLeg, Transform lLowerLeg,
+            Transform rUpperLeg, Transform rLowerLeg)
         {
-            bodyPivot = body;
-            torsoPivot = torso;
-            headPivot = head;
-            armPivot = arm;
-            handWeaponPivot = handWeapon;
-            legLeftPivot = legLeft;
-            legRightPivot = legRight;
+            hipsBone = hips;
+            spineBone = spine;
+            chestBone = chest;
+            headBone = head;
+            leftUpperArm = lUpperArm;
+            leftLowerArm = lLowerArm;
+            rightUpperArm = rUpperArm;
+            rightLowerArm = rLowerArm;
+            rightHand = rHand;
+            leftUpperLeg = lUpperLeg;
+            leftLowerLeg = lLowerLeg;
+            rightUpperLeg = rUpperLeg;
+            rightLowerLeg = rLowerLeg;
 
-            if (bodyPivot != null)
-            {
-                bodyBaseLocalPos = bodyPivot.localPosition;
-                bodyBaseLocalScale = bodyPivot.localScale;
-                bodyBaseLocalRot = bodyPivot.localRotation;
-            }
+            if (hipsBone != null) hipsBaseLocalPos = hipsBone.localPosition;
         }
 
         public void TriggerDash(float duration = 0.20f)
@@ -124,7 +121,7 @@ namespace Survival2D.Player
 
         private void LateUpdate()
         {
-            if (bodyPivot == null) return;
+            if (hipsBone == null) return;
 
             if (isDead)
             {
@@ -141,7 +138,7 @@ namespace Survival2D.Player
 
             bool isMoving = speed > 0.30f;
             float speedNorm = Mathf.Clamp01(speed / 6.2f);
-            currentLegBlend = Mathf.Lerp(currentLegBlend, isMoving ? 1f : 0f, 14f * Time.deltaTime);
+            runBlend = Mathf.Lerp(runBlend, isMoving ? 1f : 0f, 14f * Time.deltaTime);
 
             if (isMoving)
             {
@@ -149,175 +146,148 @@ namespace Survival2D.Player
             }
 
             float sinW = Mathf.Sin(walkPhase);
-            float stepBounce = Mathf.Abs(Mathf.Cos(walkPhase));
+            float cosW = Mathf.Cos(walkPhase);
+            float bounce = Mathf.Abs(cosW);
 
-            // 1. Body Pivot (Root breathing / run hop / dash slide / lunge)
-            Vector3 targetBodyPos = bodyBaseLocalPos;
-            Vector3 targetBodyScale = bodyBaseLocalScale;
-            float bodyPitch = 0f; // Forward tilt (around local Z when +X is model forward)
-            float bodyRoll = 0f;
-            float bodyYaw = 0f;
+            // In +Z forward, +Y up, +X right space:
+            // Positive X-rotation tilts forward / swings leg back; Negative X-rotation swings leg/arm forward!
+            Vector3 hipsPos = hipsBaseLocalPos;
+            float hipsPitch = 0f;
+            float hipsYaw = 0f;
+            float spinePitch = 0f;
+            float chestYaw = 0f;
 
-            if (currentLegBlend > 0.01f)
+            float lLegX = 0f, lKneeX = 0f;
+            float rLegX = 0f, rKneeX = 0f;
+            float lArmX = 0f, lElbowX = 0f;
+            float rArmX = -10f, rArmY = 0f, rArmZ = 0f;
+            float rElbowX = -18f, rHandX = 0f, rHandY = 0f, rHandZ = 0f;
+
+            if (runBlend > 0.01f)
             {
-                targetBodyPos.y += stepBounce * strideHopHeight * currentLegBlend * Mathf.Max(0.4f, speedNorm);
-                bodyPitch -= forwardLeanAngle * currentLegBlend * Mathf.Max(0.45f, speedNorm);
-                bodyRoll += sinW * 3.5f * currentLegBlend;
+                hipsPos.y += bounce * strideHopHeight * runBlend * Mathf.Max(0.4f, speedNorm);
+                hipsPitch += forwardLeanAngle * runBlend * Mathf.Max(0.45f, speedNorm);
+
+                // Opposite leg swing (-X = forward, +X = back)
+                lLegX = -sinW * legSwingAngle * runBlend;
+                rLegX = sinW * legSwingAngle * runBlend;
+
+                // Knee bends backward (+X) when leg swings forward or lifts
+                lKneeX = Mathf.Max(0f, sinW * 0.7f + 0.3f) * kneeBendAngle * runBlend;
+                rKneeX = Mathf.Max(0f, -sinW * 0.7f + 0.3f) * kneeBendAngle * runBlend;
+
+                // Arms counter-swing naturally at sides (never crossing into the coat!)
+                lArmX = sinW * armSwingAngle * runBlend;
+                lElbowX = -14f * runBlend;
+                rArmX = Mathf.Lerp(rArmX, -sinW * armSwingAngle * 0.8f, runBlend);
+                chestYaw = -sinW * 7f * runBlend;
             }
             else
             {
-                float breath = Mathf.Sin(Time.time * breathSpeed);
-                targetBodyScale.y = bodyBaseLocalScale.y * (1f + breath * breathAmount);
-                targetBodyScale.x = bodyBaseLocalScale.x * (1f - breath * breathAmount * 0.4f);
-                targetBodyScale.z = bodyBaseLocalScale.z * (1f - breath * breathAmount * 0.4f);
+                float breath = Mathf.Sin(Time.time * 2.5f);
+                hipsPos.y += breath * 0.014f;
+                spinePitch = breath * 1.5f;
+                rArmX = -12f + breath * 2.5f;
+                rElbowX = -20f;
             }
 
-            // 2. Legs (Opposite swing around hip pivot)
-            float leftLegAngle = sinW * legSwingAngle * currentLegBlend;
-            float rightLegAngle = -sinW * legSwingAngle * currentLegBlend;
-
-            // 3. Arm & Torso (in +X forward, +Y up, -Z right space)
-            float armPitch = -sinW * armSwingAngle * currentLegBlend; // Z rotation: -Z raises forward
-            float armYaw = 0f;
-            float armRoll = 0f;
-            float torsoYaw = sinW * 6f * currentLegBlend;
-            float torsoPitch = 0f;
-            float handPitch = 0f;
-            float handYaw = 0f;
-            float handRoll = 0f;
-
-            // Dash / Slide overlay
+            // Dash / Slide
             if (dashTimer > 0f)
             {
                 dashTimer -= Time.deltaTime;
-                bodyPitch -= 26f;
-                targetBodyPos.y -= 0.12f;
-                leftLegAngle = 38f;
-                rightLegAngle = -28f;
-                armPitch = 36f; // Arm swept back during dash
-                handPitch = 20f;
+                hipsPos.y -= 0.14f;
+                hipsPitch += 24f;
+                lLegX = -38f; lKneeX = 28f;
+                rLegX = 32f;  rKneeX = 38f;
+                lArmX = 28f;
+                rArmX = 30f;
             }
 
-            // Slash Attack overlay (Windup -> Horizontal Cleave -> Recover)
+            // Slash Attack (Clean one-handed horizontal/diagonal cleave)
             if (slashTimer > 0f)
             {
                 slashTimer -= Time.deltaTime;
                 float p = Mathf.Clamp01(1f - (slashTimer / slashDuration));
                 float dir = slashFlip ? -1f : 1f;
-
-                float swingT;
-                if (p < 0.20f)
-                {
-                    // Wind-up back to the side
-                    swingT = Mathf.Lerp(0f, -1f, p / 0.20f);
-                }
+                float sweep;
+                if (p < 0.22f) sweep = Mathf.Lerp(0f, -1f, p / 0.22f);
                 else if (p < 0.65f)
                 {
-                    // Fast horizontal cleave across front
-                    float s = (p - 0.20f) / 0.45f;
-                    swingT = Mathf.Lerp(-1f, 1.15f, s * s * (3f - 2f * s));
+                    float s = (p - 0.22f) / 0.43f;
+                    sweep = Mathf.Lerp(-1f, 1.15f, s * s * (3f - 2f * s));
                 }
-                else
-                {
-                    // Smooth return to guard
-                    float r = (p - 0.65f) / 0.35f;
-                    swingT = Mathf.Lerp(1.15f, 0f, r);
-                }
+                else sweep = Mathf.Lerp(1.15f, 0f, (p - 0.65f) / 0.35f);
 
-                float activeEnv = Mathf.Sin(p * Mathf.PI);
-                torsoYaw += swingT * 34f * dir;
-                armYaw += swingT * 62f * dir;
-                armPitch = Mathf.Lerp(armPitch, -42f, activeEnv);
-                armRoll += activeEnv * 25f * dir;
+                float env = Mathf.Sin(p * Mathf.PI);
+                hipsYaw += sweep * 18f * dir;
+                chestYaw += sweep * 26f * dir;
+                hipsPitch += env * 10f;
 
-                handYaw += swingT * 48f * dir;
-                handRoll += activeEnv * 72f * dir; // Lay blade flat horizontally during cleave
-                handPitch -= activeEnv * 28f;
-
-                bodyPitch -= activeEnv * 14f;
-                targetBodyPos.x += activeEnv * 0.15f;
+                // Swing right arm outward & across front without clipping chest
+                rArmX = Mathf.Lerp(rArmX, -48f, env);
+                rArmY = -sweep * 48f * dir;
+                rArmZ = env * -18f; // Lift arm slightly out from side
+                rElbowX = -15f;
+                rHandY = -sweep * 32f * dir;
+                rHandZ = env * 65f * dir; // Tilt blade flat for horizontal cleave
             }
 
-            // Long Attack / Thrust overlay (Pull Back -> Forward Stab -> Recover)
+            // Long Attack / Thrust
             if (thrustTimer > 0f)
             {
                 thrustTimer -= Time.deltaTime;
                 float p = Mathf.Clamp01(1f - (thrustTimer / thrustDuration));
-                float thrustEnv;
-                if (p < 0.20f)
-                {
-                    thrustEnv = Mathf.Lerp(0f, -0.35f, p / 0.20f); // Cock arm back
-                }
-                else if (p < 0.58f)
-                {
-                    float s = (p - 0.20f) / 0.38f;
-                    thrustEnv = Mathf.Lerp(-0.35f, 1.0f, 1f - Mathf.Pow(1f - s, 3f)); // Snap forward!
-                }
-                else
-                {
-                    float r = (p - 0.58f) / 0.42f;
-                    thrustEnv = Mathf.Lerp(1.0f, 0f, r);
-                }
+                float env = p < 0.20f
+                    ? Mathf.Lerp(0f, -0.35f, p / 0.20f)
+                    : (p < 0.58f
+                        ? Mathf.Lerp(-0.35f, 1f, 1f - Mathf.Pow(1f - (p - 0.20f) / 0.38f, 3f))
+                        : Mathf.Lerp(1f, 0f, (p - 0.58f) / 0.42f));
 
-                torsoPitch -= Mathf.Max(0f, thrustEnv) * 18f;
-                armPitch = -thrustEnv * 72f;
-                handPitch = -Mathf.Max(0f, thrustEnv) * 35f; // Point blade straight forward (+X)
-                targetBodyPos.x += Mathf.Max(0f, thrustEnv) * 0.24f;
+                float fwd = Mathf.Max(0f, env);
+                hipsPitch += fwd * 14f;
+                hipsPos.z += fwd * 0.16f;
+                rArmX = -env * 68f;
+                rArmZ = -fwd * 10f;
+                rElbowX = -fwd * 8f;
+                rHandX = fwd * 22f; // Point blade straight forward along +Z
             }
 
-            // Hit Recoil overlay
+            // Hit Recoil
             if (hitTimer > 0f)
             {
                 hitTimer -= Time.deltaTime;
-                float recoil = hitTimer / 0.18f;
-                bodyPitch += recoil * 18f;
+                hipsPitch -= (hitTimer / 0.18f) * 18f;
             }
 
-            // Apply transforms smoothly
-            bodyPivot.localPosition = Vector3.Lerp(bodyPivot.localPosition, targetBodyPos, 18f * Time.deltaTime);
-            bodyPivot.localScale = Vector3.Lerp(bodyPivot.localScale, targetBodyScale, 14f * Time.deltaTime);
-            bodyPivot.localRotation = Quaternion.Slerp(
-                bodyPivot.localRotation,
-                bodyBaseLocalRot * Quaternion.Euler(bodyRoll, bodyYaw, bodyPitch),
-                18f * Time.deltaTime
-            );
+            // Apply bone transforms cleanly
+            hipsBone.localPosition = Vector3.Lerp(hipsBone.localPosition, hipsPos, 18f * Time.deltaTime);
+            hipsBone.localRotation = Quaternion.Slerp(hipsBone.localRotation, Quaternion.Euler(hipsPitch, hipsYaw, 0f), 18f * Time.deltaTime);
 
-            if (legLeftPivot != null)
-            {
-                legLeftPivot.localRotation = Quaternion.Euler(0f, 0f, leftLegAngle);
-            }
-            if (legRightPivot != null)
-            {
-                legRightPivot.localRotation = Quaternion.Euler(0f, 0f, rightLegAngle);
-            }
-            if (torsoPivot != null)
-            {
-                torsoPivot.localRotation = Quaternion.Euler(0f, torsoYaw, torsoPitch);
-            }
-            if (headPivot != null)
-            {
-                float headLook = Mathf.Sin(Time.time * 1.4f) * 3.5f;
-                headPivot.localRotation = Quaternion.Euler(0f, -torsoYaw * 0.45f + headLook, -bodyPitch * 0.35f);
-            }
-            if (armPivot != null)
-            {
-                armPivot.localRotation = Quaternion.Euler(armRoll, armYaw, armPitch);
-            }
-            if (handWeaponPivot != null)
-            {
-                handWeaponPivot.localRotation = Quaternion.Euler(handRoll, handYaw, handPitch);
-            }
+            if (spineBone != null) spineBone.localRotation = Quaternion.Euler(spinePitch, 0f, 0f);
+            if (chestBone != null) chestBone.localRotation = Quaternion.Euler(0f, chestYaw, 0f);
+            if (headBone != null) headBone.localRotation = Quaternion.Euler(-hipsPitch * 0.4f, -chestYaw * 0.5f, 0f);
+
+            if (leftUpperLeg != null) leftUpperLeg.localRotation = Quaternion.Euler(lLegX, 0f, 0f);
+            if (leftLowerLeg != null) leftLowerLeg.localRotation = Quaternion.Euler(lKneeX, 0f, 0f);
+            if (rightUpperLeg != null) rightUpperLeg.localRotation = Quaternion.Euler(rLegX, 0f, 0f);
+            if (rightLowerLeg != null) rightLowerLeg.localRotation = Quaternion.Euler(rKneeX, 0f, 0f);
+
+            if (leftUpperArm != null) leftUpperArm.localRotation = Quaternion.Euler(lArmX, 0f, 0f);
+            if (leftLowerArm != null) leftLowerArm.localRotation = Quaternion.Euler(lElbowX, 0f, 0f);
+
+            if (rightUpperArm != null) rightUpperArm.localRotation = Quaternion.Euler(rArmX, rArmY, rArmZ);
+            if (rightLowerArm != null) rightLowerArm.localRotation = Quaternion.Euler(rElbowX, 0f, 0f);
+            if (rightHand != null) rightHand.localRotation = Quaternion.Euler(rHandX, rHandY, rHandZ);
 
             UpdateHitFlash();
         }
 
         private void UpdateDeathPose()
         {
-            deathProgress = Mathf.Min(1f, deathProgress + Time.deltaTime * 2.1f);
+            deathProgress = Mathf.Min(1f, deathProgress + Time.deltaTime * 2.2f);
             float ease = 1f - Mathf.Pow(1f - deathProgress, 3f);
-            bodyPivot.localRotation = bodyBaseLocalRot * Quaternion.Euler(0f, 0f, ease * 88f);
-            Vector3 fallPos = bodyBaseLocalPos + new Vector3(0f, -ease * 0.18f, 0f);
-            bodyPivot.localPosition = Vector3.Lerp(bodyPivot.localPosition, fallPos, 12f * Time.deltaTime);
+            hipsBone.localRotation = Quaternion.Euler(-ease * 86f, 0f, 0f);
+            hipsBone.localPosition = Vector3.Lerp(hipsBone.localPosition, hipsBaseLocalPos + new Vector3(0f, -ease * 0.95f, 0f), 12f * Time.deltaTime);
         }
 
         private void UpdateHitFlash()
@@ -330,10 +300,7 @@ namespace Survival2D.Player
             {
                 var r = renderers[i];
                 if (r == null) continue;
-                if (clear)
-                {
-                    r.SetPropertyBlock(null);
-                }
+                if (clear) r.SetPropertyBlock(null);
                 else
                 {
                     r.GetPropertyBlock(mpb);
