@@ -67,7 +67,23 @@ namespace Survival2D.Enemies
         private bool hasPatrolTarget;
         private float patrolWaitTimer;
         private float patrolTimeoutTimer;
+        private float enemyRerouteCooldown;
         private static readonly Collider[] patrolOverlapBuffer = new Collider[8];
+        private static readonly System.Collections.Generic.List<IsometricEnemy> ActiveEnemies = new System.Collections.Generic.List<IsometricEnemy>();
+
+        private const float EnemyAvoidRadius = 2.8f;
+        private const float EnemyRerouteDistance = 2.2f;
+        private const float EnemySeparationWeight = 1.6f;
+
+        private void OnEnable()
+        {
+            if (!ActiveEnemies.Contains(this)) ActiveEnemies.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            ActiveEnemies.Remove(this);
+        }
 
         private void Awake()
         {
@@ -215,6 +231,7 @@ namespace Survival2D.Enemies
             {
                 Vector3 desiredDir = toPlayer.normalized;
                 Vector3 moveDir = SteerAroundObstacles(desiredDir);
+                moveDir = SteerAwayFromEnemies(moveDir, allowReroute: false);
                 moveDir = SteerOutsideSafeZone(moveDir);
                 MoveAndRotate(moveDir, moveSpeed);
             }
@@ -242,6 +259,8 @@ namespace Survival2D.Enemies
 
         private void UpdatePatrol()
         {
+            if (enemyRerouteCooldown > 0f) enemyRerouteCooldown -= Time.fixedDeltaTime;
+
             if (patrolWaitTimer > 0f)
             {
                 patrolWaitTimer -= Time.fixedDeltaTime;
@@ -273,14 +292,74 @@ namespace Survival2D.Enemies
 
             Vector3 desiredDir = toTarget.normalized;
             Vector3 moveDir = SteerAroundObstacles(desiredDir);
+            moveDir = SteerAwayFromEnemies(moveDir, allowReroute: true);
             moveDir = SteerOutsideSafeZone(moveDir);
             MoveAndRotate(moveDir, moveSpeed * patrolSpeedMultiplier);
         }
 
-        private void PickNextPatrolPoint()
+        private Vector3 SteerAwayFromEnemies(Vector3 moveDir, bool allowReroute)
+        {
+            Vector3 myPos = transform.position;
+            Vector3 separation = Vector3.zero;
+            float closestSqrDist = float.MaxValue;
+            Vector3 closestPos = Vector3.zero;
+            float avoidSqr = EnemyAvoidRadius * EnemyAvoidRadius;
+
+            for (int i = 0; i < ActiveEnemies.Count; i++)
+            {
+                IsometricEnemy other = ActiveEnemies[i];
+                if (other == null || other == this || other.isDead) continue;
+
+                Vector3 diff = myPos - other.transform.position;
+                diff.y = 0f;
+                float sqrDist = diff.sqrMagnitude;
+                if (sqrDist > avoidSqr) continue;
+
+                if (sqrDist < closestSqrDist)
+                {
+                    closestSqrDist = sqrDist;
+                    closestPos = other.transform.position;
+                }
+
+                float dist = Mathf.Sqrt(Mathf.Max(0.0001f, sqrDist));
+                Vector3 pushDir = dist > 0.01f
+                    ? diff / dist
+                    : new Vector3(Mathf.Cos(i * 1.37f), 0f, Mathf.Sin(i * 1.37f)).normalized;
+                float weight = 1f - (dist / EnemyAvoidRadius);
+                separation += pushDir * weight;
+            }
+
+            if (allowReroute && enemyRerouteCooldown <= 0f && closestSqrDist <= EnemyRerouteDistance * EnemyRerouteDistance)
+            {
+                enemyRerouteCooldown = 1.25f;
+                PickNextPatrolPoint(closestPos);
+                if (hasPatrolTarget)
+                {
+                    Vector3 newDir = patrolTarget - myPos;
+                    newDir.y = 0f;
+                    if (newDir.sqrMagnitude > 0.001f) moveDir = newDir.normalized;
+                }
+            }
+
+            if (separation.sqrMagnitude > 0.0001f)
+            {
+                moveDir = (moveDir + separation * EnemySeparationWeight).normalized;
+            }
+
+            return moveDir;
+        }
+
+        private void PickNextPatrolPoint(Vector3? avoidPos = null)
         {
             float half = SafeZone.MapPatrolHalfBounds;
-            for (int attempt = 0; attempt < 18; attempt++)
+            Vector3 awayFromObstacle = Vector3.zero;
+            if (avoidPos.HasValue)
+            {
+                awayFromObstacle = transform.position - avoidPos.Value;
+                awayFromObstacle.y = 0f;
+            }
+
+            for (int attempt = 0; attempt < 22; attempt++)
             {
                 Vector3 candidate = new Vector3(
                     Random.Range(-half, half),
@@ -292,7 +371,8 @@ namespace Survival2D.Enemies
 
                 Vector3 diff = candidate - transform.position;
                 diff.y = 0f;
-                if (diff.sqrMagnitude < 16f && attempt < 12) continue;
+                if (diff.sqrMagnitude < 16f && attempt < 14) continue;
+                if (avoidPos.HasValue && attempt < 16 && Vector3.Dot(diff, awayFromObstacle) <= 0f) continue;
 
                 if (IsPatrolPointClear(candidate))
                 {
