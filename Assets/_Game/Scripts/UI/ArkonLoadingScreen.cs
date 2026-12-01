@@ -254,7 +254,6 @@ namespace Survival2D.UI
                 rootGroup.alpha = a;
                 if (fadeOutTimer >= FadeOutDuration)
                 {
-                    Time.timeScale = prevTimeScale;
                     Destroy(gameObject);
                 }
                 return;
@@ -305,6 +304,7 @@ namespace Survival2D.UI
             startingGame = true;
             fadeOutTimer = 0f;
             rootGroup.blocksRaycasts = false;
+            ArkonCharacterSelectScreen.Show(prevTimeScale);
         }
 
         private static Image CreateImage(string name, Transform parent, Color color)
