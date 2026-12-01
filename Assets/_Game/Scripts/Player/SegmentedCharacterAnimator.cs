@@ -176,11 +176,15 @@ namespace Survival2D.Player
             float leftLegAngle = sinW * legSwingAngle * currentLegBlend;
             float rightLegAngle = -sinW * legSwingAngle * currentLegBlend;
 
-            // 3. Arm & Torso
-            float armSwing = -sinW * armSwingAngle * currentLegBlend;
+            // 3. Arm & Torso (in +X forward, +Y up, -Z right space)
+            float armPitch = -sinW * armSwingAngle * currentLegBlend; // Z rotation: -Z raises forward
+            float armYaw = 0f;
+            float armRoll = 0f;
             float torsoYaw = sinW * 6f * currentLegBlend;
             float torsoPitch = 0f;
-            float handAngle = 0f;
+            float handPitch = 0f;
+            float handYaw = 0f;
+            float handRoll = 0f;
 
             // Dash / Slide overlay
             if (dashTimer > 0f)
@@ -190,33 +194,75 @@ namespace Survival2D.Player
                 targetBodyPos.y -= 0.12f;
                 leftLegAngle = 38f;
                 rightLegAngle = -28f;
-                armSwing = 32f;
+                armPitch = 36f; // Arm swept back during dash
+                handPitch = 20f;
             }
 
-            // Slash Attack overlay
+            // Slash Attack overlay (Windup -> Horizontal Cleave -> Recover)
             if (slashTimer > 0f)
             {
                 slashTimer -= Time.deltaTime;
-                float p = 1f - (slashTimer / slashDuration);
+                float p = Mathf.Clamp01(1f - (slashTimer / slashDuration));
                 float dir = slashFlip ? -1f : 1f;
-                float swing = Mathf.Lerp(-48f * dir, 52f * dir, Mathf.SmoothStep(0f, 1f, p));
-                torsoYaw += swing * 0.65f;
-                armSwing += swing;
-                handAngle += swing * 0.8f;
-                bodyPitch -= Mathf.Sin(p * Mathf.PI) * 14f;
-                targetBodyPos.x += Mathf.Sin(p * Mathf.PI) * 0.14f;
+
+                float swingT;
+                if (p < 0.20f)
+                {
+                    // Wind-up back to the side
+                    swingT = Mathf.Lerp(0f, -1f, p / 0.20f);
+                }
+                else if (p < 0.65f)
+                {
+                    // Fast horizontal cleave across front
+                    float s = (p - 0.20f) / 0.45f;
+                    swingT = Mathf.Lerp(-1f, 1.15f, s * s * (3f - 2f * s));
+                }
+                else
+                {
+                    // Smooth return to guard
+                    float r = (p - 0.65f) / 0.35f;
+                    swingT = Mathf.Lerp(1.15f, 0f, r);
+                }
+
+                float activeEnv = Mathf.Sin(p * Mathf.PI);
+                torsoYaw += swingT * 34f * dir;
+                armYaw += swingT * 62f * dir;
+                armPitch = Mathf.Lerp(armPitch, -42f, activeEnv);
+                armRoll += activeEnv * 25f * dir;
+
+                handYaw += swingT * 48f * dir;
+                handRoll += activeEnv * 72f * dir; // Lay blade flat horizontally during cleave
+                handPitch -= activeEnv * 28f;
+
+                bodyPitch -= activeEnv * 14f;
+                targetBodyPos.x += activeEnv * 0.15f;
             }
 
-            // Long Attack / Thrust overlay
+            // Long Attack / Thrust overlay (Pull Back -> Forward Stab -> Recover)
             if (thrustTimer > 0f)
             {
                 thrustTimer -= Time.deltaTime;
-                float p = 1f - (thrustTimer / thrustDuration);
-                float lunge = Mathf.Sin(p * Mathf.PI);
-                torsoPitch -= lunge * 16f;
-                armSwing -= lunge * 58f;
-                handAngle -= lunge * 35f;
-                targetBodyPos.x += lunge * 0.22f;
+                float p = Mathf.Clamp01(1f - (thrustTimer / thrustDuration));
+                float thrustEnv;
+                if (p < 0.20f)
+                {
+                    thrustEnv = Mathf.Lerp(0f, -0.35f, p / 0.20f); // Cock arm back
+                }
+                else if (p < 0.58f)
+                {
+                    float s = (p - 0.20f) / 0.38f;
+                    thrustEnv = Mathf.Lerp(-0.35f, 1.0f, 1f - Mathf.Pow(1f - s, 3f)); // Snap forward!
+                }
+                else
+                {
+                    float r = (p - 0.58f) / 0.42f;
+                    thrustEnv = Mathf.Lerp(1.0f, 0f, r);
+                }
+
+                torsoPitch -= Mathf.Max(0f, thrustEnv) * 18f;
+                armPitch = -thrustEnv * 72f;
+                handPitch = -Mathf.Max(0f, thrustEnv) * 35f; // Point blade straight forward (+X)
+                targetBodyPos.x += Mathf.Max(0f, thrustEnv) * 0.24f;
             }
 
             // Hit Recoil overlay
@@ -255,11 +301,11 @@ namespace Survival2D.Player
             }
             if (armPivot != null)
             {
-                armPivot.localRotation = Quaternion.Euler(0f, 0f, armSwing);
+                armPivot.localRotation = Quaternion.Euler(armRoll, armYaw, armPitch);
             }
             if (handWeaponPivot != null)
             {
-                handWeaponPivot.localRotation = Quaternion.Euler(0f, handAngle, 0f);
+                handWeaponPivot.localRotation = Quaternion.Euler(handRoll, handYaw, handPitch);
             }
 
             UpdateHitFlash();

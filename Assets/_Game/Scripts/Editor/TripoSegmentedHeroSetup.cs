@@ -18,9 +18,10 @@ namespace Survival2D.Editor
     public static class TripoSegmentedHeroSetup
     {
         private const string GlbPath = "Assets/_Game/Models/Player_TripoSeg.glb";
+        private const string SwordGlbPath = "Assets/_Game/Models/Player_Sword.glb";
         private const string MatDir = "Assets/_Game/Materials/TripoHeroSeg";
         private const string ScenePath = "Assets/_Game/Scenes/HadesStyle.unity";
-        private const string PrefKey = "Survival2D_TripoSegHeroSetup_v1";
+        private const string PrefKey = "Survival2D_TripoSegHeroSetup_v2";
 
         static TripoSegmentedHeroSetup()
         {
@@ -178,7 +179,7 @@ namespace Survival2D.Editor
             Transform torsoPivot = CreatePivot("TorsoPivot", modelInstance.transform, GetPartPivotPos(partMap, "tripo_part_2", 0.25f));
             Transform headPivot = CreatePivot("HeadPivot", torsoPivot, GetPartPivotPos(partMap, "tripo_part_3", 0.05f));
             Transform armPivot = CreatePivot("ArmPivot", torsoPivot, GetPartPivotPos(partMap, "tripo_part_4", 0.92f));
-            Transform handPivot = CreatePivot("HandWeaponPivot", armPivot, GetPartPivotPos(partMap, "tripo_part_7", 0.85f));
+            Transform handPivot = CreatePivot("HandWeaponPivot", armPivot, GetPartPivotPos(partMap, "tripo_part_7", 0.42f));
             Transform legLPivot = CreatePivot("LegLeftPivot", modelInstance.transform, GetPartPivotPos(partMap, "tripo_part_1", 0.92f));
             Transform legRPivot = CreatePivot("LegRightPivot", modelInstance.transform, GetPartPivotPos(partMap, "tripo_part_5", 0.92f));
 
@@ -191,6 +192,9 @@ namespace Survival2D.Editor
             ReparentPart(partMap, "tripo_part_0", legLPivot);
             ReparentPart(partMap, "tripo_part_5", legRPivot);
             ReparentPart(partMap, "tripo_part_6", legRPivot);
+
+            // Attach the sword into the character's hand (HandWeaponPivot)
+            AttachSwordToHand(handPivot, toonShader);
 
             // Attach and wire SegmentedCharacterAnimator
             var segAnim = visualRoot.AddComponent<SegmentedCharacterAnimator>();
@@ -226,6 +230,89 @@ namespace Survival2D.Editor
                     "Aperte PLAY para testar!",
                     "OK"
                 );
+            }
+        }
+
+        private static void AttachSwordToHand(Transform handPivot, Shader toonShader)
+        {
+            if (handPivot == null || !File.Exists(SwordGlbPath)) return;
+
+            GameObject swordPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SwordGlbPath);
+            if (swordPrefab == null)
+            {
+                AssetDatabase.ImportAsset(SwordGlbPath, ImportAssetOptions.ForceUpdate);
+                swordPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SwordGlbPath);
+            }
+            if (swordPrefab == null)
+            {
+                Debug.LogWarning($"[TripoSegmentedHeroSetup] Falha ao importar espada em {SwordGlbPath}");
+                return;
+            }
+
+            var swordHolder = new GameObject("SwordAttachPivot");
+            swordHolder.transform.SetParent(handPivot, false);
+            swordHolder.transform.localPosition = Vector3.zero;
+            swordHolder.transform.localRotation = Quaternion.identity;
+            swordHolder.transform.localScale = Vector3.one;
+
+            GameObject swordInst = (GameObject)PrefabUtility.InstantiatePrefab(swordPrefab, swordHolder.transform);
+            if (swordInst == null) swordInst = Object.Instantiate(swordPrefab, swordHolder.transform);
+            swordInst.name = "HeroSwordMesh";
+            swordInst.transform.localPosition = Vector3.zero;
+            swordInst.transform.localRotation = Quaternion.identity;
+            swordInst.transform.localScale = Vector3.one;
+
+            var mfs = swordInst.GetComponentsInChildren<MeshFilter>(true);
+            foreach (var mf in mfs)
+            {
+                if (mf == null || mf.sharedMesh == null) continue;
+                var mr = mf.GetComponent<MeshRenderer>();
+                if (mr != null && toonShader != null && mr.sharedMaterial != null)
+                {
+                    mr.sharedMaterial = CreateOrUpdateToonMaterial("HeroSword", mr.sharedMaterial, toonShader);
+                }
+
+                // Analyze vertex distribution along Y to locate hilt (bottom) and tip (top)
+                Vector3[] verts = mf.sharedMesh.vertices;
+                if (verts == null || verts.Length == 0) continue;
+
+                float minY = float.MaxValue, maxY = float.MinValue;
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    if (verts[i].y < minY) minY = verts[i].y;
+                    if (verts[i].y > maxY) maxY = verts[i].y;
+                }
+
+                float height = Mathf.Max(0.01f, maxY - minY);
+                float lowCut = minY + height * 0.16f;
+                float highCut = maxY - height * 0.16f;
+
+                Vector3 hiltSum = Vector3.zero; int hiltCount = 0;
+                Vector3 tipSum = Vector3.zero; int tipCount = 0;
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    if (verts[i].y <= lowCut) { hiltSum += verts[i]; hiltCount++; }
+                    else if (verts[i].y >= highCut) { tipSum += verts[i]; tipCount++; }
+                }
+
+                Vector3 hiltLocal = hiltCount > 0 ? hiltSum / hiltCount : new Vector3(0f, minY, 0f);
+                Vector3 tipLocal = tipCount > 0 ? tipSum / tipCount : new Vector3(0f, maxY, 0f);
+                Vector3 bladeVec = tipLocal - hiltLocal;
+                float rawLen = Mathf.Max(0.05f, bladeVec.magnitude);
+
+                // In model-local units (hero height = ~0.98 units -> 2.45m), target sword = ~0.56 units (~1.40m)
+                float scale = 0.56f / rawLen;
+                swordHolder.transform.localScale = Vector3.one * scale;
+
+                // Orient blade forward-and-up (+X forward, +Y up in BodyPivot space)
+                Vector3 desiredDir = new Vector3(0.76f, 0.65f, 0f).normalized;
+                Quaternion alignRot = Quaternion.FromToRotation(bladeVec.normalized, desiredDir);
+                swordHolder.transform.localRotation = alignRot;
+
+                // Shift so the hilt sits cleanly inside the fist at HandWeaponPivot origin
+                Vector3 hiltWorldOffset = swordHolder.transform.TransformVector(hiltLocal);
+                swordHolder.transform.position = handPivot.position - hiltWorldOffset;
+                break;
             }
         }
 
