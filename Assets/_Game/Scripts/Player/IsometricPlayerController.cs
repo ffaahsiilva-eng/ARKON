@@ -262,7 +262,7 @@ namespace Survival2D.Player
             bool dashPressed = false;
             if (Keyboard.current != null)
             {
-                dashPressed = Keyboard.current.leftShiftKey.wasPressedThisFrame || Keyboard.current.spaceKey.wasPressedThisFrame;
+                dashPressed = Keyboard.current.spaceKey.wasPressedThisFrame;
             }
             if (Gamepad.current != null && !dashPressed)
             {
