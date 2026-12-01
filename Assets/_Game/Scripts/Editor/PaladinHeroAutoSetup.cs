@@ -22,7 +22,7 @@ namespace Survival2D.Editor
         private const string MatDir = "Assets/_Game/Materials/PaladinHero";
         private const string HeroCtrlPath = "Assets/_Game/Animations/HeroAnimator.controller";
         private const string ScenePath = "Assets/_Game/Scenes/HadesStyle.unity";
-        private const string PrefKey = "Survival2D_PaladinHeroSetup_v2";
+        private const string PrefKey = "Survival2D_PaladinHeroSetup_v3";
 
         static PaladinHeroAutoSetup()
         {
@@ -184,11 +184,11 @@ namespace Survival2D.Editor
                 modelInstance.transform.localPosition = new Vector3(-centerXZ.x, -minY, -centerXZ.z);
             }
 
-            // 6. Attach Player_Sword.glb to RightHand Humanoid bone
+            // 6. Attach Player_Sword.glb to RightHand Humanoid bone (oriented in Player space while in Idle_CombatGuard)
             Transform rightHand = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.RightHand) : null;
             if (rightHand != null)
             {
-                AttachSwordToRightHand(rightHand, toonShader);
+                AttachSwordToRightHand(rightHand, player.transform, toonShader);
             }
             else
             {
@@ -300,7 +300,7 @@ namespace Survival2D.Editor
             return mat;
         }
 
-        private static void AttachSwordToRightHand(Transform rightHandBone, Shader toonShader)
+        private static void AttachSwordToRightHand(Transform rightHandBone, Transform playerTransform, Shader toonShader)
         {
             if (rightHandBone == null || !File.Exists(SwordGlbPath)) return;
 
@@ -364,14 +364,17 @@ namespace Survival2D.Editor
                 Vector3 hiltToTip = tipLocal - gripLocal;
                 float bladeLen = Mathf.Max(0.05f, hiltToTip.magnitude);
 
-                // Scale sword to ~1.45m in world space (compensating for rightHand lossyScale!)
+                // Scale sword to ~1.35m in world space (compensating for rightHand lossyScale!)
                 float parentScale = Mathf.Max(0.001f, rightHandBone.lossyScale.x);
-                float worldScale = 1.45f / bladeLen;
+                float worldScale = 1.35f / bladeLen;
                 swordHolder.transform.localScale = Vector3.one * (worldScale / parentScale);
 
-                Vector3 desiredBladeDir = new Vector3(0.45f, 0.55f, 0.70f).normalized;
-                swordHolder.transform.rotation = Quaternion.FromToRotation(swordHolder.transform.TransformDirection(hiltToTip).normalized, rightHandBone.TransformDirection(desiredBladeDir).normalized) * swordHolder.transform.rotation;
+                // Orient blade in Player world space (forward, upward, slightly right) while in Idle_CombatGuard
+                Vector3 desiredWorldDir = (playerTransform.forward * 0.72f + playerTransform.up * 0.62f + playerTransform.right * 0.22f).normalized;
+                Vector3 currentWorldDir = swordHolder.transform.TransformDirection(hiltToTip).normalized;
+                swordHolder.transform.rotation = Quaternion.FromToRotation(currentWorldDir, desiredWorldDir) * swordHolder.transform.rotation;
 
+                // Place the grip cleanly inside the RightHand palm
                 Vector3 gripWorldOffset = swordHolder.transform.TransformVector(gripLocal);
                 swordHolder.transform.position = rightHandBone.position - gripWorldOffset;
                 break;
