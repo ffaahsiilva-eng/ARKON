@@ -22,7 +22,7 @@ namespace Survival2D.Editor
         private const string MatDir = "Assets/_Game/Materials/PaladinHero";
         private const string HeroCtrlPath = "Assets/_Game/Animations/HeroAnimator.controller";
         private const string ScenePath = "Assets/_Game/Scenes/HadesStyle.unity";
-        private const string PrefKey = "Survival2D_PaladinHeroSetup_v1";
+        private const string PrefKey = "Survival2D_PaladinHeroSetup_v2";
 
         static PaladinHeroAutoSetup()
         {
@@ -207,6 +207,11 @@ namespace Survival2D.Editor
             if (occ == null) occ = player.AddComponent<CharacterOcclusionSilhouette>();
             occ.ConfigureOcclusion();
 
+            if (modelInstance.GetComponent<Survival2D.Player.OpenSwordArcModifier>() == null)
+            {
+                modelInstance.AddComponent<Survival2D.Player.OpenSwordArcModifier>();
+            }
+
             EditorUtility.SetDirty(player);
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
@@ -364,7 +369,7 @@ namespace Survival2D.Editor
                 float worldScale = 1.45f / bladeLen;
                 swordHolder.transform.localScale = Vector3.one * (worldScale / parentScale);
 
-                Vector3 desiredBladeDir = new Vector3(0.15f, 0.25f, 0.96f).normalized;
+                Vector3 desiredBladeDir = new Vector3(0.45f, 0.55f, 0.70f).normalized;
                 swordHolder.transform.rotation = Quaternion.FromToRotation(swordHolder.transform.TransformDirection(hiltToTip).normalized, rightHandBone.TransformDirection(desiredBladeDir).normalized) * swordHolder.transform.rotation;
 
                 Vector3 gripWorldOffset = swordHolder.transform.TransformVector(gripLocal);

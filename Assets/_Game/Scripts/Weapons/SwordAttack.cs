@@ -85,6 +85,11 @@ namespace Survival2D.Weapons
                 if (isThrust) segAnim.TriggerThrust();
                 else segAnim.TriggerSlash(swingFlip);
             }
+
+            if (!isThrust)
+            {
+                GetComponentInChildren<Survival2D.Player.OpenSwordArcModifier>()?.TriggerSlash(swingFlip);
+            }
         }
 
         private void Update()
@@ -227,7 +232,10 @@ namespace Survival2D.Weapons
         {
             if (Survival2D.Player.IsometricPlayerController.TryGetMouseAimDirection(transform, Camera.main, out Vector3 aimDir, 1.15f))
             {
-                transform.rotation = Quaternion.LookRotation(aimDir, Vector3.up);
+                Quaternion rot = Quaternion.LookRotation(aimDir, Vector3.up);
+                transform.rotation = rot;
+                if (TryGetComponent<Rigidbody>(out var rb)) rb.rotation = rot;
+                if (TryGetComponent<Survival2D.Player.IsometricPlayerController>(out var ctrl)) ctrl.LockFacingForAttack(0.24f);
                 return aimDir;
             }
             Vector3 f = transform.forward;

@@ -47,6 +47,7 @@ namespace Survival2D.Player
         private bool isDead;
         private float dashTimer;
         private float dashCooldownTimer;
+        private float attackFacingLockTimer;
         private float currentStamina;
         private Vector3 dashDirection;
 
@@ -112,6 +113,7 @@ namespace Survival2D.Player
         {
             if (isDead) return;
 
+            if (attackFacingLockTimer > 0f) attackFacingLockTimer -= Time.deltaTime;
             ReadMoveInput();
             HandleDash();
             HandleFacing();
@@ -289,20 +291,27 @@ namespace Survival2D.Player
 
         private void HandleFacing()
         {
-            if (mainCamera == null) { mainCamera = Camera.main; return; }
-
-            if (TryGetMouseAimDirection(transform, mainCamera, out Vector3 aimDir, 1.15f))
+            if (isDashing && dashDirection.sqrMagnitude > 0.01f)
             {
-                Quaternion targetRot = Quaternion.LookRotation(aimDir, Vector3.up);
-                transform.rotation = targetRot;
-                if (rb != null) rb.rotation = targetRot;
+                Quaternion dashRot = Quaternion.LookRotation(dashDirection, Vector3.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, dashRot, rotationSpeed * 1.5f * Time.deltaTime);
+                if (rb != null) rb.rotation = transform.rotation;
+                return;
             }
-            else if (moveInput.sqrMagnitude > 0.01f)
+
+            if (attackFacingLockTimer > 0f) return;
+
+            if (moveInput.sqrMagnitude > 0.01f)
             {
                 Quaternion targetRot = Quaternion.LookRotation(new Vector3(moveInput.x, 0f, moveInput.z), Vector3.up);
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, rotationSpeed * Time.deltaTime);
                 if (rb != null) rb.rotation = transform.rotation;
             }
+        }
+
+        public void LockFacingForAttack(float duration = 0.24f)
+        {
+            attackFacingLockTimer = Mathf.Max(attackFacingLockTimer, duration);
         }
 
         public static bool TryGetMouseAimDirection(Transform targetTransform, Camera cam, out Vector3 aimDir, float heightOffset = 0.85f)
