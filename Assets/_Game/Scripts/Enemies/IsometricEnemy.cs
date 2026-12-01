@@ -15,6 +15,12 @@ namespace Survival2D.Enemies
         [SerializeField] private float stopDistance = 1.25f;
         [SerializeField] private float rotationSpeed = 12f;
 
+        [Header("Detection & Aggro")]
+        [Tooltip("Distance from the player at which this NPC detects and starts following.")]
+        [SerializeField] private float aggroRadius = 11.5f;
+        [Tooltip("Distance at which this NPC stops chasing if the player moves far away (0 = never loses aggro).")]
+        [SerializeField] private float loseAggroDistance = 24f;
+
         [Header("Attack")]
         [SerializeField] private int contactDamage = 5;
         [SerializeField] private float attackCooldown = 1.15f;
@@ -50,6 +56,7 @@ namespace Survival2D.Enemies
         private static readonly int DieHash          = Animator.StringToHash("Die");
 
         private bool isDead;
+        private bool hasAggro;
 
         private void Awake()
         {
@@ -154,6 +161,25 @@ namespace Survival2D.Enemies
             toPlayer.y = 0f;
             float dist = toPlayer.magnitude;
 
+            if (!hasAggro)
+            {
+                if (dist <= aggroRadius)
+                {
+                    hasAggro = true;
+                }
+                else
+                {
+                    rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+                    return;
+                }
+            }
+            else if (loseAggroDistance > 0f && dist > loseAggroDistance)
+            {
+                hasAggro = false;
+                rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+                return;
+            }
+
             if (dist > stopDistance)
             {
                 Vector3 desiredDir = toPlayer.normalized;
@@ -224,6 +250,7 @@ namespace Survival2D.Enemies
             if (isDead) return;
             if (current >= max) return;
 
+            hasAggro = true;
             ApplyDamageFlash();
             proceduralAnim?.TriggerHit();
 
