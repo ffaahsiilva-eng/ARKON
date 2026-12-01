@@ -15,11 +15,24 @@ namespace Survival2D.Editor
     /// houses with glowing windows, shops with striped awnings, swaying trees, parked & cruising cars,
     /// cycling traffic lights, and urban obstacles.
     /// </summary>
+    [InitializeOnLoad]
     public static class CartoonCityExpansion
     {
         private const string ScenePath = "Assets/_Game/Scenes/HadesStyle.unity";
         private const string SettingsDir = "Assets/_Game/Settings";
         private const string CityRootName = "DungeonArena";
+        private const string AutoOrganizeKey = "Survival2D_CityWaterOrganize_v1";
+
+        static CartoonCityExpansion()
+        {
+            EditorApplication.delayCall += () =>
+            {
+                if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+                if (EditorPrefs.GetBool(AutoOrganizeKey, false)) return;
+                EditorPrefs.SetBool(AutoOrganizeKey, true);
+                ExpandCityInCurrentOrDefaultScene(showDialog: false);
+            };
+        }
 
         [MenuItem("Survival Game/10. Expandir Cidade Cartoon (Ruas, Casas, Árvores e Carros)")]
         public static void ExpandCityMenu()
@@ -231,7 +244,7 @@ namespace Survival2D.Editor
         }
 
         // ====================================================================
-        // CENTRAL PLAZA (OPENED INTO 4 STREETS, PRESERVING ICONIC CORE)
+        // CENTRAL PLAZA (CLEAN, SYMMETRICAL & ORNAMENTAL WATER POOLS)
         // ====================================================================
         private static void BuildCentralPlaza(Transform parent, CityPropFactory factory)
         {
@@ -239,59 +252,51 @@ namespace Survival2D.Editor
             plaza.transform.SetParent(parent, false);
 
             Texture2D circleTex = DungeonTextureGenerator.GetOrCreateMagicCircleTexture();
-            Texture2D puddleTex = DungeonTextureGenerator.GetOrCreateAcidPuddleTexture();
-            Texture2D grateTex = DungeonTextureGenerator.GetOrCreateFloorGrateTexture();
             Texture2D wallTex = DungeonTextureGenerator.GetOrCreateStoneWallTexture();
             Mesh cube = DungeonTextureGenerator.GetOrCreateSmoothCubeMesh();
-            Mesh cyl = DungeonTextureGenerator.GetOrCreateSmoothCylinderMesh();
 
-            // Floor decals matching classic center
-            CreateFloorDecal(plaza.transform, "MagicCircle_Decal", circleTex, new Vector3(-2.5f, 0.015f, 2.5f), 7.2f, true, new Color(0.35f, 0.85f, 1.3f));
-            CreateFloorDecal(plaza.transform, "AcidPuddle_1", puddleTex, new Vector3(2.8f, 0.016f, -1.8f), 2.8f, false, Color.white);
-            CreateFloorDecal(plaza.transform, "AcidPuddle_2", puddleTex, new Vector3(4.3f, 0.017f, -3.2f), 2.2f, false, Color.white);
-            CreateFloorDecal(plaza.transform, "FloorGrate_1", grateTex, new Vector3(1.2f, 0.014f, -0.5f), 1.6f, false, Color.white);
+            // Clean centered magic circle medallion right in the heart of the plaza
+            CreateFloorDecal(plaza.transform, "MagicCircle_Decal", circleTex, new Vector3(0f, 0.015f, 0f), 7.5f, true, new Color(0.35f, 0.85f, 1.3f));
 
             Material wallMat = factory.GetOrCreateToonMat("PlazaStoneWall", new Color(0.88f, 0.88f, 0.94f), wallTex, 0.032f, null, new Vector2(3f, 1f));
-            Material darkPillarMat = factory.GetOrCreateToonMat("DarkPillar", new Color(0.14f, 0.14f, 0.18f), null, 0.035f);
-            Material woodMat = factory.GetOrCreateToonMat("PlazaBarrelWood", new Color(0.45f, 0.30f, 0.19f), null, 0.028f);
+            Material waterMat = GetOrCreateCartoonWaterMaterial(factory);
 
-            // Inner low tactical cover walls
-            CreateObstacleBlock(plaza.transform, "InnerWall_1", cube, wallMat, new Vector3(5.5f, 0.9f, 3.0f), new Vector3(7.0f, 1.8f, 0.8f));
-            CreateObstacleBlock(plaza.transform, "InnerWall_2", cube, wallMat, new Vector3(-7.0f, 0.9f, -4.5f), new Vector3(7.5f, 1.8f, 0.8f));
-
-            // Corner plaza parapet walls leaving wide 12m open gateways (-6..+6) on all 4 sides!
+            // Corner plaza parapet walls leaving wide 12m open gateways (-6..+6) on all 4 sides
             float pEdge = 13.8f;
             float segLen = 7.4f;
             float segOffset = 10.2f; // spans 6.5..13.9
-            CreateObstacleBlock(plaza.transform, "PlazaCorner_NW_N", cube, wallMat, new Vector3(-segOffset, 0.9f, pEdge), new Vector3(segLen, 1.8f, 0.85f));
-            CreateObstacleBlock(plaza.transform, "PlazaCorner_NE_N", cube, wallMat, new Vector3(segOffset, 0.9f, pEdge), new Vector3(segLen, 1.8f, 0.85f));
-            CreateObstacleBlock(plaza.transform, "PlazaCorner_SW_S", cube, wallMat, new Vector3(-segOffset, 0.9f, -pEdge), new Vector3(segLen, 1.8f, 0.85f));
-            CreateObstacleBlock(plaza.transform, "PlazaCorner_SE_S", cube, wallMat, new Vector3(segOffset, 0.9f, -pEdge), new Vector3(segLen, 1.8f, 0.85f));
-            CreateObstacleBlock(plaza.transform, "PlazaCorner_NW_W", cube, wallMat, new Vector3(-pEdge, 0.9f, segOffset), new Vector3(0.85f, 1.8f, segLen));
-            CreateObstacleBlock(plaza.transform, "PlazaCorner_SW_W", cube, wallMat, new Vector3(-pEdge, 0.9f, -segOffset), new Vector3(0.85f, 1.8f, segLen));
-            CreateObstacleBlock(plaza.transform, "PlazaCorner_NE_E", cube, wallMat, new Vector3(pEdge, 0.9f, segOffset), new Vector3(0.85f, 1.8f, segLen));
-            CreateObstacleBlock(plaza.transform, "PlazaCorner_SE_E", cube, wallMat, new Vector3(pEdge, 0.9f, -segOffset), new Vector3(0.85f, 1.8f, segLen));
+            CreateObstacleBlock(plaza.transform, "PlazaCorner_NW_N", cube, wallMat, new Vector3(-segOffset, 0.7f, pEdge), new Vector3(segLen, 1.4f, 0.85f));
+            CreateObstacleBlock(plaza.transform, "PlazaCorner_NE_N", cube, wallMat, new Vector3(segOffset, 0.7f, pEdge), new Vector3(segLen, 1.4f, 0.85f));
+            CreateObstacleBlock(plaza.transform, "PlazaCorner_SW_S", cube, wallMat, new Vector3(-segOffset, 0.7f, -pEdge), new Vector3(segLen, 1.4f, 0.85f));
+            CreateObstacleBlock(plaza.transform, "PlazaCorner_SE_S", cube, wallMat, new Vector3(segOffset, 0.7f, -pEdge), new Vector3(segLen, 1.4f, 0.85f));
+            CreateObstacleBlock(plaza.transform, "PlazaCorner_NW_W", cube, wallMat, new Vector3(-pEdge, 0.7f, segOffset), new Vector3(0.85f, 1.4f, segLen));
+            CreateObstacleBlock(plaza.transform, "PlazaCorner_SW_W", cube, wallMat, new Vector3(-pEdge, 0.7f, -segOffset), new Vector3(0.85f, 1.4f, segLen));
+            CreateObstacleBlock(plaza.transform, "PlazaCorner_NE_E", cube, wallMat, new Vector3(pEdge, 0.7f, segOffset), new Vector3(0.85f, 1.4f, segLen));
+            CreateObstacleBlock(plaza.transform, "PlazaCorner_SE_E", cube, wallMat, new Vector3(pEdge, 0.7f, -segOffset), new Vector3(0.85f, 1.4f, segLen));
 
-            // Dark Pillars inside plaza
-            CreateObstacleCyl(plaza.transform, "DarkPillar_1", cyl, darkPillarMat, new Vector3(-5.2f, 1.0f, -1.2f), new Vector3(1.5f, 1.0f, 1.5f));
-            CreateObstacleCyl(plaza.transform, "DarkPillar_2", cyl, darkPillarMat, new Vector3(2.5f, 1.0f, 6.2f), new Vector3(1.5f, 1.0f, 1.5f));
+            // 4 symmetrical ornamental corner water pools framing the open central arena
+            Vector3[] poolCenters =
+            {
+                new Vector3(-9.8f, 0f,  9.8f),
+                new Vector3( 9.8f, 0f,  9.8f),
+                new Vector3(-9.8f, 0f, -9.8f),
+                new Vector3( 9.8f, 0f, -9.8f),
+            };
+            for (int i = 0; i < poolCenters.Length; i++)
+            {
+                CreateRimmedWaterPool(plaza.transform, $"PlazaPool_{i}", poolCenters[i], new Vector2(3.4f, 3.4f), cube, wallMat, waterMat, 0.38f);
+            }
 
-            // Streetlamps + Braziers framing plaza and corners
-            factory.CreateStreetLamp(plaza.transform, "PlazaLamp_1", new Vector3(-2.0f, 0f, -2.0f), true);
-            factory.CreateStreetLamp(plaza.transform, "PlazaLamp_2", new Vector3(3.6f, 0f, 1.5f), true);
+            // Symmetrical benches and gateway streetlamps
+            factory.CreateParkBench(plaza.transform, "PlazaBench_NW", new Vector3(-9.8f, 0f, 7.2f), 0f);
+            factory.CreateParkBench(plaza.transform, "PlazaBench_NE", new Vector3( 9.8f, 0f, 7.2f), 0f);
+            factory.CreateParkBench(plaza.transform, "PlazaBench_SW", new Vector3(-9.8f, 0f, -7.2f), 180f);
+            factory.CreateParkBench(plaza.transform, "PlazaBench_SE", new Vector3( 9.8f, 0f, -7.2f), 180f);
+
             factory.CreateStreetLamp(plaza.transform, "PlazaLamp_GateN", new Vector3(-6.8f, 0f, 12.8f), true);
             factory.CreateStreetLamp(plaza.transform, "PlazaLamp_GateS", new Vector3(6.8f, 0f, -12.8f), true);
             factory.CreateStreetLamp(plaza.transform, "PlazaLamp_GateE", new Vector3(12.8f, 0f, 6.8f), true);
             factory.CreateStreetLamp(plaza.transform, "PlazaLamp_GateW", new Vector3(-12.8f, 0f, -6.8f), true);
-
-            CreateBrazier(plaza.transform, factory, new Vector3(-6.2f, 0f, 2.8f));
-            CreateBrazier(plaza.transform, factory, new Vector3(-2.5f, 0f, 7.2f));
-
-            // Barrels & Crates
-            CreateObstacleCyl(plaza.transform, "Barrel_1", cyl, woodMat, new Vector3(9.5f, 0.55f, 4.2f), new Vector3(0.75f, 0.55f, 0.75f));
-            CreateObstacleCyl(plaza.transform, "Barrel_2", cyl, woodMat, new Vector3(10.6f, 0.55f, 3.4f), new Vector3(0.75f, 0.55f, 0.75f));
-            factory.CreateWoodenCrate(plaza.transform, "PlazaCrate_1", new Vector3(-10.5f, 0f, 9.2f), 1.05f, 15f);
-            factory.CreateWoodenCrate(plaza.transform, "PlazaCrate_2", new Vector3(10.8f, 0f, -10.2f), 1.1f, -18f);
         }
 
         // ====================================================================
@@ -362,22 +367,33 @@ namespace Survival2D.Editor
             root.transform.SetParent(parent, false);
 
             Texture2D stoneTex = DungeonTextureGenerator.GetOrCreateStoneFloorTexture();
+            Texture2D wallTex = DungeonTextureGenerator.GetOrCreateStoneWallTexture();
+            Mesh cube = DungeonTextureGenerator.GetOrCreateSmoothCubeMesh();
             Material pathMat = factory.GetOrCreateToonMat("ParkPathStone", new Color(0.92f, 0.88f, 0.82f), stoneTex, 0f, null, new Vector2(4f, 4f), useLite: true);
+            Material curbMat = factory.GetOrCreateToonMat("ParkLakeCurb", new Color(0.86f, 0.88f, 0.94f), wallTex, 0.025f, null, new Vector2(3f, 1f));
+            Material bridgeWoodMat = factory.GetOrCreateToonMat("ParkBridgeWood", new Color(0.68f, 0.44f, 0.24f), null, 0.025f);
+            Material waterMat = GetOrCreateCartoonWaterMaterial(factory);
 
-            // Park central stone path pads
-            CreateFlatQuad(root.transform, "ParkPlaza_Inner", pathMat, new Vector3(19f, 0.013f, 19f), new Vector2(8.5f, 8.5f));
-            CreateFlatQuad(root.transform, "ParkPlaza_Fountain", pathMat, new Vector3(47f, 0.013f, 47f), new Vector2(12f, 12f));
+            // Inner Park Reflecting Pond at (19, 0, 19)
+            CreateRimmedWaterPool(root.transform, "ParkPond_Inner", new Vector3(19f, 0f, 19f), new Vector2(6.2f, 6.2f), cube, curbMat, waterMat, 0.30f);
+
+            // Grand Park Lake at (47, 0, 47) with central Fountain Island + Cross Bridges
+            CreateFlatQuad(root.transform, "ParkPlaza_LakeApron", pathMat, new Vector3(47f, 0.012f, 47f), new Vector2(16.8f, 16.8f));
+            CreateRimmedWaterPool(root.transform, "GrandParkLake", new Vector3(47f, 0f, 47f), new Vector2(13.2f, 13.2f), cube, curbMat, waterMat, 0.28f, leaveCenterOpenForBridges: true);
+            CreateFlatQuad(root.transform, "LakeIsland_Deck", pathMat, new Vector3(47f, 0.06f, 47f), new Vector2(5.2f, 5.2f));
+            CreateFlatQuad(root.transform, "LakeBridge_NS", bridgeWoodMat, new Vector3(47f, 0.055f, 47f), new Vector2(2.6f, 14.4f));
+            CreateFlatQuad(root.transform, "LakeBridge_EW", bridgeWoodMat, new Vector3(47f, 0.055f, 47f), new Vector2(14.4f, 2.6f));
 
             // Cozy Park Ranger / Kiosk House in inner NE
-            factory.CreateCartoonHouse(root.transform, "House_ParkKiosk", new Vector3(22.5f, 0f, 14.0f), -90f,
+            factory.CreateCartoonHouse(root.transform, "House_ParkKiosk", new Vector3(22.5f, 0f, 13.5f), -90f,
                 new Vector3(5.2f, 3.2f, 4.6f), new Color(0.95f, 0.86f, 0.70f), new Color(0.24f, 0.62f, 0.36f), true, true, new Color(0.25f, 0.68f, 0.36f));
 
-            // Grand Park Fountain at (47, 0, 47) + surrounding benches + lanterns
+            // Grand Park Fountain at (47, 0, 47) + shoreline benches + lanterns
             factory.CreateParkFountain(root.transform, "GrandParkFountain", new Vector3(47f, 0f, 47f), ambientLife);
-            factory.CreateParkBench(root.transform, "FountainBench_S", new Vector3(47f, 0f, 42.2f), 0f);
-            factory.CreateParkBench(root.transform, "FountainBench_N", new Vector3(47f, 0f, 51.8f), 180f);
-            factory.CreateParkBench(root.transform, "FountainBench_W", new Vector3(42.2f, 0f, 47f), 90f);
-            factory.CreateParkBench(root.transform, "FountainBench_E", new Vector3(51.8f, 0f, 47f), -90f);
+            factory.CreateParkBench(root.transform, "FountainBench_S", new Vector3(43.5f, 0f, 39.2f), 0f);
+            factory.CreateParkBench(root.transform, "FountainBench_N", new Vector3(50.5f, 0f, 54.8f), 180f);
+            factory.CreateParkBench(root.transform, "FountainBench_W", new Vector3(39.2f, 0f, 50.5f), 90f);
+            factory.CreateParkBench(root.transform, "FountainBench_E", new Vector3(54.8f, 0f, 43.5f), -90f);
 
             factory.CreateStreetLamp(root.transform, "ParkLamp_F1", new Vector3(41.5f, 0f, 41.5f), true);
             factory.CreateStreetLamp(root.transform, "ParkLamp_F2", new Vector3(52.5f, 0f, 52.5f), false);
@@ -415,7 +431,7 @@ namespace Survival2D.Editor
             factory.CreateCartoonBush(root.transform, "Bush_NE_2", new Vector3(19.5f, 0f, 26.5f), 1.1f, greenA, true);
             factory.CreateCartoonBush(root.transform, "Bush_NE_3", new Vector3(41.5f, 0f, 53.0f), 1.0f, greenB, true);
             factory.CreateCartoonBush(root.transform, "Bush_NE_4", new Vector3(53.0f, 0f, 41.5f), 1.05f, greenA, true);
-            factory.CreateParkBench(root.transform, "ParkBench_Inner", new Vector3(19.0f, 0f, 19.0f), 45f);
+            factory.CreateParkBench(root.transform, "ParkBench_Inner", new Vector3(14.5f, 0f, 19.0f), 90f);
             factory.CreateParkBench(root.transform, "ParkBench_Grove", new Vector3(18.0f, 0f, 45.5f), 0f);
 
             factory.CreateParkRock(root.transform, "Rock_NE_1", new Vector3(22.0f, 0f, 49.0f), 1.3f);
@@ -518,18 +534,13 @@ namespace Survival2D.Editor
             factory.CreateTrafficCone(root.transform, "Cone_SW_1", new Vector3(-14.5f, 0f, -42.5f));
             factory.CreateTrafficCone(root.transform, "Cone_SW_2", new Vector3(-51.5f, 0f, -43.5f));
 
-            Texture2D puddleTex = DungeonTextureGenerator.GetOrCreateAcidPuddleTexture();
-            CreateFloorDecal(root.transform, "AcidPuddle_SW_1", puddleTex, new Vector3(-19.0f, 0.014f, -42.5f), 3.0f, false, Color.white);
-            CreateFloorDecal(root.transform, "AcidPuddle_SW_2", puddleTex, new Vector3(-46.5f, 0.014f, -42.0f), 2.6f, false, Color.white);
-
-            // Trees & Braziers in SW
+            // Trees in SW
             Color oliveGreen = new Color(0.36f, 0.72f, 0.32f);
             factory.CreateCartoonTree(root.transform, "Tree_SW_1", new Vector3(-12.5f, 0f, -12.5f), 1.0f, oliveGreen, false, ambientLife);
             factory.CreateCartoonTree(root.transform, "Tree_SW_2", new Vector3(-43.0f, 0f, -11.5f), 1.05f, oliveGreen, false, ambientLife);
             factory.CreateCartoonTree(root.transform, "Tree_SW_3", new Vector3(-52.5f, 0f, -51.5f), 1.2f, new Color(0.22f, 0.56f, 0.34f), true, ambientLife);
             factory.CreateCartoonTree(root.transform, "Tree_SW_4", new Vector3(-12.5f, 0f, -52.5f), 1.1f, oliveGreen, false, ambientLife);
 
-            CreateBrazier(root.transform, factory, new Vector3(-24.5f, 0f, -24.5f));
             factory.CreateStreetLamp(root.transform, "Lamp_SW_1", new Vector3(-41.5f, 0f, -27.0f), true);
             factory.CreateStreetLamp(root.transform, "Lamp_SW_2", new Vector3(-27.0f, 0f, -41.5f), false);
         }
@@ -631,16 +642,34 @@ namespace Survival2D.Editor
             outerRoot.transform.SetParent(parent, false);
 
             Texture2D wallTex = DungeonTextureGenerator.GetOrCreateStoneWallTexture();
+            Texture2D asphaltTex = CityTextureAndMeshFactory.GetOrCreateAsphaltTexture();
             Mesh cube = DungeonTextureGenerator.GetOrCreateSmoothCubeMesh();
-            Material borderWallMat = factory.GetOrCreateToonMat("CityBorderWall", new Color(0.76f, 0.78f, 0.86f), wallTex, 0.032f, null, new Vector2(16f, 1f));
+            Material borderWallMat = factory.GetOrCreateToonMat("CityBorderWall", new Color(0.84f, 0.86f, 0.92f), wallTex, 0.025f, null, new Vector2(18f, 1f));
+            Material waterMat = GetOrCreateCartoonWaterMaterial(factory);
+            Material bridgeMat = factory.GetOrCreateToonMat("RiverBridgeDeck", new Color(0.86f, 0.88f, 0.94f), asphaltTex, 0.02f, null, new Vector2(2f, 2f), useLite: true);
 
-            // Playable boundary walls at +-57.5 (spanning 116m total)
-            float edge = 57.5f;
-            float span = 116f;
-            CreateObstacleBlock(outerRoot.transform, "CityWall_North", cube, borderWallMat, new Vector3(0f, 1.3f, edge), new Vector3(span, 2.6f, 1.2f));
-            CreateObstacleBlock(outerRoot.transform, "CityWall_South", cube, borderWallMat, new Vector3(0f, 1.3f, -edge), new Vector3(span, 2.6f, 1.2f));
-            CreateObstacleBlock(outerRoot.transform, "CityWall_East", cube, borderWallMat, new Vector3(edge, 1.3f, 0f), new Vector3(1.2f, 2.6f, span));
-            CreateObstacleBlock(outerRoot.transform, "CityWall_West", cube, borderWallMat, new Vector3(-edge, 1.3f, 0f), new Vector3(1.2f, 2.6f, span));
+            // Clean low waterfront seawalls at +-57.2 (spanning 115.6m)
+            float edge = 57.2f;
+            float span = 115.6f;
+            CreateObstacleBlock(outerRoot.transform, "CityWall_North", cube, borderWallMat, new Vector3(0f, 0.55f, edge), new Vector3(span, 1.1f, 1.1f));
+            CreateObstacleBlock(outerRoot.transform, "CityWall_South", cube, borderWallMat, new Vector3(0f, 0.55f, -edge), new Vector3(span, 1.1f, 1.1f));
+            CreateObstacleBlock(outerRoot.transform, "CityWall_East", cube, borderWallMat, new Vector3(edge, 0.55f, 0f), new Vector3(1.1f, 1.1f, span));
+            CreateObstacleBlock(outerRoot.transform, "CityWall_West", cube, borderWallMat, new Vector3(-edge, 0.55f, 0f), new Vector3(1.1f, 1.1f, span));
+
+            // Sparkling Cartoon River / Canal wrapping all 4 sides of the city (58..74)
+            float riverCenter = 65.5f;
+            float riverWidth = 15.6f;
+            float riverLength = 148f;
+            CreateFlatQuad(outerRoot.transform, "OuterRiver_North", waterMat, new Vector3(0f, 0.03f, riverCenter), new Vector2(riverLength, riverWidth));
+            CreateFlatQuad(outerRoot.transform, "OuterRiver_South", waterMat, new Vector3(0f, 0.03f, -riverCenter), new Vector2(riverLength, riverWidth));
+            CreateFlatQuad(outerRoot.transform, "OuterRiver_East", waterMat, new Vector3(riverCenter, 0.03f, 0f), new Vector2(riverWidth, riverLength));
+            CreateFlatQuad(outerRoot.transform, "OuterRiver_West", waterMat, new Vector3(-riverCenter, 0.03f, 0f), new Vector2(riverWidth, riverLength));
+
+            // 4 Scenic Avenue Bridges spanning the outer river
+            CreateFlatQuad(outerRoot.transform, "RiverBridge_N", bridgeMat, new Vector3(0f, 0.12f, riverCenter), new Vector2(12f, riverWidth + 1.2f));
+            CreateFlatQuad(outerRoot.transform, "RiverBridge_S", bridgeMat, new Vector3(0f, 0.12f, -riverCenter), new Vector2(12f, riverWidth + 1.2f));
+            CreateFlatQuad(outerRoot.transform, "RiverBridge_E", bridgeMat, new Vector3(riverCenter, 0.12f, 0f), new Vector2(riverWidth + 1.2f, 12f));
+            CreateFlatQuad(outerRoot.transform, "RiverBridge_W", bridgeMat, new Vector3(-riverCenter, 0.12f, 0f), new Vector2(riverWidth + 1.2f, 12f));
 
             // Outer Horizon Backdrop Trees & Distant Buildings outside +-60 so camera never sees void!
             Color[] treePalette =
@@ -672,19 +701,19 @@ namespace Survival2D.Editor
                 Color tCol = treePalette[i % treePalette.Length];
                 bool pine = (i % 2 == 1);
 
-                factory.CreateCartoonTree(outerRoot.transform, $"HorizonTree_N_{i}", new Vector3(p, 0f, 62.5f), 1.3f, tCol, pine, ambientLife);
-                factory.CreateCartoonTree(outerRoot.transform, $"HorizonTree_S_{i}", new Vector3(p, 0f, -62.5f), 1.3f, tCol, !pine, ambientLife);
-                factory.CreateCartoonTree(outerRoot.transform, $"HorizonTree_E_{i}", new Vector3(62.5f, 0f, p), 1.3f, tCol, pine, ambientLife);
-                factory.CreateCartoonTree(outerRoot.transform, $"HorizonTree_W_{i}", new Vector3(-62.5f, 0f, p), 1.3f, tCol, !pine, ambientLife);
+                factory.CreateCartoonTree(outerRoot.transform, $"HorizonTree_N_{i}", new Vector3(p, 0f, 75.5f), 1.3f, tCol, pine, ambientLife);
+                factory.CreateCartoonTree(outerRoot.transform, $"HorizonTree_S_{i}", new Vector3(p, 0f, -75.5f), 1.3f, tCol, !pine, ambientLife);
+                factory.CreateCartoonTree(outerRoot.transform, $"HorizonTree_E_{i}", new Vector3(75.5f, 0f, p), 1.3f, tCol, pine, ambientLife);
+                factory.CreateCartoonTree(outerRoot.transform, $"HorizonTree_W_{i}", new Vector3(-75.5f, 0f, p), 1.3f, tCol, !pine, ambientLife);
 
                 if (i % 2 == 0)
                 {
                     Color wCol = wallPalette[i % wallPalette.Length];
                     Color rCol = roofPalette[i % roofPalette.Length];
-                    factory.CreateCartoonHouse(outerRoot.transform, $"HorizonHouse_N_{i}", new Vector3(p + 5f, 0f, 66f), 180f, new Vector3(7.5f, 5.2f, 6.0f), wCol, rCol, true, false);
-                    factory.CreateCartoonHouse(outerRoot.transform, $"HorizonHouse_S_{i}", new Vector3(p - 5f, 0f, -66f), 0f, new Vector3(7.5f, 5.5f, 6.0f), wCol, rCol, false, true);
-                    factory.CreateCartoonHouse(outerRoot.transform, $"HorizonHouse_E_{i}", new Vector3(66f, 0f, p + 5f), -90f, new Vector3(7.5f, 5.2f, 6.0f), wCol, rCol, true, false);
-                    factory.CreateCartoonHouse(outerRoot.transform, $"HorizonHouse_W_{i}", new Vector3(-66f, 0f, p - 5f), 90f, new Vector3(7.5f, 5.0f, 6.0f), wCol, rCol, true, false);
+                    factory.CreateCartoonHouse(outerRoot.transform, $"HorizonHouse_N_{i}", new Vector3(p + 5f, 0f, 79.5f), 180f, new Vector3(7.5f, 5.2f, 6.0f), wCol, rCol, true, false);
+                    factory.CreateCartoonHouse(outerRoot.transform, $"HorizonHouse_S_{i}", new Vector3(p - 5f, 0f, -79.5f), 0f, new Vector3(7.5f, 5.5f, 6.0f), wCol, rCol, false, true);
+                    factory.CreateCartoonHouse(outerRoot.transform, $"HorizonHouse_E_{i}", new Vector3(79.5f, 0f, p + 5f), -90f, new Vector3(7.5f, 5.2f, 6.0f), wCol, rCol, true, false);
+                    factory.CreateCartoonHouse(outerRoot.transform, $"HorizonHouse_W_{i}", new Vector3(-79.5f, 0f, p - 5f), 90f, new Vector3(7.5f, 5.0f, 6.0f), wCol, rCol, true, false);
                 }
             }
         }
@@ -985,6 +1014,82 @@ namespace Survival2D.Editor
             light.range = 8.5f;
             light.shadows = LightShadows.None;
             lightObj.AddComponent<TorchFlicker>();
+        }
+
+        private static Material GetOrCreateCartoonWaterMaterial(CityPropFactory factory)
+        {
+            const string matPath = "Assets/_Game/Materials/City/Mat_CartoonWater.mat";
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            Shader waterShader = Shader.Find("Survival2D/CartoonWaterURP");
+            if (existing != null)
+            {
+                if (waterShader != null && existing.shader != waterShader)
+                {
+                    existing.shader = waterShader;
+                    EditorUtility.SetDirty(existing);
+                }
+                return existing;
+            }
+
+            if (waterShader == null)
+            {
+                return factory.GetOrCreateToonMat("CartoonWaterFallback", new Color(0.18f, 0.76f, 0.98f), null, 0f, new Color(0.05f, 0.25f, 0.4f), useLite: true);
+            }
+
+            var mat = new Material(waterShader);
+            mat.name = "Mat_CartoonWater";
+            AssetDatabase.CreateAsset(mat, matPath);
+            return mat;
+        }
+
+        private static void CreateRimmedWaterPool(
+            Transform parent,
+            string name,
+            Vector3 center,
+            Vector2 size,
+            Mesh cube,
+            Material curbMat,
+            Material waterMat,
+            float curbHeight = 0.35f,
+            bool leaveCenterOpenForBridges = false)
+        {
+            var pool = new GameObject(name);
+            pool.transform.SetParent(parent, false);
+            pool.transform.position = center;
+
+            CreateFlatQuad(pool.transform, "WaterSurface", waterMat, new Vector3(0f, 0.035f, 0f), size);
+
+            float rimT = 0.36f;
+            float halfX = size.x * 0.5f + rimT * 0.4f;
+            float halfZ = size.y * 0.5f + rimT * 0.4f;
+            float y = curbHeight * 0.5f;
+
+            if (!leaveCenterOpenForBridges)
+            {
+                CreateObstacleBlock(pool.transform, "Rim_N", cube, curbMat, new Vector3(0f, y, halfZ), new Vector3(size.x + rimT * 1.8f, curbHeight, rimT));
+                CreateObstacleBlock(pool.transform, "Rim_S", cube, curbMat, new Vector3(0f, y, -halfZ), new Vector3(size.x + rimT * 1.8f, curbHeight, rimT));
+                CreateObstacleBlock(pool.transform, "Rim_E", cube, curbMat, new Vector3(halfX, y, 0f), new Vector3(rimT, curbHeight, size.y));
+                CreateObstacleBlock(pool.transform, "Rim_W", cube, curbMat, new Vector3(-halfX, y, 0f), new Vector3(rimT, curbHeight, size.y));
+            }
+            else
+            {
+                // Leave 2.8m center openings for the cross-bridges
+                float bridgeHalf = 1.4f;
+                float segX = (size.x * 0.5f - bridgeHalf) + rimT * 0.9f;
+                float segZ = (size.y * 0.5f - bridgeHalf) + rimT * 0.9f;
+                float offX = bridgeHalf + segX * 0.5f - rimT * 0.45f;
+                float offZ = bridgeHalf + segZ * 0.5f - rimT * 0.45f;
+
+                CreateObstacleBlock(pool.transform, "Rim_NW_N", cube, curbMat, new Vector3(-offX, y, halfZ), new Vector3(segX, curbHeight, rimT));
+                CreateObstacleBlock(pool.transform, "Rim_NE_N", cube, curbMat, new Vector3(offX, y, halfZ), new Vector3(segX, curbHeight, rimT));
+                CreateObstacleBlock(pool.transform, "Rim_SW_S", cube, curbMat, new Vector3(-offX, y, -halfZ), new Vector3(segX, curbHeight, rimT));
+                CreateObstacleBlock(pool.transform, "Rim_SE_S", cube, curbMat, new Vector3(offX, y, -halfZ), new Vector3(segX, curbHeight, rimT));
+
+                CreateObstacleBlock(pool.transform, "Rim_NW_W", cube, curbMat, new Vector3(-halfX, y, offZ), new Vector3(rimT, curbHeight, segZ));
+                CreateObstacleBlock(pool.transform, "Rim_SW_W", cube, curbMat, new Vector3(-halfX, y, -offZ), new Vector3(rimT, curbHeight, segZ));
+                CreateObstacleBlock(pool.transform, "Rim_NE_E", cube, curbMat, new Vector3(halfX, y, offZ), new Vector3(rimT, curbHeight, segZ));
+                CreateObstacleBlock(pool.transform, "Rim_SE_E", cube, curbMat, new Vector3(halfX, y, -offZ), new Vector3(rimT, curbHeight, segZ));
+            }
         }
 
         private static void RemoveExistingByName(string objName)
