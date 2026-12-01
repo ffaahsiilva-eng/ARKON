@@ -21,7 +21,7 @@ namespace Survival2D.Editor
         private const string ScenePath = "Assets/_Game/Scenes/HadesStyle.unity";
         private const string SettingsDir = "Assets/_Game/Settings";
         private const string CityRootName = "DungeonArena";
-        private const string AutoOrganizeKey = "Survival2D_CityWaterOrganize_v1";
+        private const string AutoOrganizeKey = "Survival2D_CityWaterOrganize_v2";
 
         static CartoonCityExpansion()
         {
@@ -259,7 +259,6 @@ namespace Survival2D.Editor
             CreateFloorDecal(plaza.transform, "MagicCircle_Decal", circleTex, new Vector3(0f, 0.015f, 0f), 7.5f, true, new Color(0.35f, 0.85f, 1.3f));
 
             Material wallMat = factory.GetOrCreateToonMat("PlazaStoneWall", new Color(0.88f, 0.88f, 0.94f), wallTex, 0.032f, null, new Vector2(3f, 1f));
-            Material waterMat = GetOrCreateCartoonWaterMaterial(factory);
 
             // Corner plaza parapet walls leaving wide 12m open gateways (-6..+6) on all 4 sides
             float pEdge = 13.8f;
@@ -274,24 +273,11 @@ namespace Survival2D.Editor
             CreateObstacleBlock(plaza.transform, "PlazaCorner_NE_E", cube, wallMat, new Vector3(pEdge, 0.7f, segOffset), new Vector3(0.85f, 1.4f, segLen));
             CreateObstacleBlock(plaza.transform, "PlazaCorner_SE_E", cube, wallMat, new Vector3(pEdge, 0.7f, -segOffset), new Vector3(0.85f, 1.4f, segLen));
 
-            // 4 symmetrical ornamental corner water pools framing the open central arena
-            Vector3[] poolCenters =
-            {
-                new Vector3(-9.8f, 0f,  9.8f),
-                new Vector3( 9.8f, 0f,  9.8f),
-                new Vector3(-9.8f, 0f, -9.8f),
-                new Vector3( 9.8f, 0f, -9.8f),
-            };
-            for (int i = 0; i < poolCenters.Length; i++)
-            {
-                CreateRimmedWaterPool(plaza.transform, $"PlazaPool_{i}", poolCenters[i], new Vector2(3.4f, 3.4f), cube, wallMat, waterMat, 0.38f);
-            }
-
-            // Symmetrical benches and gateway streetlamps
-            factory.CreateParkBench(plaza.transform, "PlazaBench_NW", new Vector3(-9.8f, 0f, 7.2f), 0f);
-            factory.CreateParkBench(plaza.transform, "PlazaBench_NE", new Vector3( 9.8f, 0f, 7.2f), 0f);
-            factory.CreateParkBench(plaza.transform, "PlazaBench_SW", new Vector3(-9.8f, 0f, -7.2f), 180f);
-            factory.CreateParkBench(plaza.transform, "PlazaBench_SE", new Vector3( 9.8f, 0f, -7.2f), 180f);
+            // Symmetrical benches and gateway streetlamps (no water in the center plaza)
+            factory.CreateParkBench(plaza.transform, "PlazaBench_NW", new Vector3(-9.8f, 0f, 8.5f), 0f);
+            factory.CreateParkBench(plaza.transform, "PlazaBench_NE", new Vector3( 9.8f, 0f, 8.5f), 0f);
+            factory.CreateParkBench(plaza.transform, "PlazaBench_SW", new Vector3(-9.8f, 0f, -8.5f), 180f);
+            factory.CreateParkBench(plaza.transform, "PlazaBench_SE", new Vector3( 9.8f, 0f, -8.5f), 180f);
 
             factory.CreateStreetLamp(plaza.transform, "PlazaLamp_GateN", new Vector3(-6.8f, 0f, 12.8f), true);
             factory.CreateStreetLamp(plaza.transform, "PlazaLamp_GateS", new Vector3(6.8f, 0f, -12.8f), true);
@@ -1057,7 +1043,7 @@ namespace Survival2D.Editor
             pool.transform.SetParent(parent, false);
             pool.transform.position = center;
 
-            CreateFlatQuad(pool.transform, "WaterSurface", waterMat, new Vector3(0f, 0.035f, 0f), size);
+            CreateFlatQuad(pool.transform, "WaterSurface", waterMat, center + new Vector3(0f, 0.035f, 0f), size);
 
             float rimT = 0.36f;
             float halfX = size.x * 0.5f + rimT * 0.4f;
@@ -1066,10 +1052,10 @@ namespace Survival2D.Editor
 
             if (!leaveCenterOpenForBridges)
             {
-                CreateObstacleBlock(pool.transform, "Rim_N", cube, curbMat, new Vector3(0f, y, halfZ), new Vector3(size.x + rimT * 1.8f, curbHeight, rimT));
-                CreateObstacleBlock(pool.transform, "Rim_S", cube, curbMat, new Vector3(0f, y, -halfZ), new Vector3(size.x + rimT * 1.8f, curbHeight, rimT));
-                CreateObstacleBlock(pool.transform, "Rim_E", cube, curbMat, new Vector3(halfX, y, 0f), new Vector3(rimT, curbHeight, size.y));
-                CreateObstacleBlock(pool.transform, "Rim_W", cube, curbMat, new Vector3(-halfX, y, 0f), new Vector3(rimT, curbHeight, size.y));
+                CreateObstacleBlock(pool.transform, "Rim_N", cube, curbMat, center + new Vector3(0f, y, halfZ), new Vector3(size.x + rimT * 1.8f, curbHeight, rimT));
+                CreateObstacleBlock(pool.transform, "Rim_S", cube, curbMat, center + new Vector3(0f, y, -halfZ), new Vector3(size.x + rimT * 1.8f, curbHeight, rimT));
+                CreateObstacleBlock(pool.transform, "Rim_E", cube, curbMat, center + new Vector3(halfX, y, 0f), new Vector3(rimT, curbHeight, size.y));
+                CreateObstacleBlock(pool.transform, "Rim_W", cube, curbMat, center + new Vector3(-halfX, y, 0f), new Vector3(rimT, curbHeight, size.y));
             }
             else
             {
@@ -1080,15 +1066,15 @@ namespace Survival2D.Editor
                 float offX = bridgeHalf + segX * 0.5f - rimT * 0.45f;
                 float offZ = bridgeHalf + segZ * 0.5f - rimT * 0.45f;
 
-                CreateObstacleBlock(pool.transform, "Rim_NW_N", cube, curbMat, new Vector3(-offX, y, halfZ), new Vector3(segX, curbHeight, rimT));
-                CreateObstacleBlock(pool.transform, "Rim_NE_N", cube, curbMat, new Vector3(offX, y, halfZ), new Vector3(segX, curbHeight, rimT));
-                CreateObstacleBlock(pool.transform, "Rim_SW_S", cube, curbMat, new Vector3(-offX, y, -halfZ), new Vector3(segX, curbHeight, rimT));
-                CreateObstacleBlock(pool.transform, "Rim_SE_S", cube, curbMat, new Vector3(offX, y, -halfZ), new Vector3(segX, curbHeight, rimT));
+                CreateObstacleBlock(pool.transform, "Rim_NW_N", cube, curbMat, center + new Vector3(-offX, y, halfZ), new Vector3(segX, curbHeight, rimT));
+                CreateObstacleBlock(pool.transform, "Rim_NE_N", cube, curbMat, center + new Vector3(offX, y, halfZ), new Vector3(segX, curbHeight, rimT));
+                CreateObstacleBlock(pool.transform, "Rim_SW_S", cube, curbMat, center + new Vector3(-offX, y, -halfZ), new Vector3(segX, curbHeight, rimT));
+                CreateObstacleBlock(pool.transform, "Rim_SE_S", cube, curbMat, center + new Vector3(offX, y, -halfZ), new Vector3(segX, curbHeight, rimT));
 
-                CreateObstacleBlock(pool.transform, "Rim_NW_W", cube, curbMat, new Vector3(-halfX, y, offZ), new Vector3(rimT, curbHeight, segZ));
-                CreateObstacleBlock(pool.transform, "Rim_SW_W", cube, curbMat, new Vector3(-halfX, y, -offZ), new Vector3(rimT, curbHeight, segZ));
-                CreateObstacleBlock(pool.transform, "Rim_NE_E", cube, curbMat, new Vector3(halfX, y, offZ), new Vector3(rimT, curbHeight, segZ));
-                CreateObstacleBlock(pool.transform, "Rim_SE_E", cube, curbMat, new Vector3(halfX, y, -offZ), new Vector3(rimT, curbHeight, segZ));
+                CreateObstacleBlock(pool.transform, "Rim_NW_W", cube, curbMat, center + new Vector3(-halfX, y, offZ), new Vector3(rimT, curbHeight, segZ));
+                CreateObstacleBlock(pool.transform, "Rim_SW_W", cube, curbMat, center + new Vector3(-halfX, y, -offZ), new Vector3(rimT, curbHeight, segZ));
+                CreateObstacleBlock(pool.transform, "Rim_NE_E", cube, curbMat, center + new Vector3(halfX, y, offZ), new Vector3(rimT, curbHeight, segZ));
+                CreateObstacleBlock(pool.transform, "Rim_SE_E", cube, curbMat, center + new Vector3(halfX, y, -offZ), new Vector3(rimT, curbHeight, segZ));
             }
         }
 
