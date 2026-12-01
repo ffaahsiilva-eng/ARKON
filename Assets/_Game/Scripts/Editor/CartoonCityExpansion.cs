@@ -21,7 +21,7 @@ namespace Survival2D.Editor
         private const string ScenePath = "Assets/_Game/Scenes/HadesStyle.unity";
         private const string SettingsDir = "Assets/_Game/Settings";
         private const string CityRootName = "DungeonArena";
-        private const string AutoOrganizeKey = "Survival2D_CityWaterOrganize_v2";
+        private const string AutoOrganizeKey = "Survival2D_CityWaterOrganize_v3";
 
         static CartoonCityExpansion()
         {

@@ -28,6 +28,9 @@ namespace Survival2D.Editor
         private readonly Texture2D brickTex;
         private readonly Texture2D roofTex;
         private readonly Dictionary<string, Material> matCache = new Dictionary<string, Material>();
+        private GameObject tripoTreePrefab;
+        private Material tripoTreeMat;
+        private bool tripoTreeChecked;
 
         public CityPropFactory()
         {
@@ -307,9 +310,52 @@ namespace Survival2D.Editor
 
             // Solid trunk collider so player & enemies collide cleanly with the trunk
             var col = root.AddComponent<CapsuleCollider>();
-            col.radius = 0.42f;
-            col.height = 3.2f;
-            col.center = new Vector3(0f, 1.6f, 0f);
+            col.radius = 0.45f;
+            col.height = 3.5f;
+            col.center = new Vector3(0f, 1.75f, 0f);
+
+            if (EnsureTripoTreeAssets())
+            {
+                var swayPivot = new GameObject("Canopy");
+                swayPivot.transform.SetParent(root.transform, false);
+                float yaw = Mathf.Abs(pos.x * 37f + pos.z * 53f) % 360f;
+                swayPivot.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+
+                GameObject treeInst = (GameObject)PrefabUtility.InstantiatePrefab(tripoTreePrefab, swayPivot.transform);
+                if (treeInst == null) treeInst = Object.Instantiate(tripoTreePrefab, swayPivot.transform);
+                treeInst.name = "CartoonTree_Tripo";
+                treeInst.transform.localPosition = Vector3.zero;
+                treeInst.transform.localRotation = Quaternion.identity;
+                treeInst.transform.localScale = Vector3.one;
+
+                var mfs = treeInst.GetComponentsInChildren<MeshFilter>(true);
+                foreach (var mf in mfs)
+                {
+                    if (mf == null || mf.sharedMesh == null) continue;
+                    var mr = mf.GetComponent<MeshRenderer>();
+                    if (mr != null && tripoTreeMat != null)
+                    {
+                        mr.sharedMaterial = tripoTreeMat;
+                    }
+
+                    Bounds b = mf.sharedMesh.bounds;
+                    if (b.size.y > 0.001f)
+                    {
+                        float targetH = 5.4f;
+                        float s = targetH / b.size.y;
+                        treeInst.transform.localScale = Vector3.one * s;
+                        treeInst.transform.localPosition = new Vector3(-b.center.x * s, -b.min.y * s, -b.center.z * s);
+                    }
+                }
+
+                if (ambientLife != null)
+                {
+                    float phase = pos.x * 0.43f + pos.z * 0.37f;
+                    ambientLife.RegisterTreeCanopy(swayPivot.transform, phase, 1.35f);
+                }
+
+                return root;
+            }
 
             Material trunkMat = GetOrCreateToonMat("TreeTrunk", new Color(0.45f, 0.28f, 0.16f), null, 0.03f, useLite: true);
             string folKey = $"Foliage_{ColorUtility.ToHtmlStringRGB(foliageColor)}";
@@ -356,6 +402,54 @@ namespace Survival2D.Editor
             }
 
             return root;
+        }
+
+        private bool EnsureTripoTreeAssets()
+        {
+            if (tripoTreeChecked) return tripoTreePrefab != null;
+            tripoTreeChecked = true;
+
+            const string glbPath = "Assets/_Game/Models/CartoonTree_Tripo.glb";
+            if (!File.Exists(glbPath)) return false;
+
+            tripoTreePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(glbPath);
+            if (tripoTreePrefab == null)
+            {
+                AssetDatabase.ImportAsset(glbPath, ImportAssetOptions.ForceUpdate);
+                tripoTreePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(glbPath);
+            }
+            if (tripoTreePrefab == null) return false;
+
+            const string matPath = MatDir + "/Mat_CartoonTree_Tripo.mat";
+            tripoTreeMat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (tripoTreeMat == null)
+            {
+                var mr = tripoTreePrefab.GetComponentInChildren<MeshRenderer>(true);
+                Texture baseTex = null;
+                if (mr != null && mr.sharedMaterial != null)
+                {
+                    var srcMat = mr.sharedMaterial;
+                    if (srcMat.HasProperty("baseColorTexture")) baseTex = srcMat.GetTexture("baseColorTexture");
+                    else if (srcMat.HasProperty("_BaseMap")) baseTex = srcMat.GetTexture("_BaseMap");
+                    else if (srcMat.HasProperty("_MainTex")) baseTex = srcMat.GetTexture("_MainTex");
+                }
+
+                tripoTreeMat = new Material(liteShader);
+                tripoTreeMat.name = "Mat_CartoonTree_Tripo";
+                if (baseTex != null) tripoTreeMat.SetTexture("_BaseMap", baseTex);
+                tripoTreeMat.SetColor("_BaseColor", new Color(1.06f, 1.06f, 1.06f, 1f));
+                tripoTreeMat.SetColor("_ShadowColor", new Color(0.54f, 0.62f, 0.78f, 1f));
+                tripoTreeMat.SetFloat("_RampThreshold", 0.30f);
+                tripoTreeMat.SetFloat("_RampSmooth", 0.10f);
+                tripoTreeMat.SetFloat("_Saturation", 1.38f);
+                tripoTreeMat.SetFloat("_OutlineThreshold", 0.72f);
+                tripoTreeMat.SetFloat("_OutlineSmooth", 0.045f);
+                tripoTreeMat.SetFloat("_OutlineStrength", 0.85f);
+                tripoTreeMat.SetColor("_OutlineColor", new Color(0.05f, 0.04f, 0.08f, 1f));
+                AssetDatabase.CreateAsset(tripoTreeMat, matPath);
+            }
+
+            return true;
         }
 
         public GameObject CreateCartoonBush(Transform parent, string name, Vector3 pos, float scale, Color color, bool hasFlowers = true)
