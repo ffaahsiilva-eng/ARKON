@@ -86,11 +86,12 @@ namespace Survival2D.Weapons
                 else segAnim.TriggerSlash(swingFlip);
             }
 
-            if (!isThrust && heroAnimator != null)
+            if (heroAnimator != null)
             {
                 var arcMod = heroAnimator.GetComponent<Survival2D.Player.OpenSwordArcModifier>();
                 if (arcMod == null) arcMod = heroAnimator.gameObject.AddComponent<Survival2D.Player.OpenSwordArcModifier>();
-                arcMod.TriggerSlash(swingFlip);
+                if (isThrust) arcMod.TriggerThrust();
+                else arcMod.TriggerSlash(swingFlip);
             }
         }
 

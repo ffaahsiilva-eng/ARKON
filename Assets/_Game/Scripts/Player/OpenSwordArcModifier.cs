@@ -3,17 +3,25 @@ using UnityEngine;
 namespace Survival2D.Player
 {
     /// <summary>
-    /// Post-Animator LateUpdate modifier for Humanoid rigs that uses the Player root's world axes
-    /// (right, up, forward) to lift the hunched Mixamo torso upright and open the right arm/sword
-    /// into a wide, high horizontal arc instead of chopping downward.
+    /// Post-Animator LateUpdate modifier for Humanoid rigs that keeps the Paladin upright,
+    /// holds the sword upward/forward in guard, and widens/lifts the sword arm during Slash
+    /// and Thrust attacks so strikes cleave in a wide, open horizontal arc instead of downward.
     /// </summary>
     public class OpenSwordArcModifier : MonoBehaviour
     {
+        [Header("Guard & Posture")]
+        [SerializeField] private float idleSpineLiftDegrees = 14f;
+        [SerializeField] private float idleHandLiftDegrees = 34f;
+
         [Header("Slash Arc Opening")]
         [SerializeField] private float slashDuration = 0.34f;
-        [SerializeField] private float spineLiftDegrees = 32f;
-        [SerializeField] private float armOpenOutDegrees = 38f;
-        [SerializeField] private float armSweepYawDegrees = 48f;
+        [SerializeField] private float slashSpineLiftDegrees = 38f;
+        [SerializeField] private float armOpenOutDegrees = 44f;
+        [SerializeField] private float armSweepYawDegrees = 58f;
+        [SerializeField] private float slashHandLiftDegrees = 52f;
+
+        [Header("Thrust Opening")]
+        [SerializeField] private float thrustDuration = 0.34f;
 
         private Animator anim;
         private Transform playerRoot;
@@ -25,6 +33,7 @@ namespace Survival2D.Player
 
         private float slashTimer;
         private bool slashFlip;
+        private float thrustTimer;
 
         private void Awake()
         {
@@ -51,49 +60,80 @@ namespace Survival2D.Player
             slashTimer = slashDuration;
         }
 
+        public void TriggerThrust()
+        {
+            thrustTimer = thrustDuration;
+        }
+
         private void LateUpdate()
         {
             if (anim == null || playerRoot == null) CacheBones();
-            if (slashTimer <= 0f || playerRoot == null) return;
-
-            slashTimer -= Time.deltaTime;
-            float p = Mathf.Clamp01(1f - (slashTimer / slashDuration));
-            float env = Mathf.Sin(p * Mathf.PI); // Smooth 0 -> 1 -> 0 over the slash
-            float dir = slashFlip ? -1f : 1f;
+            if (playerRoot == null) return;
 
             Vector3 pRight = playerRoot.right;
             Vector3 pUp = playerRoot.up;
             Vector3 pFwd = playerRoot.forward;
 
-            // 1. Lift torso upright around Player's Right axis so he never hunches down
-            if (spine != null)
+            if (slashTimer > 0f)
             {
-                spine.Rotate(pRight, -spineLiftDegrees * 0.6f * env, Space.World);
-            }
-            if (chest != null)
-            {
-                chest.Rotate(pRight, -spineLiftDegrees * 0.4f * env, Space.World);
-            }
+                slashTimer -= Time.deltaTime;
+                float p = Mathf.Clamp01(1f - (slashTimer / slashDuration));
+                float env = Mathf.Sin(p * Mathf.PI);
+                float dir = slashFlip ? -1f : 1f;
 
-            // 2. Open Right Arm outward (around Forward) and sweep wide horizontally (around Up)
-            if (rightUpperArm != null)
-            {
-                float sweep = Mathf.Lerp(-1f, 1f, p) * armSweepYawDegrees * dir;
-                rightUpperArm.Rotate(pFwd, -armOpenOutDegrees * env, Space.World);
-                rightUpperArm.Rotate(pUp, sweep, Space.World);
-                rightUpperArm.Rotate(pRight, -14f * env, Space.World);
-            }
+                // Lift torso upright so he never hunches downward
+                if (spine != null) spine.Rotate(pRight, -slashSpineLiftDegrees * 0.6f * env, Space.World);
+                if (chest != null) chest.Rotate(pRight, -slashSpineLiftDegrees * 0.4f * env, Space.World);
 
-            if (rightLowerArm != null)
-            {
-                rightLowerArm.Rotate(pFwd, -16f * env, Space.World);
-            }
+                // Open right arm outward and sweep in a wide horizontal arc
+                if (rightUpperArm != null)
+                {
+                    float sweep = Mathf.Lerp(-1f, 1f, p) * armSweepYawDegrees * dir;
+                    rightUpperArm.Rotate(pFwd, -armOpenOutDegrees * env, Space.World);
+                    rightUpperArm.Rotate(pUp, sweep, Space.World);
+                    rightUpperArm.Rotate(pRight, -24f * env, Space.World);
+                }
 
-            // 3. Keep sword tip high and level through the arc
-            if (rightHand != null)
+                if (rightLowerArm != null)
+                {
+                    rightLowerArm.Rotate(pFwd, -20f * env, Space.World);
+                }
+
+                // Keep sword blade lifted and horizontal through the entire cleave
+                if (rightHand != null)
+                {
+                    rightHand.Rotate(pRight, -(idleHandLiftDegrees + slashHandLiftDegrees * env), Space.World);
+                    rightHand.Rotate(pFwd, -(14f + 26f * env), Space.World);
+                    rightHand.Rotate(pUp, 22f * dir * env, Space.World);
+                }
+            }
+            else if (thrustTimer > 0f)
             {
-                rightHand.Rotate(pFwd, -24f * env, Space.World);
-                rightHand.Rotate(pUp, 18f * dir * env, Space.World);
+                thrustTimer -= Time.deltaTime;
+                float p = Mathf.Clamp01(1f - (thrustTimer / thrustDuration));
+                float env = Mathf.Sin(p * Mathf.PI);
+
+                if (spine != null) spine.Rotate(pRight, -22f * env, Space.World);
+                if (rightUpperArm != null)
+                {
+                    rightUpperArm.Rotate(pRight, -28f * env, Space.World);
+                    rightUpperArm.Rotate(pFwd, -18f * env, Space.World);
+                }
+                if (rightHand != null)
+                {
+                    rightHand.Rotate(pRight, -(idleHandLiftDegrees + 24f * env), Space.World);
+                    rightHand.Rotate(pFwd, -14f, Space.World);
+                }
+            }
+            else
+            {
+                // Heroic Idle/Run posture: keep torso less hunched & sword held forward-and-up
+                if (spine != null) spine.Rotate(pRight, -idleSpineLiftDegrees, Space.World);
+                if (rightHand != null)
+                {
+                    rightHand.Rotate(pRight, -idleHandLiftDegrees, Space.World);
+                    rightHand.Rotate(pFwd, -14f, Space.World);
+                }
             }
         }
     }

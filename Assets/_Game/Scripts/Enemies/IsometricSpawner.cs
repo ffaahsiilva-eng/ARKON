@@ -17,8 +17,8 @@ namespace Survival2D.Enemies
         [SerializeField] private float minInterval = 0.65f;
         [SerializeField] private float rampTime = 90f;
         [SerializeField] private float spawnRadius = 12.5f;
-        [SerializeField] private float arenaHalfBounds = 55f;
-        [SerializeField] private int maxEnemies = 18;
+        [SerializeField] private float arenaHalfBounds = 25f;
+        [SerializeField] private int maxEnemies = 14;
         [SerializeField] private float relocateDistance = 36f;
 
         private Transform player;
@@ -28,29 +28,23 @@ namespace Survival2D.Enemies
         private readonly List<GameObject> activeEnemies = new List<GameObject>();
         private static readonly Collider[] overlapBuffer = new Collider[16];
 
-        // Curated district/avenue anchor points across the 120x120 city
+        // Curated medieval village anchor points inside the compact 64x64 arena
         private static readonly Vector3[] CityZoneAnchors =
         {
-            new Vector3(  0f, 0f,  25f), // North Avenue
-            new Vector3(  0f, 0f, -25f), // South Avenue
-            new Vector3( 25f, 0f,   0f), // East Avenue
-            new Vector3(-25f, 0f,   0f), // West Avenue
-            new Vector3(-22f, 0f,  24f), // Residential NW inner
-            new Vector3(-38f, 0f,  36f), // Residential NW outer
-            new Vector3(-18f, 0f,  42f), // Residential NW north
-            new Vector3( 22f, 0f,  24f), // Park NE inner
-            new Vector3( 38f, 0f,  34f), // Park NE fountain/grove
-            new Vector3( 28f, 0f,  44f), // Park NE north
-            new Vector3( 24f, 0f, -22f), // Commercial SE inner
-            new Vector3( 42f, 0f, -26f), // Commercial SE parking
-            new Vector3( 26f, 0f, -42f), // Commercial SE south
-            new Vector3(-24f, 0f, -22f), // Suburb SW inner
-            new Vector3(-40f, 0f, -28f), // Suburb SW cargo yard
-            new Vector3(-26f, 0f, -42f), // Suburb SW south
-            new Vector3( 34f, 0f,  14f), // Ring road NE
-            new Vector3(-34f, 0f, -14f), // Ring road SW
-            new Vector3( 14f, 0f, -34f), // Ring road SE
-            new Vector3(-14f, 0f,  34f), // Ring road NW
+            new Vector3(  0f, 0f,  17f), // North Stone Path
+            new Vector3(  0f, 0f, -17f), // South Stone Path
+            new Vector3( 17f, 0f,   0f), // East Stone Path
+            new Vector3(-17f, 0f,   0f), // West Stone Path
+            new Vector3(-14f, 0f,  12f), // NW House yard
+            new Vector3(-21f, 0f,  18f), // NW Woods
+            new Vector3( 14f, 0f,  16f), // NE Pond edge
+            new Vector3( 22f, 0f,  12f), // NE Woods
+            new Vector3( 15f, 0f, -18f), // SE House yard
+            new Vector3( 22f, 0f, -12f), // SE Woods
+            new Vector3(-14f, 0f, -18f), // SW House yard
+            new Vector3(-22f, 0f, -12f), // SW Woods
+            new Vector3(  0f, 0f,  24f), // North Moat Gate
+            new Vector3(  0f, 0f, -24f), // South Moat Gate
         };
 
         private void Start()
