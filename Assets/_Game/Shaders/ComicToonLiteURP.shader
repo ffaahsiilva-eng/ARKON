@@ -237,7 +237,7 @@ Shader "Survival2D/ComicToonLiteURP"
 
         // ====================================================================
         // OCCLUDED BODY PASS (Triggered only by CharacterOcclusionFeature)
-        // Renders with ZTest LEqual + ZWrite On after depth reset on Stencil Bit 2
+        // Renders where Stencil Bit 0 == 0 and depth is occluded (ZTest Greater)
         // ====================================================================
         Pass
         {
@@ -245,13 +245,14 @@ Shader "Survival2D/ComicToonLiteURP"
             Tags { "LightMode" = "OccludedBody" }
 
             Cull Back
-            ZTest LEqual
-            ZWrite On
+            ZTest Greater
+            ZWrite Off
+            Blend SrcAlpha OneMinusSrcAlpha
 
             Stencil
             {
-                Ref 2
-                ReadMask 2
+                Ref 0
+                ReadMask 1
                 Comp Equal
             }
 
@@ -323,7 +324,7 @@ Shader "Survival2D/ComicToonLiteURP"
                 half outlineFactor = smoothstep(_OutlineThreshold - _OutlineSmooth, _OutlineThreshold + _OutlineSmooth, rim);
                 half3 color = lerp(litColor, _OutlineColor.rgb, outlineFactor * _OutlineStrength);
 
-                return half4(color, 1.0);
+                return half4(color, 0.88);
             }
             ENDHLSL
         }

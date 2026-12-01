@@ -207,13 +207,14 @@ Shader "Survival2D/ComicToonURP"
             Tags { "LightMode" = "OccludedBody" }
 
             Cull Back
-            ZTest LEqual
-            ZWrite On
+            ZTest Greater
+            ZWrite Off
+            Blend SrcAlpha OneMinusSrcAlpha
 
             Stencil
             {
-                Ref 2
-                ReadMask 2
+                Ref 0
+                ReadMask 1
                 Comp Equal
             }
 
@@ -270,7 +271,7 @@ Shader "Survival2D/ComicToonURP"
                 half3 direct = lerp(_ShadowColor.rgb * mainLight.color, mainLight.color, band);
 
                 half3 color = albedo * (ambient + direct * 0.72) * 1.12 + _EmissionColor.rgb;
-                return half4(color, 1.0);
+                return half4(color, 0.88);
             }
             ENDHLSL
         }

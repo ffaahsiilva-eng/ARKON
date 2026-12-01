@@ -24,8 +24,9 @@ MonoBehaviour:
     probeSamplingDebugMesh: {fileID: 0}
     probeSamplingDebugTexture: {fileID: 0}
     probeVolumeBlendStatesCS: {fileID: 0}
-  m_RendererFeatures: []
-  m_RendererFeatureMap: 
+  m_RendererFeatures:
+  - {fileID: 2552751872886185958}
+  m_RendererFeatureMap: e61f18a74d326d23l
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3
@@ -54,3 +55,28 @@ MonoBehaviour:
   m_AccurateGbufferNormals: 0
   m_IntermediateTextureMode: 0
   m_TileOnlyMode: 0
+--- !u!114 &2552751872886185958
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6c9e5a1d2844c77b8d4c55b8a427f02, type: 3}
+  m_Name: CharacterOcclusionFeature
+  m_EditorClassIdentifier: Assembly-CSharp::Survival2D.Core.CharacterOcclusionFeature
+  m_Active: 1
+  settings:
+    passEvent: 300
+    playerLayerMask:
+      serializedVersion: 2
+      m_Bits: 64
+    enemyLayerMask:
+      serializedVersion: 2
+      m_Bits: 256
+    playerBorderColor: {r: 0, g: 0.92, b: 1, a: 1}
+    enemyBorderColor: {r: 1, g: 0.22, b: 0.26, a: 1}
+    borderWidth: 0.036
+    occlusionHelperShader: {fileID: 4800000, guid: f8fec6f55e0548a28063f47a6e867571, type: 3}
