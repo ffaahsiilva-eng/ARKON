@@ -82,7 +82,7 @@ namespace Survival2D.Editor
 
         static TripoSegmentedHeroSetup()
         {
-            EditorApplication.delayCall += RunAutoSetupIfNeeded;
+            // Superseded by PaladinHeroAutoSetup (Hero_Paladin_Rigged.fbx)
         }
 
         private static void RunAutoSetupIfNeeded()
