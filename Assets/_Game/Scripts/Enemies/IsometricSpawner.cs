@@ -130,6 +130,7 @@ namespace Survival2D.Enemies
                 Vector3 diff = candidate - playerPos;
                 diff.y = 0f;
                 if (diff.sqrMagnitude < minSqrPlayerDist) continue;
+                if (SafeZone.IsInsideSafePlaza(candidate, 1.0f)) continue;
 
                 if (IsPositionClearOfObstacles(candidate))
                 {
@@ -205,6 +206,8 @@ namespace Survival2D.Enemies
                 candidate.x = Mathf.Clamp(candidate.x, -arenaHalfBounds, arenaHalfBounds);
                 candidate.z = Mathf.Clamp(candidate.z, -arenaHalfBounds, arenaHalfBounds);
                 candidate.y = 0.08f;
+
+                if (SafeZone.IsInsideSafePlaza(candidate, 1.0f)) continue;
 
                 if (IsPositionClearOfObstacles(candidate))
                 {

@@ -21,6 +21,12 @@ namespace Survival2D.Enemies
         [Tooltip("Distance at which this NPC stops chasing if the player moves far away (0 = never loses aggro).")]
         [SerializeField] private float loseAggroDistance = 24f;
 
+        [Header("Patrol")]
+        [SerializeField] private float patrolSpeedMultiplier = 0.62f;
+        [SerializeField] private float patrolPauseMin = 0.6f;
+        [SerializeField] private float patrolPauseMax = 2.0f;
+        [SerializeField] private float patrolWaypointTimeout = 6.5f;
+
         [Header("Attack")]
         [SerializeField] private int contactDamage = 5;
         [SerializeField] private float attackCooldown = 1.15f;
@@ -57,6 +63,11 @@ namespace Survival2D.Enemies
 
         private bool isDead;
         private bool hasAggro;
+        private Vector3 patrolTarget;
+        private bool hasPatrolTarget;
+        private float patrolWaitTimer;
+        private float patrolTimeoutTimer;
+        private static readonly Collider[] patrolOverlapBuffer = new Collider[8];
 
         private void Awake()
         {
@@ -100,6 +111,12 @@ namespace Survival2D.Enemies
             );
 
             FindPlayer();
+            if (SafeZone.IsInsideSafePlaza(transform.position, 0.5f))
+            {
+                transform.position = SafeZone.ClampOutsideSafePlaza(transform.position, 0.85f);
+            }
+            patrolWaitTimer = Random.Range(0.2f, 1.4f);
+
             if (health != null)
             {
                 health.SetDestroyOnDeath(false);
@@ -155,28 +172,42 @@ namespace Survival2D.Enemies
                 return;
             }
 
-            if (playerTarget == null) { FindPlayer(); return; }
+            if (SafeZone.IsInsideSafePlaza(transform.position, 0.25f))
+            {
+                rb.position = SafeZone.ClampOutsideSafePlaza(rb.position, 0.7f);
+            }
+
+            if (playerTarget == null)
+            {
+                FindPlayer();
+                UpdatePatrol();
+                return;
+            }
 
             Vector3 toPlayer = playerTarget.position - transform.position;
             toPlayer.y = 0f;
             float dist = toPlayer.magnitude;
+            bool playerInSafe = SafeZone.IsInsideSafePlaza(playerTarget.position, -0.15f);
 
-            if (!hasAggro)
+            if (playerInSafe)
+            {
+                hasAggro = false;
+            }
+            else if (!hasAggro)
             {
                 if (dist <= aggroRadius)
                 {
                     hasAggro = true;
                 }
-                else
-                {
-                    rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
-                    return;
-                }
             }
             else if (loseAggroDistance > 0f && dist > loseAggroDistance)
             {
                 hasAggro = false;
-                rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+            }
+
+            if (!hasAggro)
+            {
+                UpdatePatrol();
                 return;
             }
 
@@ -184,14 +215,8 @@ namespace Survival2D.Enemies
             {
                 Vector3 desiredDir = toPlayer.normalized;
                 Vector3 moveDir = SteerAroundObstacles(desiredDir);
-
-                if (moveDir.sqrMagnitude > 0.001f)
-                {
-                    Quaternion targetRot = Quaternion.LookRotation(moveDir, Vector3.up);
-                    rb.rotation = Quaternion.Slerp(rb.rotation, targetRot, rotationSpeed * Time.fixedDeltaTime);
-                }
-
-                rb.linearVelocity = new Vector3(moveDir.x * moveSpeed, rb.linearVelocity.y, moveDir.z * moveSpeed);
+                moveDir = SteerOutsideSafeZone(moveDir);
+                MoveAndRotate(moveDir, moveSpeed);
             }
             else
             {
@@ -203,6 +228,112 @@ namespace Survival2D.Enemies
                 rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
                 TryAttack();
             }
+        }
+
+        private void MoveAndRotate(Vector3 moveDir, float speed)
+        {
+            if (moveDir.sqrMagnitude > 0.001f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(moveDir, Vector3.up);
+                rb.rotation = Quaternion.Slerp(rb.rotation, targetRot, rotationSpeed * Time.fixedDeltaTime);
+            }
+            rb.linearVelocity = new Vector3(moveDir.x * speed, rb.linearVelocity.y, moveDir.z * speed);
+        }
+
+        private void UpdatePatrol()
+        {
+            if (patrolWaitTimer > 0f)
+            {
+                patrolWaitTimer -= Time.fixedDeltaTime;
+                rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+                return;
+            }
+
+            if (!hasPatrolTarget || patrolTimeoutTimer <= 0f)
+            {
+                PickNextPatrolPoint();
+                if (!hasPatrolTarget)
+                {
+                    rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+                    return;
+                }
+            }
+
+            patrolTimeoutTimer -= Time.fixedDeltaTime;
+            Vector3 toTarget = patrolTarget - transform.position;
+            toTarget.y = 0f;
+
+            if (toTarget.sqrMagnitude <= 0.81f)
+            {
+                hasPatrolTarget = false;
+                patrolWaitTimer = Random.Range(patrolPauseMin, patrolPauseMax);
+                rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+                return;
+            }
+
+            Vector3 desiredDir = toTarget.normalized;
+            Vector3 moveDir = SteerAroundObstacles(desiredDir);
+            moveDir = SteerOutsideSafeZone(moveDir);
+            MoveAndRotate(moveDir, moveSpeed * patrolSpeedMultiplier);
+        }
+
+        private void PickNextPatrolPoint()
+        {
+            float half = SafeZone.MapPatrolHalfBounds;
+            for (int attempt = 0; attempt < 18; attempt++)
+            {
+                Vector3 candidate = new Vector3(
+                    Random.Range(-half, half),
+                    transform.position.y,
+                    Random.Range(-half, half)
+                );
+
+                if (SafeZone.IsInsideSafePlaza(candidate, 1.0f)) continue;
+
+                Vector3 diff = candidate - transform.position;
+                diff.y = 0f;
+                if (diff.sqrMagnitude < 16f && attempt < 12) continue;
+
+                if (IsPatrolPointClear(candidate))
+                {
+                    patrolTarget = candidate;
+                    hasPatrolTarget = true;
+                    patrolTimeoutTimer = patrolWaypointTimeout;
+                    return;
+                }
+            }
+
+            hasPatrolTarget = false;
+            patrolWaitTimer = 0.8f;
+        }
+
+        private static bool IsPatrolPointClear(Vector3 worldPos)
+        {
+            int count = Physics.OverlapSphereNonAlloc(
+                worldPos + Vector3.up * 0.9f,
+                0.7f,
+                patrolOverlapBuffer,
+                ~0,
+                QueryTriggerInteraction.Ignore
+            );
+
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = patrolOverlapBuffer[i];
+                if (col != null && col.CompareTag("Obstacle")) return false;
+            }
+            return true;
+        }
+
+        private Vector3 SteerOutsideSafeZone(Vector3 moveDir)
+        {
+            Vector3 probePos = transform.position + moveDir * 1.15f;
+            if (!SafeZone.IsInsideSafePlaza(probePos, 0.85f)) return moveDir;
+
+            Vector3 normal = SafeZone.GetOutwardNormal(transform.position);
+            Vector3 tangent = Vector3.Cross(Vector3.up, normal).normalized;
+            if (Vector3.Dot(tangent, moveDir) < 0f) tangent = -tangent;
+            return (tangent * 0.85f + normal * 0.45f).normalized;
         }
 
         private Vector3 SteerAroundObstacles(Vector3 desiredDir)
