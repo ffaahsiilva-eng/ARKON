@@ -86,9 +86,11 @@ namespace Survival2D.Weapons
                 else segAnim.TriggerSlash(swingFlip);
             }
 
-            if (!isThrust)
+            if (!isThrust && heroAnimator != null)
             {
-                GetComponentInChildren<Survival2D.Player.OpenSwordArcModifier>()?.TriggerSlash(swingFlip);
+                var arcMod = heroAnimator.GetComponent<Survival2D.Player.OpenSwordArcModifier>();
+                if (arcMod == null) arcMod = heroAnimator.gameObject.AddComponent<Survival2D.Player.OpenSwordArcModifier>();
+                arcMod.TriggerSlash(swingFlip);
             }
         }
 
@@ -125,6 +127,10 @@ namespace Survival2D.Weapons
             swingFlip = !swingFlip;
 
             Vector3 forward = ResolveAttackForward();
+            if (TryGetComponent<Survival2D.Player.IsometricPlayerController>(out var ctrl))
+            {
+                ctrl.LockMovementForAttack(0.34f);
+            }
             TriggerAttackVisuals(false);
 
             Vector3 origin = transform.position + Vector3.up * 1.15f;
@@ -177,17 +183,13 @@ namespace Survival2D.Weapons
             thrustCooldownTimer = thrustCooldown;
 
             Vector3 forward = ResolveAttackForward();
+            if (TryGetComponent<Survival2D.Player.IsometricPlayerController>(out var ctrl))
+            {
+                ctrl.LockMovementForAttack(0.36f);
+            }
             TriggerAttackVisuals(true);
 
             Vector3 origin = transform.position + Vector3.up * 1.15f;
-
-            // Kinetic forward impulse lunge
-            if (TryGetComponent<Rigidbody>(out var rb))
-            {
-                Vector3 vel = forward * 5.8f;
-                vel.y = rb.linearVelocity.y;
-                rb.linearVelocity = vel;
-            }
 
             // Piercing energy wave projectile (from AtaqueLongo.mp4)
             Material thrustMat = thrustFlipbookMat != null ? thrustFlipbookMat : Resources.Load<Material>("VFX/Mat_VFX_AtaqueLongo");

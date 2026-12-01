@@ -13,6 +13,7 @@ namespace Survival2D.Player
     {
         [Header("Movement")]
         [SerializeField] private float moveSpeed = 6.2f;
+        [SerializeField] private float sprintSpeedMultiplier = 1.65f;
         [SerializeField] private float rotationSpeed = 24f;
 
         [Header("Dash & Stamina")]
@@ -44,10 +45,12 @@ namespace Survival2D.Player
 
         private Vector3 moveInput;
         private bool isDashing;
+        private bool isSprinting;
         private bool isDead;
         private float dashTimer;
         private float dashCooldownTimer;
         private float attackFacingLockTimer;
+        private float attackMoveLockTimer;
         private float currentStamina;
         private Vector3 dashDirection;
 
@@ -84,6 +87,10 @@ namespace Survival2D.Player
                 heroAnimator.applyRootMotion = false;
                 heroAnimator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
                 heroRenderers = heroAnimator.GetComponentsInChildren<Renderer>(true);
+                if (heroAnimator.GetComponent<OpenSwordArcModifier>() == null)
+                {
+                    heroAnimator.gameObject.AddComponent<OpenSwordArcModifier>();
+                }
             }
             else if (heroAnim != null)
             {
@@ -114,6 +121,7 @@ namespace Survival2D.Player
             if (isDead) return;
 
             if (attackFacingLockTimer > 0f) attackFacingLockTimer -= Time.deltaTime;
+            if (attackMoveLockTimer > 0f) attackMoveLockTimer -= Time.deltaTime;
             ReadMoveInput();
             HandleDash();
             HandleFacing();
@@ -126,8 +134,8 @@ namespace Survival2D.Player
             if (heroAnimator != null && rb != null)
             {
                 Vector3 v = rb.linearVelocity;
-                float horizSpeed = new Vector2(v.x, v.z).magnitude;
-                heroAnimator.SetFloat(SpeedHash, horizSpeed, 0.08f, Time.deltaTime);
+                float horizSpeed = attackMoveLockTimer > 0f ? 0f : new Vector2(v.x, v.z).magnitude;
+                heroAnimator.SetFloat(SpeedHash, horizSpeed, attackMoveLockTimer > 0f ? 0.01f : 0.08f, Time.deltaTime);
             }
 
             if (hitFlashTimer > 0f)
@@ -234,12 +242,21 @@ namespace Survival2D.Player
                 return;
             }
 
-            rb.linearVelocity = new Vector3(moveInput.x * moveSpeed, rb.linearVelocity.y, moveInput.z * moveSpeed);
+            if (attackMoveLockTimer > 0f)
+            {
+                rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+                return;
+            }
+
+            float activeSpeed = moveSpeed * (isSprinting ? sprintSpeedMultiplier : 1f);
+            rb.linearVelocity = new Vector3(moveInput.x * activeSpeed, rb.linearVelocity.y, moveInput.z * activeSpeed);
         }
 
         private void ReadMoveInput()
         {
             if (isDashing) return;
+
+            isSprinting = Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed;
 
             Vector2 rawInput = Vector2.zero;
             if (Keyboard.current != null)
@@ -312,6 +329,19 @@ namespace Survival2D.Player
         public void LockFacingForAttack(float duration = 0.24f)
         {
             attackFacingLockTimer = Mathf.Max(attackFacingLockTimer, duration);
+        }
+
+        public void LockMovementForAttack(float duration = 0.36f)
+        {
+            attackMoveLockTimer = Mathf.Max(attackMoveLockTimer, duration);
+            if (rb != null)
+            {
+                rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+            }
+            if (heroAnimator != null)
+            {
+                heroAnimator.SetFloat(SpeedHash, 0f);
+            }
         }
 
         public static bool TryGetMouseAimDirection(Transform targetTransform, Camera cam, out Vector3 aimDir, float heightOffset = 0.85f)
