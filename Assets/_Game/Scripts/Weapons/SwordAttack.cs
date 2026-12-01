@@ -214,9 +214,6 @@ namespace Survival2D.Weapons
             {
                 IsometricCameraController.Instance.Shake(0.14f, 0.12f);
             }
-
-            if (vfxRoutine != null) StopCoroutine(vfxRoutine);
-            vfxRoutine = StartCoroutine(DrawThrustBeam(forward, origin));
         }
 
         private Vector3 ResolveAttackForward()
@@ -274,42 +271,6 @@ namespace Survival2D.Weapons
             }
 
             if (weaponPivot != null) weaponPivot.localRotation = Quaternion.identity;
-            slashLineRenderer.enabled = false;
-        }
-
-        private IEnumerator DrawThrustBeam(Vector3 forward, Vector3 origin)
-        {
-            slashLineRenderer.enabled = true;
-            slashLineRenderer.widthCurve = new AnimationCurve(
-                new Keyframe(0f, 0.18f),
-                new Keyframe(0.4f, 0.45f),
-                new Keyframe(0.85f, 0.32f),
-                new Keyframe(1f, 0.05f)
-            );
-            slashLineRenderer.startWidth = 1f;
-            slashLineRenderer.endWidth = 1f;
-
-            slashLineRenderer.positionCount = 3;
-            slashLineRenderer.SetPosition(0, origin + forward * 0.3f);
-            slashLineRenderer.SetPosition(1, origin + forward * (thrustRange * 0.6f));
-            slashLineRenderer.SetPosition(2, origin + forward * thrustRange);
-
-            float elapsed = 0f;
-            float dur = 0.30f;
-            while (elapsed < dur)
-            {
-                float alpha = 1f - (elapsed / dur);
-                slashLineRenderer.startColor = new Color(1f, 0.98f, 0.85f, alpha);
-                slashLineRenderer.endColor = new Color(0.2f, 0.85f, 1f, alpha * 0.8f);
-                if (weaponPivot != null)
-                {
-                    weaponPivot.localPosition = new Vector3(0f, 0f, Mathf.Sin((elapsed / dur) * Mathf.PI) * 0.7f);
-                }
-                elapsed += Time.deltaTime;
-                yield return null;
-            }
-
-            if (weaponPivot != null) weaponPivot.localPosition = Vector3.zero;
             slashLineRenderer.enabled = false;
         }
 
