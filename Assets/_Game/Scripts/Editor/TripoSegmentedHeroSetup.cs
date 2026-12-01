@@ -22,7 +22,7 @@ namespace Survival2D.Editor
         private const string MatDir = "Assets/_Game/Materials/TripoHeroSeg";
         private const string HeroCtrlPath = "Assets/_Game/Animations/HeroAnimator.controller";
         private const string ScenePath = "Assets/_Game/Scenes/HadesStyle.unity";
-        private const string PrefKey = "Survival2D_TripoRiggedHero_v3";
+        private const string PrefKey = "Survival2D_TripoRiggedHero_v4";
 
         // 19 Humanoid bone names matching Unity HumanTrait
         private static readonly string[] BoneNames =
@@ -151,7 +151,7 @@ namespace Survival2D.Editor
             Bounds totalBounds = new Bounds();
             bool hasBounds = false;
             var partBounds = new Dictionary<string, Bounds>();
-            Quaternion alignToUnity = Quaternion.Euler(0f, -90f, 0f); // +X -> +Z, -Z -> +X (Right)
+            Quaternion alignToUnity = Quaternion.Euler(0f, 90f, 0f); // -X (front) -> +Z, +Z -> +X (Right), -Z -> -X (Left)
 
             foreach (var mr in tempRenderers)
             {
@@ -176,11 +176,12 @@ namespace Survival2D.Editor
             rigRoot.transform.localRotation = Quaternion.identity;
             rigRoot.transform.localScale = Vector3.one;
 
-            // Compute exact anatomical bone world/rig positions
-            Vector3 rightHandPos = GetScaledPartCenter(partBounds, "tripo_part_7", scale, groundOffset, new Vector3(0.55f, 1.28f, 0f));
+            // Compute exact anatomical bone world/rig positions (+Z forward, +Y up, +X Right, -X Left)
+            Vector3 leftHandPos = GetScaledPartCenter(partBounds, "tripo_part_7", scale, groundOffset, new Vector3(-0.55f, 1.28f, 0.15f));
+            Vector3 rightHandPos = new Vector3(Mathf.Abs(leftHandPos.x), leftHandPos.y, Mathf.Max(0.10f, leftHandPos.z));
             Vector3 headPos = GetScaledPartCenter(partBounds, "tripo_part_3", scale, groundOffset, new Vector3(0f, 2.08f, 0f));
-            Vector3 leftFootPos = GetScaledPartCenter(partBounds, "tripo_part_0", scale, groundOffset, new Vector3(-0.34f, 0.14f, 0f));
-            Vector3 rightFootPos = GetScaledPartCenter(partBounds, "tripo_part_6", scale, groundOffset, new Vector3(0.34f, 0.14f, 0f));
+            Vector3 rightFootPos = GetScaledPartCenter(partBounds, "tripo_part_0", scale, groundOffset, new Vector3(0.34f, 0.14f, 0f));
+            Vector3 leftFootPos = GetScaledPartCenter(partBounds, "tripo_part_6", scale, groundOffset, new Vector3(-0.34f, 0.14f, 0f));
 
             Vector3[] bonePositions =
             {
@@ -191,18 +192,18 @@ namespace Survival2D.Editor
                 new Vector3(headPos.x * 0.5f, headPos.y, headPos.z * 0.5f),     // 4 Head
                 new Vector3(-0.14f, 1.84f, 0f),                                 // 5 LeftShoulder
                 new Vector3(-0.28f, 1.80f, 0f),                                 // 6 LeftUpperArm
-                new Vector3(-0.46f, 1.54f, 0f),                                 // 7 LeftLowerArm
-                new Vector3(-0.62f, 1.28f, 0f),                                 // 8 LeftHand
+                new Vector3((-0.28f + leftHandPos.x) * 0.5f, 1.54f, leftHandPos.z * 0.5f), // 7 LeftLowerArm
+                leftHandPos,                                                    // 8 LeftHand (tripo_part_7!)
                 new Vector3( 0.14f, 1.84f, 0f),                                 // 9 RightShoulder
                 new Vector3( 0.28f, 1.80f, 0f),                                 // 10 RightUpperArm
                 new Vector3((0.28f + rightHandPos.x) * 0.5f, 1.54f, rightHandPos.z * 0.5f), // 11 RightLowerArm
-                rightHandPos,                                                   // 12 RightHand (exact fist!)
+                rightHandPos,                                                   // 12 RightHand (sword hand!)
                 new Vector3(leftFootPos.x * 0.55f, 1.16f, 0f),                  // 13 LeftUpperLeg
                 new Vector3(leftFootPos.x * 0.78f, 0.64f, leftFootPos.z * 0.5f),// 14 LeftLowerLeg
-                new Vector3(leftFootPos.x, 0.14f, leftFootPos.z),               // 15 LeftFoot
+                new Vector3(leftFootPos.x, 0.14f, leftFootPos.z),               // 15 LeftFoot (tripo_part_6!)
                 new Vector3(rightFootPos.x * 0.55f, 1.16f, 0f),                 // 16 RightUpperLeg
                 new Vector3(rightFootPos.x * 0.78f, 0.64f, rightFootPos.z * 0.5f),// 17 RightLowerLeg
-                new Vector3(rightFootPos.x, 0.14f, rightFootPos.z),             // 18 RightFoot
+                new Vector3(rightFootPos.x, 0.14f, rightFootPos.z),             // 18 RightFoot (tripo_part_0!)
             };
 
             // Build bone Transforms inside rigRoot
@@ -370,28 +371,30 @@ namespace Survival2D.Editor
                 return Make2(3, 1f - t, 4, t);
             }
 
-            // Right Hand (Sword hand)
+            // Left Hand (tripo_part_7 is on -X after +90Y rotation)
             if (partName == "tripo_part_7")
             {
-                return Make1(12);
+                return Make1(8);
             }
 
-            // Inner Right Arm segment
+            // Inner Arm segment (side-aware)
             if (partName == "tripo_part_4")
             {
-                return WeightToChain(p, bp, 9, 10, 11, 12, 0.22f);
+                return p.x < 0f
+                    ? WeightToChain(p, bp, 5, 6, 7, 8, 0.24f)
+                    : WeightToChain(p, bp, 9, 10, 11, 12, 0.24f);
             }
 
-            // Left Leg & Left Boot
+            // Right Leg & Right Boot (+X side after +90Y rotation)
             if (partName == "tripo_part_1" || partName == "tripo_part_0")
             {
-                return WeightToChain(p, bp, 13, 14, 15, -1, 0.28f);
+                return WeightToChain(p, bp, 16, 17, 18, -1, 0.28f);
             }
 
-            // Right Leg & Right Boot
+            // Left Leg & Left Boot (-X side after +90Y rotation)
             if (partName == "tripo_part_5" || partName == "tripo_part_6")
             {
-                return WeightToChain(p, bp, 16, 17, 18, -1, 0.28f);
+                return WeightToChain(p, bp, 13, 14, 15, -1, 0.28f);
             }
 
             // Main Coat / Torso / Sleeves (tripo_part_2)
