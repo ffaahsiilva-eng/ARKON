@@ -3,24 +3,21 @@ using UnityEngine;
 namespace Survival2D.Player
 {
     /// <summary>
-    /// Post-Animator LateUpdate modifier for Humanoid rigs that keeps the Paladin upright,
-    /// holds the sword upward/forward in guard, and widens/lifts the sword arm during Slash
-    /// and Thrust attacks so strikes cleave in a wide, open horizontal arc instead of downward.
+    /// Post-Animator LateUpdate modifier for Humanoid rigs that keeps the Paladin upright
+    /// and overrides Mixamo's downward chop with a wide, chest-height horizontal sword cleave.
     /// </summary>
     public class OpenSwordArcModifier : MonoBehaviour
     {
-        [Header("Guard & Posture")]
-        [SerializeField] private float idleSpineLiftDegrees = 14f;
-        [SerializeField] private float idleHandLiftDegrees = 34f;
+        [Header("Posture & Guard")]
+        [SerializeField] private float idleSpineLiftDegrees = 18f;
+        [SerializeField] private float idleHandLiftDegrees = 36f;
 
-        [Header("Slash Arc Opening")]
+        [Header("Wide Horizontal Slash")]
         [SerializeField] private float slashDuration = 0.34f;
-        [SerializeField] private float slashSpineLiftDegrees = 38f;
-        [SerializeField] private float armOpenOutDegrees = 44f;
-        [SerializeField] private float armSweepYawDegrees = 58f;
-        [SerializeField] private float slashHandLiftDegrees = 52f;
+        [SerializeField] private float slashStartAngle = 78f;
+        [SerializeField] private float slashEndAngle = -78f;
 
-        [Header("Thrust Opening")]
+        [Header("Thrust")]
         [SerializeField] private float thrustDuration = 0.34f;
 
         private Animator anim;
@@ -81,30 +78,50 @@ namespace Survival2D.Player
                 float env = Mathf.Sin(p * Mathf.PI);
                 float dir = slashFlip ? -1f : 1f;
 
-                // Lift torso upright so he never hunches downward
-                if (spine != null) spine.Rotate(pRight, -slashSpineLiftDegrees * 0.6f * env, Space.World);
-                if (chest != null) chest.Rotate(pRight, -slashSpineLiftDegrees * 0.4f * env, Space.World);
+                // Smooth ease across the horizontal arc
+                float smoothP = p * p * (3f - 2f * p);
+                float theta = Mathf.Lerp(slashStartAngle * dir, slashEndAngle * dir, smoothP);
 
-                // Open right arm outward and sweep in a wide horizontal arc
-                if (rightUpperArm != null)
+                // 1. Keep torso upright & twist slightly into the horizontal cleave
+                if (spine != null)
                 {
-                    float sweep = Mathf.Lerp(-1f, 1f, p) * armSweepYawDegrees * dir;
-                    rightUpperArm.Rotate(pFwd, -armOpenOutDegrees * env, Space.World);
-                    rightUpperArm.Rotate(pUp, sweep, Space.World);
-                    rightUpperArm.Rotate(pRight, -24f * env, Space.World);
+                    spine.Rotate(pRight, -28f * env, Space.World);
+                    spine.Rotate(pUp, theta * 0.25f * env, Space.World);
+                }
+                if (chest != null)
+                {
+                    chest.Rotate(pRight, -14f * env, Space.World);
+                    chest.Rotate(pUp, theta * 0.25f * env, Space.World);
                 }
 
-                if (rightLowerArm != null)
+                // 2. Aim RightUpperArm & RightLowerArm horizontally at shoulder height (never downward!)
+                Vector3 desiredArmDir = (Quaternion.AngleAxis(theta, pUp) * pFwd + pUp * 0.14f).normalized;
+                if (rightUpperArm != null && rightLowerArm != null)
                 {
-                    rightLowerArm.Rotate(pFwd, -20f * env, Space.World);
+                    Vector3 curUpperDir = (rightLowerArm.position - rightUpperArm.position).normalized;
+                    if (curUpperDir.sqrMagnitude > 0.001f)
+                    {
+                        Quaternion targetRot = Quaternion.FromToRotation(curUpperDir, desiredArmDir) * rightUpperArm.rotation;
+                        rightUpperArm.rotation = Quaternion.Slerp(rightUpperArm.rotation, targetRot, Mathf.Clamp01(env * 1.4f));
+                    }
                 }
 
-                // Keep sword blade lifted and horizontal through the entire cleave
+                Vector3 desiredForearmDir = (Quaternion.AngleAxis(theta - 12f * dir, pUp) * pFwd + pUp * 0.20f).normalized;
+                if (rightLowerArm != null && rightHand != null)
+                {
+                    Vector3 curLowerDir = (rightHand.position - rightLowerArm.position).normalized;
+                    if (curLowerDir.sqrMagnitude > 0.001f)
+                    {
+                        Quaternion targetRot = Quaternion.FromToRotation(curLowerDir, desiredForearmDir) * rightLowerArm.rotation;
+                        rightLowerArm.rotation = Quaternion.Slerp(rightLowerArm.rotation, targetRot, Mathf.Clamp01(env * 1.4f));
+                    }
+                }
+
+                // 3. Keep hand & sword lifted and open horizontally
                 if (rightHand != null)
                 {
-                    rightHand.Rotate(pRight, -(idleHandLiftDegrees + slashHandLiftDegrees * env), Space.World);
-                    rightHand.Rotate(pFwd, -(14f + 26f * env), Space.World);
-                    rightHand.Rotate(pUp, 22f * dir * env, Space.World);
+                    rightHand.Rotate(pRight, -52f * env, Space.World);
+                    rightHand.Rotate(pFwd, -24f * env, Space.World);
                 }
             }
             else if (thrustTimer > 0f)
@@ -113,26 +130,31 @@ namespace Survival2D.Player
                 float p = Mathf.Clamp01(1f - (thrustTimer / thrustDuration));
                 float env = Mathf.Sin(p * Mathf.PI);
 
-                if (spine != null) spine.Rotate(pRight, -22f * env, Space.World);
-                if (rightUpperArm != null)
+                if (spine != null) spine.Rotate(pRight, -24f * env, Space.World);
+
+                Vector3 desiredThrustDir = (pFwd + pUp * 0.12f).normalized;
+                if (rightUpperArm != null && rightLowerArm != null)
                 {
-                    rightUpperArm.Rotate(pRight, -28f * env, Space.World);
-                    rightUpperArm.Rotate(pFwd, -18f * env, Space.World);
+                    Vector3 curUpperDir = (rightLowerArm.position - rightUpperArm.position).normalized;
+                    if (curUpperDir.sqrMagnitude > 0.001f)
+                    {
+                        Quaternion targetRot = Quaternion.FromToRotation(curUpperDir, desiredThrustDir) * rightUpperArm.rotation;
+                        rightUpperArm.rotation = Quaternion.Slerp(rightUpperArm.rotation, targetRot, Mathf.Clamp01(env * 1.4f));
+                    }
                 }
                 if (rightHand != null)
                 {
-                    rightHand.Rotate(pRight, -(idleHandLiftDegrees + 24f * env), Space.World);
-                    rightHand.Rotate(pFwd, -14f, Space.World);
+                    rightHand.Rotate(pRight, -45f * env, Space.World);
                 }
             }
             else
             {
-                // Heroic Idle/Run posture: keep torso less hunched & sword held forward-and-up
+                // Upright Idle/Run guard posture with sword held forward & up
                 if (spine != null) spine.Rotate(pRight, -idleSpineLiftDegrees, Space.World);
                 if (rightHand != null)
                 {
                     rightHand.Rotate(pRight, -idleHandLiftDegrees, Space.World);
-                    rightHand.Rotate(pFwd, -14f, Space.World);
+                    rightHand.Rotate(pFwd, -16f, Space.World);
                 }
             }
         }

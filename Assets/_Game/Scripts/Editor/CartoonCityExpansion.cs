@@ -20,7 +20,7 @@ namespace Survival2D.Editor
         private const string ScenePath = "Assets/_Game/Scenes/HadesStyle.unity";
         private const string SettingsDir = "Assets/_Game/Settings";
         private const string CityRootName = "DungeonArena";
-        private const string AutoOrganizeKey = "Survival2D_MedievalMap_v1";
+        private const string AutoOrganizeKey = "Survival2D_MedievalMap_v2";
 
         static CartoonCityExpansion()
         {
@@ -199,14 +199,8 @@ namespace Survival2D.Editor
             CreateBrazier(root.transform, factory, new Vector3(-18.5f, 0f, -12.0f));
             CreateBrazier(root.transform, factory, new Vector3( 18.5f, 0f, -12.0f));
 
-            // Scenic Medieval Pond in NE Quadrant with stone curb + CartoonWaterURP + bench
-            Texture2D wallTex = DungeonTextureGenerator.GetOrCreateStoneWallTexture();
-            Mesh cube = DungeonTextureGenerator.GetOrCreateSmoothCubeMesh();
-            Material curbMat = factory.GetOrCreateToonMat("ParkLakeCurb", new Color(0.84f, 0.84f, 0.88f), wallTex, 0.025f, null, new Vector2(3f, 1f));
-            Material waterMat = GetOrCreateCartoonWaterMaterial(factory);
-            CreateRimmedWaterPool(root.transform, "MedievalVillagePond", new Vector3(19.5f, 0f, 21.0f), new Vector2(7.6f, 7.2f), cube, curbMat, waterMat, 0.34f);
-            factory.CreateParkBench(root.transform, "PondBench_S", new Vector3(19.5f, 0f, 16.0f), 0f);
-            factory.CreateParkBench(root.transform, "PondBench_W", new Vector3(14.4f, 0f, 21.0f), 90f);
+            // Wooden bench in NE clearing (all water removed)
+            factory.CreateParkBench(root.transform, "VillageBench_NE", new Vector3(19.5f, 0f, 19.5f), -45f);
 
             // Trees using ONLY the user's CartoonTree_Tripo.glb arranged around the village & woods
             Vector3[] treePositions =
@@ -249,50 +243,32 @@ namespace Survival2D.Editor
             outerRoot.transform.SetParent(parent, false);
 
             Texture2D wallTex = DungeonTextureGenerator.GetOrCreateStoneWallTexture();
-            Texture2D stoneTex = DungeonTextureGenerator.GetOrCreateStoneFloorTexture();
             Mesh cube = DungeonTextureGenerator.GetOrCreateSmoothCubeMesh();
             Material wallMat = factory.GetOrCreateToonMat("CityBorderWall", new Color(0.80f, 0.80f, 0.86f), wallTex, 0.025f, null, new Vector2(12f, 1f));
-            Material waterMat = GetOrCreateCartoonWaterMaterial(factory);
-            Material bridgeMat = factory.GetOrCreateToonMat("MedievalBridgeDeck", new Color(0.86f, 0.84f, 0.80f), stoneTex, 0.02f, null, new Vector2(2f, 2f), useLite: true);
 
-            // Low castle seawall / battlements at +-28.8m (spanning 58.6m)
+            // Low medieval stone perimeter walls at +-28.8m (spanning 58.6m)
             float edge = 28.8f;
             float span = 58.6f;
-            CreateObstacleBlock(outerRoot.transform, "CastleWall_North", cube, wallMat, new Vector3(0f, 0.65f, edge), new Vector3(span, 1.3f, 1.1f));
-            CreateObstacleBlock(outerRoot.transform, "CastleWall_South", cube, wallMat, new Vector3(0f, 0.65f, -edge), new Vector3(span, 1.3f, 1.1f));
-            CreateObstacleBlock(outerRoot.transform, "CastleWall_East", cube, wallMat, new Vector3(edge, 0.65f, 0f), new Vector3(1.1f, 1.3f, span));
-            CreateObstacleBlock(outerRoot.transform, "CastleWall_West", cube, wallMat, new Vector3(-edge, 0.65f, 0f), new Vector3(1.1f, 1.3f, span));
+            CreateObstacleBlock(outerRoot.transform, "CastleWall_North", cube, wallMat, new Vector3(0f, 0.75f, edge), new Vector3(span, 1.5f, 1.1f));
+            CreateObstacleBlock(outerRoot.transform, "CastleWall_South", cube, wallMat, new Vector3(0f, 0.75f, -edge), new Vector3(span, 1.5f, 1.1f));
+            CreateObstacleBlock(outerRoot.transform, "CastleWall_East", cube, wallMat, new Vector3(edge, 0.75f, 0f), new Vector3(1.1f, 1.5f, span));
+            CreateObstacleBlock(outerRoot.transform, "CastleWall_West", cube, wallMat, new Vector3(-edge, 0.75f, 0f), new Vector3(1.1f, 1.5f, span));
 
-            // Sparkling Castle Moat / River wrapping all 4 sides (29.5..42.5)
-            float riverCenter = 36.0f;
-            float riverWidth = 13.0f;
-            float riverLength = 86f;
-            CreateFlatQuad(outerRoot.transform, "MoatRiver_North", waterMat, new Vector3(0f, 0.03f, riverCenter), new Vector2(riverLength, riverWidth));
-            CreateFlatQuad(outerRoot.transform, "MoatRiver_South", waterMat, new Vector3(0f, 0.03f, -riverCenter), new Vector2(riverLength, riverWidth));
-            CreateFlatQuad(outerRoot.transform, "MoatRiver_East", waterMat, new Vector3(riverCenter, 0.03f, 0f), new Vector2(riverWidth, riverLength));
-            CreateFlatQuad(outerRoot.transform, "MoatRiver_West", waterMat, new Vector3(-riverCenter, 0.03f, 0f), new Vector2(riverWidth, riverLength));
-
-            // 4 Medieval Stone Bridges spanning the moat
-            CreateFlatQuad(outerRoot.transform, "MoatBridge_N", bridgeMat, new Vector3(0f, 0.10f, riverCenter), new Vector2(7.0f, riverWidth + 1.0f));
-            CreateFlatQuad(outerRoot.transform, "MoatBridge_S", bridgeMat, new Vector3(0f, 0.10f, -riverCenter), new Vector2(7.0f, riverWidth + 1.0f));
-            CreateFlatQuad(outerRoot.transform, "MoatBridge_E", bridgeMat, new Vector3(riverCenter, 0.10f, 0f), new Vector2(riverWidth + 1.0f, 7.0f));
-            CreateFlatQuad(outerRoot.transform, "MoatBridge_W", bridgeMat, new Vector3(-riverCenter, 0.10f, 0f), new Vector2(riverWidth + 1.0f, 7.0f));
-
-            // Outer Forest Trees & Backdrop Houses on the far riverbank (+-45.5m)
-            float[] along = { -32f, -18f, 18f, 32f };
+            // Outer Forest Trees & Backdrop Houses outside the perimeter walls (+-34..38m)
+            float[] along = { -26f, -12f, 12f, 26f };
             for (int i = 0; i < along.Length; i++)
             {
                 float p = along[i];
-                factory.CreateCartoonTree(outerRoot.transform, $"OuterTree_N_{i}", new Vector3(p, 0f, 45.0f), 1.15f, Color.white, false, ambientLife);
-                factory.CreateCartoonTree(outerRoot.transform, $"OuterTree_S_{i}", new Vector3(p, 0f, -45.0f), 1.15f, Color.white, false, ambientLife);
-                factory.CreateCartoonTree(outerRoot.transform, $"OuterTree_E_{i}", new Vector3(45.0f, 0f, p), 1.15f, Color.white, false, ambientLife);
-                factory.CreateCartoonTree(outerRoot.transform, $"OuterTree_W_{i}", new Vector3(-45.0f, 0f, p), 1.15f, Color.white, false, ambientLife);
+                factory.CreateCartoonTree(outerRoot.transform, $"OuterTree_N_{i}", new Vector3(p, 0f, 35.0f), 1.15f, Color.white, false, ambientLife);
+                factory.CreateCartoonTree(outerRoot.transform, $"OuterTree_S_{i}", new Vector3(p, 0f, -35.0f), 1.15f, Color.white, false, ambientLife);
+                factory.CreateCartoonTree(outerRoot.transform, $"OuterTree_E_{i}", new Vector3(35.0f, 0f, p), 1.15f, Color.white, false, ambientLife);
+                factory.CreateCartoonTree(outerRoot.transform, $"OuterTree_W_{i}", new Vector3(-35.0f, 0f, p), 1.15f, Color.white, false, ambientLife);
             }
 
-            factory.CreateTripoHouse(outerRoot.transform, "OuterHouse_N", new Vector3(-10f, 0f, 46.5f), 180f, 6.4f);
-            factory.CreateTripoHouse(outerRoot.transform, "OuterHouse_S", new Vector3( 10f, 0f, -46.5f), 0f, 6.4f);
-            factory.CreateTripoHouse(outerRoot.transform, "OuterHouse_E", new Vector3( 46.5f, 0f, 10f), -90f, 6.4f);
-            factory.CreateTripoHouse(outerRoot.transform, "OuterHouse_W", new Vector3(-46.5f, 0f, -10f), 90f, 6.4f);
+            factory.CreateTripoHouse(outerRoot.transform, "OuterHouse_N", new Vector3(-8f, 0f, 38.5f), 180f, 6.4f);
+            factory.CreateTripoHouse(outerRoot.transform, "OuterHouse_S", new Vector3( 8f, 0f, -38.5f), 0f, 6.4f);
+            factory.CreateTripoHouse(outerRoot.transform, "OuterHouse_E", new Vector3( 38.5f, 0f, 8f), -90f, 6.4f);
+            factory.CreateTripoHouse(outerRoot.transform, "OuterHouse_W", new Vector3(-38.5f, 0f, -8f), 90f, 6.4f);
         }
 
         // ====================================================================
