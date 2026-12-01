@@ -27,6 +27,9 @@ namespace Survival2D.Player
         private Transform rightUpperArm;
         private Transform rightLowerArm;
         private Transform rightHand;
+        private Transform swordPivot;
+        private Vector3 localBladeDir = Vector3.down;
+        private Vector3 localGripInPivot = Vector3.zero;
 
         private float slashTimer;
         private bool slashFlip;
@@ -48,6 +51,71 @@ namespace Survival2D.Player
                 rightUpperArm = anim.GetBoneTransform(HumanBodyBones.RightUpperArm);
                 rightLowerArm = anim.GetBoneTransform(HumanBodyBones.RightLowerArm);
                 rightHand = anim.GetBoneTransform(HumanBodyBones.RightHand);
+            }
+
+            CacheSwordPivot();
+        }
+
+        private void CacheSwordPivot()
+        {
+            swordPivot = null;
+            if (rightHand != null)
+            {
+                swordPivot = rightHand.Find("SwordAttachPivot");
+            }
+            if (swordPivot == null)
+            {
+                foreach (Transform t in GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name == "SwordAttachPivot")
+                    {
+                        swordPivot = t;
+                        break;
+                    }
+                }
+            }
+
+            if (swordPivot == null) return;
+
+            var mf = swordPivot.GetComponentInChildren<MeshFilter>(true);
+            if (mf == null || mf.sharedMesh == null) return;
+
+            Vector3[] verts = mf.sharedMesh.vertices;
+            if (verts == null || verts.Length == 0) return;
+
+            float minY = float.MaxValue, maxY = float.MinValue;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                if (verts[i].y < minY) minY = verts[i].y;
+                if (verts[i].y > maxY) maxY = verts[i].y;
+            }
+
+            float height = Mathf.Max(0.01f, maxY - minY);
+            float gripLow = maxY - height * 0.22f;
+            float gripHigh = maxY - height * 0.06f;
+            float tipCut = minY + height * 0.12f;
+
+            Vector3 gripSum = Vector3.zero; int gripCount = 0;
+            Vector3 tipSum = Vector3.zero; int tipCount = 0;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                if (verts[i].y >= gripLow && verts[i].y <= gripHigh) { gripSum += verts[i]; gripCount++; }
+                else if (verts[i].y <= tipCut) { tipSum += verts[i]; tipCount++; }
+            }
+
+            Vector3 gripMesh = gripCount > 0 ? gripSum / gripCount : new Vector3(0f, maxY - height * 0.14f, 0f);
+            Vector3 tipMesh = tipCount > 0 ? tipSum / tipCount : new Vector3(0f, minY, 0f);
+
+            // Convert from mesh local space into swordPivot local space
+            Matrix4x4 meshToPivot = swordPivot.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+            Vector3 gripPivot = meshToPivot.MultiplyPoint3x4(gripMesh);
+            Vector3 tipPivot = meshToPivot.MultiplyPoint3x4(tipMesh);
+            Vector3 bladeVec = tipPivot - gripPivot;
+
+            localGripInPivot = gripPivot;
+            if (bladeVec.sqrMagnitude > 0.0001f)
+            {
+                localBladeDir = bladeVec.normalized;
             }
         }
 
@@ -117,12 +185,15 @@ namespace Survival2D.Player
                     }
                 }
 
-                // 3. Keep hand & sword lifted and open horizontally
+                // 3. Keep hand & sword lifted and aimed along the horizontal slash arc
                 if (rightHand != null)
                 {
                     rightHand.Rotate(pRight, -52f * env, Space.World);
                     rightHand.Rotate(pFwd, -24f * env, Space.World);
                 }
+
+                Vector3 slashBladeDir = (Quaternion.AngleAxis(theta, pUp) * pFwd + pUp * 0.10f).normalized;
+                AimSwordBlade(slashBladeDir);
             }
             else if (thrustTimer > 0f)
             {
@@ -146,6 +217,8 @@ namespace Survival2D.Player
                 {
                     rightHand.Rotate(pRight, -45f * env, Space.World);
                 }
+
+                AimSwordBlade((pFwd * 0.96f + pUp * 0.16f).normalized);
             }
             else
             {
@@ -156,6 +229,21 @@ namespace Survival2D.Player
                     rightHand.Rotate(pRight, -idleHandLiftDegrees, Space.World);
                     rightHand.Rotate(pFwd, -16f, Space.World);
                 }
+
+                Vector3 guardBladeDir = (pFwd * 0.88f + pUp * 0.42f + pRight * 0.20f).normalized;
+                AimSwordBlade(guardBladeDir);
+            }
+        }
+
+        private void AimSwordBlade(Vector3 desiredWorldDir)
+        {
+            if (swordPivot == null || rightHand == null || desiredWorldDir.sqrMagnitude < 0.001f) return;
+
+            Vector3 currentWorldDir = swordPivot.TransformDirection(localBladeDir).normalized;
+            if (currentWorldDir.sqrMagnitude > 0.001f)
+            {
+                swordPivot.rotation = Quaternion.FromToRotation(currentWorldDir, desiredWorldDir) * swordPivot.rotation;
+                swordPivot.position = rightHand.position - swordPivot.TransformVector(localGripInPivot);
             }
         }
     }
