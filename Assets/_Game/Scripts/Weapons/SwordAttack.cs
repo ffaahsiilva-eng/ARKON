@@ -78,6 +78,13 @@ namespace Survival2D.Weapons
 
             GetComponentInChildren<Survival2D.Player.DirectionalSpriteBillboard>()?.TriggerAttackPulse();
             GetComponentInChildren<Survival2D.Enemies.MonsterProceduralAnimator>()?.TriggerAttack();
+
+            var segAnim = GetComponentInChildren<Survival2D.Player.SegmentedCharacterAnimator>();
+            if (segAnim != null)
+            {
+                if (isThrust) segAnim.TriggerThrust();
+                else segAnim.TriggerSlash(swingFlip);
+            }
         }
 
         private void Update()

@@ -28,6 +28,7 @@ namespace Survival2D.Player
         private Camera mainCamera;
         private Health playerHealth;
         private MonsterProceduralAnimator heroAnim;
+        private SegmentedCharacterAnimator segAnim;
         private Animator heroAnimator;
         private Renderer[] heroRenderers;
         private MaterialPropertyBlock flashMpb;
@@ -69,11 +70,13 @@ namespace Survival2D.Player
 
             playerHealth = GetComponent<Health>();
             heroAnim = GetComponentInChildren<MonsterProceduralAnimator>();
+            segAnim = GetComponentInChildren<SegmentedCharacterAnimator>();
             RefreshHeroVisualRefs();
         }
 
         private void RefreshHeroVisualRefs()
         {
+            segAnim = GetComponentInChildren<SegmentedCharacterAnimator>();
             heroAnimator = GetComponentInChildren<Animator>();
             if (heroAnimator != null)
             {
@@ -147,8 +150,9 @@ namespace Survival2D.Player
 
             if (lastHealth >= 0 && current < lastHealth)
             {
-                if (heroAnimator == null && heroAnim == null) RefreshHeroVisualRefs();
+                if (heroAnimator == null && heroAnim == null && segAnim == null) RefreshHeroVisualRefs();
                 heroAnimator?.SetTrigger(HitHash);
+                segAnim?.TriggerHit();
                 if (heroAnim != null)
                 {
                     heroAnim.TriggerHit(true);
@@ -166,8 +170,9 @@ namespace Survival2D.Player
             if (isDead) return;
             isDead = true;
 
-            if (heroAnimator == null && heroAnim == null) RefreshHeroVisualRefs();
+            if (heroAnimator == null && heroAnim == null && segAnim == null) RefreshHeroVisualRefs();
             heroAnimator?.SetTrigger(DieHash);
+            segAnim?.TriggerDeath();
 
             if (rb != null)
             {
@@ -274,8 +279,9 @@ namespace Survival2D.Player
                 isDashing = true;
                 dashTimer = dashDuration;
                 dashCooldownTimer = dashCooldown;
-                if (heroAnimator == null) RefreshHeroVisualRefs();
+                if (heroAnimator == null && segAnim == null) RefreshHeroVisualRefs();
                 heroAnimator?.SetTrigger(DashHash);
+                segAnim?.TriggerDash(dashDuration);
 
                 if (dashTrail != null) dashTrail.emitting = true;
             }
