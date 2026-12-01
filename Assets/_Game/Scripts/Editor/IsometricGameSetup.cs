@@ -2222,6 +2222,12 @@ namespace Survival2D.Editor
                 float minY = localBounds.min.y * scaleFactor;
                 modelInstance.transform.localPosition = new Vector3(-centerXZ.x, -minY, -centerXZ.z);
             }
+
+            bool isPlayer = owner.CompareTag("Player");
+            Color border = isPlayer ? new Color(0f, 0.95f, 1f, 1f) : new Color(1f, 0.22f, 0.22f, 1f);
+            Color glow = isPlayer ? new Color(0.1f, 0.85f, 1f, 1f) : new Color(1f, 0.45f, 0.2f, 1f);
+            float expand = isPlayer ? 0.024f : 0.020f;
+            Survival2D.Core.CharacterOcclusionSilhouette.AddOrUpdate(owner, border, glow, expand);
         }
 
         private static void EncapsulateMeshBounds(ref Bounds bounds, ref bool hasBounds, Mesh mesh, Matrix4x4 xform)

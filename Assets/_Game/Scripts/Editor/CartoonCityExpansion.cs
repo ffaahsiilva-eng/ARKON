@@ -72,6 +72,7 @@ namespace Survival2D.Editor
 
             UpdateSpawnerForExpandedCity();
             UpdateCameraForExpandedCity();
+            EnsureCharacterOcclusionSilhouettes();
 
             EditorUtility.SetDirty(cityRoot);
             EditorUtility.SetDirty(ambientObj);
@@ -818,6 +819,36 @@ namespace Survival2D.Editor
             {
                 cam.farClipPlane = 200f;
                 EditorUtility.SetDirty(cam);
+            }
+        }
+
+        private static void EnsureCharacterOcclusionSilhouettes()
+        {
+            var player = GameObject.FindGameObjectWithTag("Player");
+            if (player != null)
+            {
+                CharacterOcclusionSilhouette.AddOrUpdate(
+                    player,
+                    new Color(0f, 0.95f, 1f, 1f),
+                    new Color(0.1f, 0.85f, 1f, 1f),
+                    0.024f
+                );
+                EditorUtility.SetDirty(player);
+            }
+
+            var enemies = Object.FindObjectsByType<IsometricEnemy>(FindObjectsSortMode.None);
+            foreach (var e in enemies)
+            {
+                if (e != null)
+                {
+                    CharacterOcclusionSilhouette.AddOrUpdate(
+                        e.gameObject,
+                        new Color(1f, 0.22f, 0.22f, 1f),
+                        new Color(1f, 0.45f, 0.2f, 1f),
+                        0.020f
+                    );
+                    EditorUtility.SetDirty(e.gameObject);
+                }
             }
         }
 

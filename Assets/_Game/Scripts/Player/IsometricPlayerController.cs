@@ -89,6 +89,13 @@ namespace Survival2D.Player
 
         private void Start()
         {
+            CharacterOcclusionSilhouette.AddOrUpdate(
+                gameObject,
+                new Color(0f, 0.95f, 1f, 1f),
+                new Color(0.1f, 0.85f, 1f, 1f),
+                0.024f
+            );
+
             if (playerHealth != null)
             {
                 lastHealth = playerHealth.CurrentHealth;

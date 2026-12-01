@@ -85,6 +85,13 @@ namespace Survival2D.Enemies
 
         private void Start()
         {
+            CharacterOcclusionSilhouette.AddOrUpdate(
+                gameObject,
+                new Color(1f, 0.22f, 0.22f, 1f),
+                new Color(1f, 0.45f, 0.2f, 1f),
+                0.020f
+            );
+
             FindPlayer();
             if (health != null)
             {
