@@ -32,6 +32,10 @@ namespace Survival2D.Editor
         private Material tripoTreeMat;
         private bool tripoTreeChecked;
 
+        private GameObject tripoHousePrefab;
+        private Material tripoHouseMat;
+        private bool tripoHouseChecked;
+
         public CityPropFactory()
         {
             Directory.CreateDirectory(MatDir);
@@ -447,6 +451,114 @@ namespace Survival2D.Editor
                 tripoTreeMat.SetFloat("_OutlineStrength", 0.85f);
                 tripoTreeMat.SetColor("_OutlineColor", new Color(0.05f, 0.04f, 0.08f, 1f));
                 AssetDatabase.CreateAsset(tripoTreeMat, matPath);
+            }
+
+            return true;
+        }
+
+        public GameObject CreateTripoHouse(
+            Transform parent,
+            string name,
+            Vector3 pos,
+            float yawDeg,
+            float targetHeight = 6.2f)
+        {
+            if (!EnsureTripoHouseAssets())
+            {
+                return CreateCartoonHouse(parent, name, pos, yawDeg, new Vector3(6.6f, 3.8f, 5.4f),
+                    new Color(0.96f, 0.90f, 0.80f), new Color(0.84f, 0.30f, 0.24f), true, false);
+            }
+
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = pos;
+            root.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
+            root.tag = "Obstacle";
+            root.isStatic = true;
+
+            GameObject houseInst = (GameObject)PrefabUtility.InstantiatePrefab(tripoHousePrefab, root.transform);
+            if (houseInst == null) houseInst = Object.Instantiate(tripoHousePrefab, root.transform);
+            houseInst.name = "CartoonHouse_Tripo";
+            houseInst.transform.localPosition = Vector3.zero;
+            houseInst.transform.localRotation = Quaternion.identity;
+            houseInst.transform.localScale = Vector3.one;
+            houseInst.isStatic = true;
+
+            var mfs = houseInst.GetComponentsInChildren<MeshFilter>(true);
+            Bounds totalBounds = new Bounds();
+            bool hasBounds = false;
+
+            foreach (var mf in mfs)
+            {
+                if (mf == null || mf.sharedMesh == null) continue;
+                var mr = mf.GetComponent<MeshRenderer>();
+                if (mr != null)
+                {
+                    if (tripoHouseMat != null) mr.sharedMaterial = tripoHouseMat;
+                    mr.gameObject.isStatic = true;
+                }
+
+                if (!hasBounds) { totalBounds = mf.sharedMesh.bounds; hasBounds = true; }
+                else totalBounds.Encapsulate(mf.sharedMesh.bounds);
+            }
+
+            if (hasBounds && totalBounds.size.y > 0.001f)
+            {
+                float s = targetHeight / totalBounds.size.y;
+                houseInst.transform.localScale = Vector3.one * s;
+                houseInst.transform.localPosition = new Vector3(-totalBounds.center.x * s, -totalBounds.min.y * s, -totalBounds.center.z * s);
+
+                var col = root.AddComponent<BoxCollider>();
+                col.size = new Vector3(totalBounds.size.x * s * 0.92f, targetHeight * 0.85f, totalBounds.size.z * s * 0.92f);
+                col.center = new Vector3(0f, targetHeight * 0.425f, 0f);
+            }
+
+            return root;
+        }
+
+        private bool EnsureTripoHouseAssets()
+        {
+            if (tripoHouseChecked) return tripoHousePrefab != null;
+            tripoHouseChecked = true;
+
+            const string glbPath = "Assets/_Game/Models/CartoonHouse_Tripo.glb";
+            if (!File.Exists(glbPath)) return false;
+
+            tripoHousePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(glbPath);
+            if (tripoHousePrefab == null)
+            {
+                AssetDatabase.ImportAsset(glbPath, ImportAssetOptions.ForceUpdate);
+                tripoHousePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(glbPath);
+            }
+            if (tripoHousePrefab == null) return false;
+
+            const string matPath = MatDir + "/Mat_CartoonHouse_Tripo.mat";
+            tripoHouseMat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (tripoHouseMat == null)
+            {
+                var mr = tripoHousePrefab.GetComponentInChildren<MeshRenderer>(true);
+                Texture baseTex = null;
+                if (mr != null && mr.sharedMaterial != null)
+                {
+                    var srcMat = mr.sharedMaterial;
+                    if (srcMat.HasProperty("baseColorTexture")) baseTex = srcMat.GetTexture("baseColorTexture");
+                    else if (srcMat.HasProperty("_BaseMap")) baseTex = srcMat.GetTexture("_BaseMap");
+                    else if (srcMat.HasProperty("_MainTex")) baseTex = srcMat.GetTexture("_MainTex");
+                }
+
+                tripoHouseMat = new Material(liteShader);
+                tripoHouseMat.name = "Mat_CartoonHouse_Tripo";
+                if (baseTex != null) tripoHouseMat.SetTexture("_BaseMap", baseTex);
+                tripoHouseMat.SetColor("_BaseColor", new Color(1.06f, 1.06f, 1.06f, 1f));
+                tripoHouseMat.SetColor("_ShadowColor", new Color(0.56f, 0.62f, 0.78f, 1f));
+                tripoHouseMat.SetFloat("_RampThreshold", 0.30f);
+                tripoHouseMat.SetFloat("_RampSmooth", 0.10f);
+                tripoHouseMat.SetFloat("_Saturation", 1.35f);
+                tripoHouseMat.SetFloat("_OutlineThreshold", 0.74f);
+                tripoHouseMat.SetFloat("_OutlineSmooth", 0.045f);
+                tripoHouseMat.SetFloat("_OutlineStrength", 0.85f);
+                tripoHouseMat.SetColor("_OutlineColor", new Color(0.05f, 0.04f, 0.08f, 1f));
+                AssetDatabase.CreateAsset(tripoHouseMat, matPath);
             }
 
             return true;

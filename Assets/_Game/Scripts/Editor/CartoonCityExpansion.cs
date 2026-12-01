@@ -21,7 +21,7 @@ namespace Survival2D.Editor
         private const string ScenePath = "Assets/_Game/Scenes/HadesStyle.unity";
         private const string SettingsDir = "Assets/_Game/Settings";
         private const string CityRootName = "DungeonArena";
-        private const string AutoOrganizeKey = "Survival2D_CityWaterOrganize_v3";
+        private const string AutoOrganizeKey = "Survival2D_CityWaterOrganize_v4";
 
         static CartoonCityExpansion()
         {
@@ -294,8 +294,7 @@ namespace Survival2D.Editor
             root.transform.SetParent(parent, false);
 
             // Inner NW Block (X: -28..-9, Z: 9..28)
-            factory.CreateCartoonHouse(root.transform, "House_RedCottage", new Vector3(-17.5f, 0f, 21.5f), 180f,
-                new Vector3(6.6f, 3.6f, 5.4f), new Color(0.98f, 0.90f, 0.80f), new Color(0.88f, 0.28f, 0.24f), true, false);
+            factory.CreateTripoHouse(root.transform, "House_RedCottage", new Vector3(-17.5f, 0f, 21.5f), 180f, 6.2f);
             factory.CreateCartoonHouse(root.transform, "House_PastelBlue", new Vector3(-22.5f, 0f, 12.8f), 90f,
                 new Vector3(6.0f, 5.0f, 5.2f), new Color(0.68f, 0.84f, 0.98f), new Color(0.24f, 0.36f, 0.58f), true, false);
 
@@ -306,8 +305,7 @@ namespace Survival2D.Editor
             factory.CreateFireHydrant(root.transform, "Hydrant_NW_1", new Vector3(-9.5f, 0f, 16.5f));
 
             // Outer NW-North Block (X: -28..-9, Z: 41..55)
-            factory.CreateCartoonHouse(root.transform, "House_MustardVilla", new Vector3(-15.5f, 0f, 48.0f), 180f,
-                new Vector3(7.0f, 4.0f, 5.6f), new Color(1.0f, 0.84f, 0.42f), new Color(0.72f, 0.34f, 0.22f), true, false);
+            factory.CreateTripoHouse(root.transform, "House_MustardVilla", new Vector3(-15.5f, 0f, 48.0f), 180f, 6.6f);
             factory.CreateCartoonHouse(root.transform, "House_MintHome", new Vector3(-25.0f, 0f, 48.5f), 180f,
                 new Vector3(5.8f, 3.6f, 5.2f), new Color(0.66f, 0.92f, 0.78f), new Color(0.22f, 0.54f, 0.46f), true, false);
 
@@ -316,8 +314,7 @@ namespace Survival2D.Editor
                 CityPropFactory.VehicleStyle.Sedan, new Color(0.22f, 0.58f, 0.94f), ambientLife, false, out _, out _);
 
             // Outer NW-West Block (X: -54..-41, Z: 10..27)
-            factory.CreateCartoonHouse(root.transform, "House_Lavender", new Vector3(-47.5f, 0f, 21.5f), 90f,
-                new Vector3(6.4f, 3.8f, 5.5f), new Color(0.84f, 0.74f, 0.98f), new Color(0.44f, 0.30f, 0.62f), true, false);
+            factory.CreateTripoHouse(root.transform, "House_Lavender", new Vector3(-47.5f, 0f, 21.5f), 90f, 6.4f);
             factory.CreateCartoonHouse(root.transform, "House_Coral", new Vector3(-47.5f, 0f, 12.2f), 90f,
                 new Vector3(5.8f, 3.6f, 5.2f), new Color(0.98f, 0.64f, 0.56f), new Color(0.68f, 0.26f, 0.22f), true, false);
             factory.CreatePicketFence(root.transform, "Fence_NW_W1", new Vector3(-42.5f, 0f, 16.8f), 90f, 4.8f);
@@ -504,8 +501,7 @@ namespace Survival2D.Editor
             factory.CreateWoodenCrate(root.transform, "Crate_SW_3", new Vector3(-24.8f, 1.25f, -12.0f), 0.9f, 22f);
 
             // Outer SW-West Suburban Houses
-            factory.CreateCartoonHouse(root.transform, "House_SW_Cream", new Vector3(-47.5f, 0f, -15.5f), 90f,
-                new Vector3(6.2f, 3.8f, 5.2f), new Color(0.96f, 0.92f, 0.80f), new Color(0.28f, 0.54f, 0.68f), true, false);
+            factory.CreateTripoHouse(root.transform, "House_SW_Cream", new Vector3(-47.5f, 0f, -15.5f), 90f, 6.2f);
             factory.CreateCartoonHouse(root.transform, "House_SW_Terra", new Vector3(-47.5f, 0f, -24.5f), 90f,
                 new Vector3(5.8f, 3.6f, 5.0f), new Color(0.92f, 0.68f, 0.54f), new Color(0.56f, 0.24f, 0.22f), true, false);
             factory.CreatePicketFence(root.transform, "Fence_SW_1", new Vector3(-42.5f, 0f, -19.5f), 90f, 4.6f);
