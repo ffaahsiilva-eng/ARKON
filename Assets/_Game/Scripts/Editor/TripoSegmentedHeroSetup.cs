@@ -5,23 +5,80 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Survival2D.Core;
-using Survival2D.Player;
 
 namespace Survival2D.Editor
 {
     /// <summary>
-    /// Automatically imports Player_TripoSeg.glb, builds a clean anatomical joint hierarchy
-    /// (Torso, Head, Arm/Weapon, Left/Right Hip+Leg+Foot), applies ComicToonLiteURP materials
-    /// preserving original textures, attaches SegmentedCharacterAnimator, and updates Player in HadesStyle.unity.
+    /// Builds a real 19-bone Humanoid skeleton, computes part-aware smooth SkinWeights (SkinnedMeshRenderer),
+    /// generates a valid Unity Humanoid Avatar (AvatarBuilder.BuildHumanAvatar), hooks up HeroAnimator.controller
+    /// with all Mixamo animations, and attaches Player_Sword.glb right-side up in the RightHand bone.
     /// </summary>
     [InitializeOnLoad]
     public static class TripoSegmentedHeroSetup
     {
         private const string GlbPath = "Assets/_Game/Models/Player_TripoSeg.glb";
         private const string SwordGlbPath = "Assets/_Game/Models/Player_Sword.glb";
+        private const string RiggedDir = "Assets/_Game/Models/TripoRigged";
         private const string MatDir = "Assets/_Game/Materials/TripoHeroSeg";
+        private const string HeroCtrlPath = "Assets/_Game/Animations/HeroAnimator.controller";
         private const string ScenePath = "Assets/_Game/Scenes/HadesStyle.unity";
-        private const string PrefKey = "Survival2D_TripoSegHeroSetup_v2";
+        private const string PrefKey = "Survival2D_TripoRiggedHero_v3";
+
+        // 19 Humanoid bone names matching Unity HumanTrait
+        private static readonly string[] BoneNames =
+        {
+            "Hips",           // 0
+            "Spine",          // 1
+            "Chest",          // 2
+            "Neck",           // 3
+            "Head",           // 4
+            "LeftShoulder",   // 5
+            "LeftUpperArm",   // 6
+            "LeftLowerArm",   // 7
+            "LeftHand",       // 8
+            "RightShoulder",  // 9
+            "RightUpperArm",  // 10
+            "RightLowerArm",  // 11
+            "RightHand",      // 12
+            "LeftUpperLeg",   // 13
+            "LeftLowerLeg",   // 14
+            "LeftFoot",       // 15
+            "RightUpperLeg",  // 16
+            "RightLowerLeg",  // 17
+            "RightFoot",      // 18
+        };
+
+        private static readonly int[] ParentIndices =
+        {
+            -1, // 0 Hips
+             0, // 1 Spine
+             1, // 2 Chest
+             2, // 3 Neck
+             3, // 4 Head
+             2, // 5 LeftShoulder
+             5, // 6 LeftUpperArm
+             6, // 7 LeftLowerArm
+             7, // 8 LeftHand
+             2, // 9 RightShoulder
+             9, // 10 RightUpperArm
+            10, // 11 RightLowerArm
+            11, // 12 RightHand
+             0, // 13 LeftUpperLeg
+            13, // 14 LeftLowerLeg
+            14, // 15 LeftFoot
+             0, // 16 RightUpperLeg
+            16, // 17 RightLowerLeg
+            17, // 18 RightFoot
+        };
+
+        private static readonly string[] HumanBoneNames =
+        {
+            "Hips", "Spine", "Chest", "Neck", "Head",
+            "LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+            "RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand",
+            "LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
+            "RightUpperLeg", "RightLowerLeg", "RightFoot",
+        };
 
         static TripoSegmentedHeroSetup()
         {
@@ -32,38 +89,32 @@ namespace Survival2D.Editor
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             if (EditorPrefs.GetBool(PrefKey, false)) return;
-
             if (!File.Exists(GlbPath)) return;
 
             EditorPrefs.SetBool(PrefKey, true);
-            ApplyTripoSegmentedHero(showDialog: false);
+            ApplyTripoHumanoidHero(showDialog: false);
         }
 
-        [MenuItem("Survival Game/12. Aplicar Novo Personagem GLB com Esqueleto Procedural")]
+        [MenuItem("Survival Game/12. Aplicar Novo Personagem GLB com Esqueleto Humanoid")]
         public static void ApplyMenu()
         {
-            ApplyTripoSegmentedHero(showDialog: true);
+            ApplyTripoHumanoidHero(showDialog: true);
         }
 
-        public static void ApplyTripoSegmentedHero(bool showDialog)
+        public static void ApplyTripoHumanoidHero(bool showDialog)
         {
             if (!File.Exists(GlbPath))
             {
-                if (showDialog)
-                {
-                    EditorUtility.DisplayDialog("GLB não encontrado", $"Arquivo não encontrado em:\n{GlbPath}", "OK");
-                }
+                if (showDialog) EditorUtility.DisplayDialog("GLB não encontrado", $"Arquivo não encontrado em:\n{GlbPath}", "OK");
                 return;
             }
 
-            // Ensure glTFast has imported the GLB asset
             GameObject glbPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(GlbPath);
             if (glbPrefab == null)
             {
                 AssetDatabase.ImportAsset(GlbPath, ImportAssetOptions.ForceUpdate);
                 glbPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(GlbPath);
             }
-
             if (glbPrefab == null)
             {
                 Debug.LogError($"[TripoSegmentedHeroSetup] Falha ao importar {GlbPath} via glTFast.");
@@ -76,18 +127,14 @@ namespace Survival2D.Editor
                 EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
                 player = GameObject.FindGameObjectWithTag("Player");
             }
-
             if (player == null)
             {
-                if (showDialog)
-                {
-                    EditorUtility.DisplayDialog("Player não encontrado", "Nenhum GameObject com a tag 'Player' foi encontrado.", "OK");
-                }
+                if (showDialog) EditorUtility.DisplayDialog("Player não encontrado", "Nenhum GameObject com a tag 'Player' foi encontrado.", "OK");
                 return;
             }
 
-            // Remove previous hero visuals cleanly
-            string[] oldNames = { "HeroFbxVisual", "HeroSegVisual", "HeroVisualPivot", "CoatTorso", "Hood", "WeaponPivot", "HeroSprite", "ContactShadow" };
+            // Clean up all previous visuals
+            string[] oldNames = { "HeroFbxVisual", "HeroSegVisual", "HeroRigVisual", "HeroVisualPivot", "CoatTorso", "Hood", "WeaponPivot", "HeroSprite", "ContactShadow" };
             foreach (string oldName in oldNames)
             {
                 Transform existing = player.transform.Find(oldName);
@@ -98,109 +145,135 @@ namespace Survival2D.Editor
                 }
             }
 
-            // Create HeroSegVisual root
-            var visualRoot = new GameObject("HeroSegVisual");
-            visualRoot.transform.SetParent(player.transform, false);
-            visualRoot.transform.localPosition = Vector3.zero;
-            visualRoot.transform.localRotation = Quaternion.identity;
-            visualRoot.transform.localScale = Vector3.one;
+            // Instantiate temporary GLB to measure exact bounds in normalized (+Z forward, +Y up, minY = 0) space
+            GameObject tempRoot = Object.Instantiate(glbPrefab);
+            var tempRenderers = tempRoot.GetComponentsInChildren<MeshRenderer>(true);
+            Bounds totalBounds = new Bounds();
+            bool hasBounds = false;
+            var partBounds = new Dictionary<string, Bounds>();
+            Quaternion alignToUnity = Quaternion.Euler(0f, -90f, 0f); // +X -> +Z, -Z -> +X (Right)
 
-            // BodyPivot holds the rotated + scaled model so +X in GLB becomes +Z forward
-            var bodyPivot = new GameObject("BodyPivot");
-            bodyPivot.transform.SetParent(visualRoot.transform, false);
-            bodyPivot.transform.localPosition = Vector3.zero;
-            bodyPivot.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
-            bodyPivot.transform.localScale = Vector3.one;
+            foreach (var mr in tempRenderers)
+            {
+                var mf = mr.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null) continue;
+                Bounds b = TransformBounds(mf.sharedMesh.bounds, alignToUnity);
+                partBounds[mr.gameObject.name] = b;
+                if (!hasBounds) { totalBounds = b; hasBounds = true; }
+                else totalBounds.Encapsulate(b);
+            }
 
-            GameObject modelInstance = (GameObject)PrefabUtility.InstantiatePrefab(glbPrefab, bodyPivot.transform);
-            if (modelInstance == null) modelInstance = Object.Instantiate(glbPrefab, bodyPivot.transform);
-            modelInstance.name = "TripoSegModel";
-            modelInstance.transform.localPosition = Vector3.zero;
-            modelInstance.transform.localRotation = Quaternion.identity;
-            modelInstance.transform.localScale = Vector3.one;
+            float targetHeight = 2.45f;
+            float scale = (hasBounds && totalBounds.size.y > 0.001f) ? (targetHeight / totalBounds.size.y) : 1f;
+            Vector3 groundOffset = hasBounds
+                ? new Vector3(-totalBounds.center.x * scale, -totalBounds.min.y * scale, -totalBounds.center.z * scale)
+                : Vector3.zero;
 
-            // Compute total bounds in BodyPivot space & build Cartoon materials
+            // Create clean HeroRigVisual root (identity rotation & scale = 1 so Humanoid Avatar is 100% clean)
+            var rigRoot = new GameObject("HeroRigVisual");
+            rigRoot.transform.SetParent(player.transform, false);
+            rigRoot.transform.localPosition = Vector3.zero;
+            rigRoot.transform.localRotation = Quaternion.identity;
+            rigRoot.transform.localScale = Vector3.one;
+
+            // Compute exact anatomical bone world/rig positions
+            Vector3 rightHandPos = GetScaledPartCenter(partBounds, "tripo_part_7", scale, groundOffset, new Vector3(0.55f, 1.28f, 0f));
+            Vector3 headPos = GetScaledPartCenter(partBounds, "tripo_part_3", scale, groundOffset, new Vector3(0f, 2.08f, 0f));
+            Vector3 leftFootPos = GetScaledPartCenter(partBounds, "tripo_part_0", scale, groundOffset, new Vector3(-0.34f, 0.14f, 0f));
+            Vector3 rightFootPos = GetScaledPartCenter(partBounds, "tripo_part_6", scale, groundOffset, new Vector3(0.34f, 0.14f, 0f));
+
+            Vector3[] bonePositions =
+            {
+                new Vector3(0f, 1.18f, 0f),                                     // 0 Hips
+                new Vector3(0f, 1.40f, 0f),                                     // 1 Spine
+                new Vector3(0f, 1.68f, 0f),                                     // 2 Chest
+                new Vector3(headPos.x * 0.4f, 1.94f, headPos.z * 0.4f),         // 3 Neck
+                new Vector3(headPos.x * 0.5f, headPos.y, headPos.z * 0.5f),     // 4 Head
+                new Vector3(-0.14f, 1.84f, 0f),                                 // 5 LeftShoulder
+                new Vector3(-0.28f, 1.80f, 0f),                                 // 6 LeftUpperArm
+                new Vector3(-0.46f, 1.54f, 0f),                                 // 7 LeftLowerArm
+                new Vector3(-0.62f, 1.28f, 0f),                                 // 8 LeftHand
+                new Vector3( 0.14f, 1.84f, 0f),                                 // 9 RightShoulder
+                new Vector3( 0.28f, 1.80f, 0f),                                 // 10 RightUpperArm
+                new Vector3((0.28f + rightHandPos.x) * 0.5f, 1.54f, rightHandPos.z * 0.5f), // 11 RightLowerArm
+                rightHandPos,                                                   // 12 RightHand (exact fist!)
+                new Vector3(leftFootPos.x * 0.55f, 1.16f, 0f),                  // 13 LeftUpperLeg
+                new Vector3(leftFootPos.x * 0.78f, 0.64f, leftFootPos.z * 0.5f),// 14 LeftLowerLeg
+                new Vector3(leftFootPos.x, 0.14f, leftFootPos.z),               // 15 LeftFoot
+                new Vector3(rightFootPos.x * 0.55f, 1.16f, 0f),                 // 16 RightUpperLeg
+                new Vector3(rightFootPos.x * 0.78f, 0.64f, rightFootPos.z * 0.5f),// 17 RightLowerLeg
+                new Vector3(rightFootPos.x, 0.14f, rightFootPos.z),             // 18 RightFoot
+            };
+
+            // Build bone Transforms inside rigRoot
+            Transform[] bones = new Transform[BoneNames.Length];
+            for (int i = 0; i < BoneNames.Length; i++)
+            {
+                var bObj = new GameObject(BoneNames[i]);
+                Transform parentT = ParentIndices[i] >= 0 ? bones[ParentIndices[i]] : rigRoot.transform;
+                bObj.transform.SetParent(parentT, false);
+                bObj.transform.position = rigRoot.transform.TransformPoint(bonePositions[i]);
+                bObj.transform.rotation = rigRoot.transform.rotation;
+                bones[i] = bObj.transform;
+            }
+
+            // Compute bindposes relative to rigRoot
+            Matrix4x4[] bindposes = new Matrix4x4[bones.Length];
+            for (int i = 0; i < bones.Length; i++)
+            {
+                bindposes[i] = bones[i].worldToLocalMatrix * rigRoot.transform.localToWorldMatrix;
+            }
+
+            // Build skinned meshes and SkinnedMeshRenderers
+            Directory.CreateDirectory(RiggedDir);
             Directory.CreateDirectory(MatDir);
             Shader toonShader = Shader.Find("Survival2D/ComicToonLiteURP");
 
-            var partRenderers = modelInstance.GetComponentsInChildren<MeshRenderer>(true);
-            Bounds totalBounds = new Bounds();
-            bool hasBounds = false;
-            var partMap = new Dictionary<string, Transform>();
-
-            foreach (var mr in partRenderers)
+            foreach (var mr in tempRenderers)
             {
-                if (mr == null) continue;
-                partMap[mr.gameObject.name] = mr.transform;
-
                 var mf = mr.GetComponent<MeshFilter>();
-                if (mf != null && mf.sharedMesh != null)
-                {
-                    Bounds b = mf.sharedMesh.bounds;
-                    Vector3 min = mr.transform.TransformPoint(b.min);
-                    Vector3 max = mr.transform.TransformPoint(b.max);
-                    // Convert into bodyPivot local space
-                    Vector3 lMin = bodyPivot.transform.InverseTransformPoint(min);
-                    Vector3 lMax = bodyPivot.transform.InverseTransformPoint(max);
-                    Bounds localB = new Bounds();
-                    localB.SetMinMax(Vector3.Min(lMin, lMax), Vector3.Max(lMin, lMax));
+                if (mf == null || mf.sharedMesh == null) continue;
 
-                    if (!hasBounds)
-                    {
-                        totalBounds = localB;
-                        hasBounds = true;
-                    }
-                    else
-                    {
-                        totalBounds.Encapsulate(localB);
-                    }
-                }
+                string partName = mr.gameObject.name;
+                Mesh skinnedMesh = BuildSkinnedPartMesh(partName, mf.sharedMesh, alignToUnity, scale, groundOffset, bonePositions, bindposes);
 
-                // Convert glTFast material into ComicToonLiteURP preserving base texture
+                var partObj = new GameObject(partName);
+                partObj.transform.SetParent(rigRoot.transform, false);
+                partObj.transform.localPosition = Vector3.zero;
+                partObj.transform.localRotation = Quaternion.identity;
+                partObj.transform.localScale = Vector3.one;
+
+                var smr = partObj.AddComponent<SkinnedMeshRenderer>();
+                smr.sharedMesh = skinnedMesh;
+                smr.bones = bones;
+                smr.rootBone = bones[0];
+                smr.updateWhenOffscreen = true;
+
                 if (toonShader != null && mr.sharedMaterial != null)
                 {
-                    mr.sharedMaterial = CreateOrUpdateToonMaterial(mr.gameObject.name, mr.sharedMaterial, toonShader);
+                    smr.sharedMaterial = CreateOrUpdateToonMaterial(partName, mr.sharedMaterial, toonShader);
                 }
             }
 
-            // Scale to 2.45m height and ground bottom at Y = 0
-            if (hasBounds && totalBounds.size.y > 0.001f)
+            Object.DestroyImmediate(tempRoot);
+
+            // Build real Humanoid Avatar and attach Animator with HeroAnimator.controller
+            Avatar humanAvatar = BuildAndSaveHumanoidAvatar(rigRoot, bones);
+            var animator = rigRoot.AddComponent<Animator>();
+            animator.avatar = humanAvatar;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+
+            var heroCtrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(HeroCtrlPath);
+            if (heroCtrl != null)
             {
-                float targetHeight = 2.45f;
-                float scaleFactor = targetHeight / totalBounds.size.y;
-                bodyPivot.transform.localScale = Vector3.one * scaleFactor;
-                // Center XZ and place feet at Y = 0
-                Vector3 centerLocal = totalBounds.center;
-                Vector3 offsetWorld = bodyPivot.transform.TransformVector(new Vector3(-centerLocal.x, -totalBounds.min.y, -centerLocal.z));
-                bodyPivot.transform.localPosition = visualRoot.transform.InverseTransformVector(offsetWorld);
+                animator.runtimeAnimatorController = heroCtrl;
             }
 
-            // Build anatomical skeleton pivots inside modelInstance (in model local space)
-            Transform torsoPivot = CreatePivot("TorsoPivot", modelInstance.transform, GetPartPivotPos(partMap, "tripo_part_2", 0.25f));
-            Transform headPivot = CreatePivot("HeadPivot", torsoPivot, GetPartPivotPos(partMap, "tripo_part_3", 0.05f));
-            Transform armPivot = CreatePivot("ArmPivot", torsoPivot, GetPartPivotPos(partMap, "tripo_part_4", 0.92f));
-            Transform handPivot = CreatePivot("HandWeaponPivot", armPivot, GetPartPivotPos(partMap, "tripo_part_7", 0.42f));
-            Transform legLPivot = CreatePivot("LegLeftPivot", modelInstance.transform, GetPartPivotPos(partMap, "tripo_part_1", 0.92f));
-            Transform legRPivot = CreatePivot("LegRightPivot", modelInstance.transform, GetPartPivotPos(partMap, "tripo_part_5", 0.92f));
+            // Attach Player_Sword.glb RIGHT-SIDE UP in RightHand bone (bones[12])
+            AttachSwordToRightHand(bones[12], toonShader);
 
-            // Reparent segmented parts under their anatomical pivots (keeping exact positions!)
-            ReparentPart(partMap, "tripo_part_2", torsoPivot);
-            ReparentPart(partMap, "tripo_part_3", headPivot);
-            ReparentPart(partMap, "tripo_part_4", armPivot);
-            ReparentPart(partMap, "tripo_part_7", handPivot);
-            ReparentPart(partMap, "tripo_part_1", legLPivot);
-            ReparentPart(partMap, "tripo_part_0", legLPivot);
-            ReparentPart(partMap, "tripo_part_5", legRPivot);
-            ReparentPart(partMap, "tripo_part_6", legRPivot);
-
-            // Attach the sword into the character's hand (HandWeaponPivot)
-            AttachSwordToHand(handPivot, toonShader);
-
-            // Attach and wire SegmentedCharacterAnimator
-            var segAnim = visualRoot.AddComponent<SegmentedCharacterAnimator>();
-            segAnim.SetPivots(bodyPivot.transform, torsoPivot, headPivot, armPivot, handPivot, legLPivot, legRPivot);
-
-            // Update CapsuleCollider and CharacterOcclusionSilhouette on Player
+            // Update CapsuleCollider & Stencil occlusion
             if (player.TryGetComponent<CapsuleCollider>(out var capCol))
             {
                 capCol.height = 2.45f;
@@ -217,25 +290,258 @@ namespace Survival2D.Editor
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
             EditorSceneManager.SaveOpenScenes();
 
-            Debug.Log("[TripoSegmentedHeroSetup] Novo personagem GLB com esqueleto procedural aplicado no Player com sucesso!");
+            Debug.Log($"[TripoSegmentedHeroSetup] Esqueleto Humanoid (isValid={humanAvatar.isValid}, isHuman={humanAvatar.isHuman}) + Espada configurados no Player!");
 
             if (showDialog)
             {
                 EditorUtility.DisplayDialog(
-                    "Personagem GLB Configurado!",
-                    "Novo personagem aplicado como Jogadora Principal:\n" +
-                    "• Pivôs anatômicos criados (Tronco, Cabeça, Braço/Arma, Pernas e Pés)\n" +
-                    "• Animações procedurais de Corrida, Dash, Corte, Ataque Longo, Dano e Morte\n" +
-                    "• Shader Cartoon + Stencil de oclusão preservado\n\n" +
+                    "Esqueleto Humanoid + Espada Prontos!",
+                    $"Personagem equipado com esqueleto real ({BoneNames.Length} ossos) e Avatar Humanoid:\n" +
+                    $"• Avatar válido: {humanAvatar.isValid} | Humanoid: {humanAvatar.isHuman}\n" +
+                    "• Todas as animações Mixamo (Idle, Corrida, Corte, Ataque Longo, Slide, Morte) conectadas\n" +
+                    "• Espada encaixada corretamente na mão direita (RightHand)\n\n" +
                     "Aperte PLAY para testar!",
                     "OK"
                 );
             }
         }
 
-        private static void AttachSwordToHand(Transform handPivot, Shader toonShader)
+        private static Mesh BuildSkinnedPartMesh(
+            string partName,
+            Mesh sourceMesh,
+            Quaternion rot,
+            float scale,
+            Vector3 offset,
+            Vector3[] bonePos,
+            Matrix4x4[] bindposes)
         {
-            if (handPivot == null || !File.Exists(SwordGlbPath)) return;
+            string meshAssetPath = $"{RiggedDir}/Mesh_{partName}.asset";
+            Vector3[] srcVerts = sourceMesh.vertices;
+            Vector3[] srcNorms = sourceMesh.normals;
+            Vector2[] srcUvs = sourceMesh.uv;
+            int[] srcTris = sourceMesh.triangles;
+
+            int vCount = srcVerts.Length;
+            Vector3[] dstVerts = new Vector3[vCount];
+            Vector3[] dstNorms = new Vector3[vCount];
+            BoneWeight[] weights = new BoneWeight[vCount];
+
+            bool hasNormals = srcNorms != null && srcNorms.Length == vCount;
+
+            for (int i = 0; i < vCount; i++)
+            {
+                Vector3 p = (rot * srcVerts[i]) * scale + offset;
+                dstVerts[i] = p;
+                dstNorms[i] = hasNormals ? (rot * srcNorms[i]).normalized : Vector3.up;
+                weights[i] = ComputePartAwareWeight(partName, p, bonePos);
+            }
+
+            Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshAssetPath);
+            if (mesh == null)
+            {
+                mesh = new Mesh();
+                mesh.name = $"Mesh_{partName}";
+                if (vCount > 65535) mesh.indexFormat = IndexFormat.UInt32;
+                AssetDatabase.CreateAsset(mesh, meshAssetPath);
+            }
+            else
+            {
+                mesh.Clear();
+                if (vCount > 65535) mesh.indexFormat = IndexFormat.UInt32;
+            }
+
+            mesh.vertices = dstVerts;
+            mesh.normals = dstNorms;
+            if (srcUvs != null && srcUvs.Length == vCount) mesh.uv = srcUvs;
+            mesh.triangles = srcTris;
+            mesh.boneWeights = weights;
+            mesh.bindposes = bindposes;
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            return mesh;
+        }
+
+        private static BoneWeight ComputePartAwareWeight(string partName, Vector3 p, Vector3[] bp)
+        {
+            // Head
+            if (partName == "tripo_part_3")
+            {
+                float t = Mathf.InverseLerp(1.88f, 2.04f, p.y);
+                return Make2(3, 1f - t, 4, t);
+            }
+
+            // Right Hand (Sword hand)
+            if (partName == "tripo_part_7")
+            {
+                return Make1(12);
+            }
+
+            // Inner Right Arm segment
+            if (partName == "tripo_part_4")
+            {
+                return WeightToChain(p, bp, 9, 10, 11, 12, 0.22f);
+            }
+
+            // Left Leg & Left Boot
+            if (partName == "tripo_part_1" || partName == "tripo_part_0")
+            {
+                return WeightToChain(p, bp, 13, 14, 15, -1, 0.28f);
+            }
+
+            // Right Leg & Right Boot
+            if (partName == "tripo_part_5" || partName == "tripo_part_6")
+            {
+                return WeightToChain(p, bp, 16, 17, 18, -1, 0.28f);
+            }
+
+            // Main Coat / Torso / Sleeves (tripo_part_2)
+            // Left sleeve vertices (p.x < -0.20)
+            if (p.x < -0.20f && p.y > 1.05f)
+            {
+                float sleeveBlend = Mathf.InverseLerp(-0.20f, -0.34f, p.x);
+                BoneWeight armW = WeightToChain(p, bp, 5, 6, 7, 8, 0.24f);
+                BoneWeight torsoW = WeightToChain(p, bp, 0, 1, 2, -1, 0.30f);
+                return BlendWeights(torsoW, armW, sleeveBlend);
+            }
+
+            // Right sleeve vertices (p.x > 0.20)
+            if (p.x > 0.20f && p.y > 1.05f)
+            {
+                float sleeveBlend = Mathf.InverseLerp(0.20f, 0.34f, p.x);
+                BoneWeight armW = WeightToChain(p, bp, 9, 10, 11, 12, 0.24f);
+                BoneWeight torsoW = WeightToChain(p, bp, 0, 1, 2, -1, 0.30f);
+                return BlendWeights(torsoW, armW, sleeveBlend);
+            }
+
+            // Central Torso & Coat body
+            if (p.y < 1.18f)
+            {
+                // Lower coat skirt gently follows hips & respective leg
+                float legFollow = Mathf.InverseLerp(1.18f, 0.80f, p.y) * 0.45f;
+                int legBone = p.x < 0f ? 13 : 16;
+                return Make2(0, 1f - legFollow, legBone, legFollow);
+            }
+
+            return WeightToChain(p, bp, 0, 1, 2, -1, 0.32f);
+        }
+
+        private static BoneWeight WeightToChain(Vector3 p, Vector3[] bp, int b0, int b1, int b2, int b3, float falloff)
+        {
+            int[] ids = b3 >= 0 ? new[] { b0, b1, b2, b3 } : new[] { b0, b1, b2 };
+            float[] w = new float[ids.Length];
+            float sum = 0f;
+
+            for (int i = 0; i < ids.Length; i++)
+            {
+                float d;
+                if (i < ids.Length - 1)
+                {
+                    d = DistToSegment(p, bp[ids[i]], bp[ids[i + 1]]);
+                }
+                else
+                {
+                    d = Vector3.Distance(p, bp[ids[i]]);
+                }
+                float wi = Mathf.Exp(-(d * d) / Mathf.Max(0.005f, falloff * falloff));
+                w[i] = wi;
+                sum += wi;
+            }
+
+            if (sum <= 1e-6f) return Make1(ids[0]);
+
+            var bw = new BoneWeight
+            {
+                boneIndex0 = ids[0], weight0 = w[0] / sum,
+                boneIndex1 = ids.Length > 1 ? ids[1] : 0, weight1 = ids.Length > 1 ? w[1] / sum : 0f,
+                boneIndex2 = ids.Length > 2 ? ids[2] : 0, weight2 = ids.Length > 2 ? w[2] / sum : 0f,
+                boneIndex3 = ids.Length > 3 ? ids[3] : 0, weight3 = ids.Length > 3 ? w[3] / sum : 0f,
+            };
+            return bw;
+        }
+
+        private static float DistToSegment(Vector3 p, Vector3 a, Vector3 b)
+        {
+            Vector3 ab = b - a;
+            float lenSq = ab.sqrMagnitude;
+            if (lenSq < 1e-6f) return Vector3.Distance(p, a);
+            float t = Mathf.Clamp01(Vector3.Dot(p - a, ab) / lenSq);
+            return Vector3.Distance(p, a + ab * t);
+        }
+
+        private static BoneWeight Make1(int b0) => new BoneWeight { boneIndex0 = b0, weight0 = 1f };
+
+        private static BoneWeight Make2(int b0, float w0, int b1, float w1)
+        {
+            float sum = Mathf.Max(1e-5f, w0 + w1);
+            return new BoneWeight { boneIndex0 = b0, weight0 = w0 / sum, boneIndex1 = b1, weight1 = w1 / sum };
+        }
+
+        private static BoneWeight BlendWeights(BoneWeight a, BoneWeight b, float t)
+        {
+            if (t <= 0.01f) return a;
+            if (t >= 0.99f) return b;
+            // Combine primary influences
+            return Make2(a.boneIndex0, (1f - t) * a.weight0, b.boneIndex0, t * b.weight0);
+        }
+
+        private static Avatar BuildAndSaveHumanoidAvatar(GameObject rigRoot, Transform[] bones)
+        {
+            var humanBones = new HumanBone[BoneNames.Length];
+            for (int i = 0; i < BoneNames.Length; i++)
+            {
+                humanBones[i] = new HumanBone
+                {
+                    boneName = BoneNames[i],
+                    humanName = HumanBoneNames[i],
+                    limit = new HumanLimit { useDefaultValues = true }
+                };
+            }
+
+            var skelList = new List<SkeletonBone>();
+            skelList.Add(new SkeletonBone
+            {
+                name = rigRoot.name,
+                position = rigRoot.transform.localPosition,
+                rotation = rigRoot.transform.localRotation,
+                scale = rigRoot.transform.localScale
+            });
+            for (int i = 0; i < bones.Length; i++)
+            {
+                skelList.Add(new SkeletonBone
+                {
+                    name = bones[i].name,
+                    position = bones[i].localPosition,
+                    rotation = bones[i].localRotation,
+                    scale = bones[i].localScale
+                });
+            }
+
+            var desc = new HumanDescription
+            {
+                human = humanBones,
+                skeleton = skelList.ToArray(),
+                upperArmTwist = 0.5f,
+                lowerArmTwist = 0.5f,
+                upperLegTwist = 0.5f,
+                lowerLegTwist = 0.5f,
+                armStretch = 0.05f,
+                legStretch = 0.05f,
+                feetSpacing = 0.0f,
+                hasTranslationDoF = false
+            };
+
+            Avatar avatar = AvatarBuilder.BuildHumanAvatar(rigRoot, desc);
+            avatar.name = "TripoHeroAvatar";
+
+            string avatarPath = $"{RiggedDir}/TripoHeroAvatar.asset";
+            if (File.Exists(avatarPath)) AssetDatabase.DeleteAsset(avatarPath);
+            AssetDatabase.CreateAsset(avatar, avatarPath);
+            return avatar;
+        }
+
+        private static void AttachSwordToRightHand(Transform rightHandBone, Shader toonShader)
+        {
+            if (rightHandBone == null || !File.Exists(SwordGlbPath)) return;
 
             GameObject swordPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SwordGlbPath);
             if (swordPrefab == null)
@@ -243,14 +549,10 @@ namespace Survival2D.Editor
                 AssetDatabase.ImportAsset(SwordGlbPath, ImportAssetOptions.ForceUpdate);
                 swordPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SwordGlbPath);
             }
-            if (swordPrefab == null)
-            {
-                Debug.LogWarning($"[TripoSegmentedHeroSetup] Falha ao importar espada em {SwordGlbPath}");
-                return;
-            }
+            if (swordPrefab == null) return;
 
             var swordHolder = new GameObject("SwordAttachPivot");
-            swordHolder.transform.SetParent(handPivot, false);
+            swordHolder.transform.SetParent(rightHandBone, false);
             swordHolder.transform.localPosition = Vector3.zero;
             swordHolder.transform.localRotation = Quaternion.identity;
             swordHolder.transform.localScale = Vector3.one;
@@ -272,7 +574,7 @@ namespace Survival2D.Editor
                     mr.sharedMaterial = CreateOrUpdateToonMaterial("HeroSword", mr.sharedMaterial, toonShader);
                 }
 
-                // Analyze vertex distribution along Y to locate hilt (bottom) and tip (top)
+                // In Player_Sword.glb: pommel/hilt is at +Y (maxY) and pointed blade tip is at -Y (minY)!
                 Vector3[] verts = mf.sharedMesh.vertices;
                 if (verts == null || verts.Length == 0) continue;
 
@@ -284,80 +586,68 @@ namespace Survival2D.Editor
                 }
 
                 float height = Mathf.Max(0.01f, maxY - minY);
-                float lowCut = minY + height * 0.16f;
-                float highCut = maxY - height * 0.16f;
+                float gripCutoffLow = maxY - height * 0.22f;
+                float gripCutoffHigh = maxY - height * 0.06f;
+                float tipCutoff = minY + height * 0.12f;
 
-                Vector3 hiltSum = Vector3.zero; int hiltCount = 0;
+                Vector3 gripSum = Vector3.zero; int gripCount = 0;
                 Vector3 tipSum = Vector3.zero; int tipCount = 0;
                 for (int i = 0; i < verts.Length; i++)
                 {
-                    if (verts[i].y <= lowCut) { hiltSum += verts[i]; hiltCount++; }
-                    else if (verts[i].y >= highCut) { tipSum += verts[i]; tipCount++; }
+                    if (verts[i].y >= gripCutoffLow && verts[i].y <= gripCutoffHigh)
+                    {
+                        gripSum += verts[i]; gripCount++;
+                    }
+                    else if (verts[i].y <= tipCutoff)
+                    {
+                        tipSum += verts[i]; tipCount++;
+                    }
                 }
 
-                Vector3 hiltLocal = hiltCount > 0 ? hiltSum / hiltCount : new Vector3(0f, minY, 0f);
-                Vector3 tipLocal = tipCount > 0 ? tipSum / tipCount : new Vector3(0f, maxY, 0f);
-                Vector3 bladeVec = tipLocal - hiltLocal;
-                float rawLen = Mathf.Max(0.05f, bladeVec.magnitude);
+                Vector3 gripLocal = gripCount > 0 ? gripSum / gripCount : new Vector3(0f, maxY - height * 0.14f, 0f);
+                Vector3 tipLocal = tipCount > 0 ? tipSum / tipCount : new Vector3(0f, minY, 0f);
+                Vector3 hiltToTip = tipLocal - gripLocal;
+                float bladeLen = Mathf.Max(0.05f, hiltToTip.magnitude);
 
-                // In model-local units (hero height = ~0.98 units -> 2.45m), target sword = ~0.56 units (~1.40m)
-                float scale = 0.56f / rawLen;
+                // Scale sword to ~1.45m in world space
+                float scale = 1.45f / bladeLen;
                 swordHolder.transform.localScale = Vector3.one * scale;
 
-                // Orient blade forward-and-up (+X forward, +Y up in BodyPivot space)
-                Vector3 desiredDir = new Vector3(0.76f, 0.65f, 0f).normalized;
-                Quaternion alignRot = Quaternion.FromToRotation(bladeVec.normalized, desiredDir);
-                swordHolder.transform.localRotation = alignRot;
+                // Point blade forward-and-down/forward along the RightHand grip (+Z forward, +Y up)
+                Vector3 desiredBladeDir = new Vector3(0.15f, 0.25f, 0.96f).normalized;
+                swordHolder.transform.localRotation = Quaternion.FromToRotation(hiltToTip.normalized, desiredBladeDir);
 
-                // Shift so the hilt sits cleanly inside the fist at HandWeaponPivot origin
-                Vector3 hiltWorldOffset = swordHolder.transform.TransformVector(hiltLocal);
-                swordHolder.transform.position = handPivot.position - hiltWorldOffset;
+                // Place the grip right inside the RightHand bone origin
+                Vector3 gripWorldOffset = swordHolder.transform.TransformVector(gripLocal);
+                swordHolder.transform.position = rightHandBone.position - gripWorldOffset;
                 break;
             }
         }
 
-        private static Transform CreatePivot(string name, Transform parent, Vector3 localPosInModel)
+        private static Bounds TransformBounds(Bounds b, Quaternion rot)
         {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.position = parent.root != null
-                ? localPosInModel
-                : localPosInModel;
-            // Convert model-space localPosInModel into parent's space cleanly using root of model
-            Transform modelRoot = FindModelRoot(parent);
-            if (modelRoot != null)
+            Vector3 c = b.center;
+            Vector3 e = b.extents;
+            Bounds res = new Bounds();
+            bool init = false;
+            for (int sx = -1; sx <= 1; sx += 2)
+            for (int sy = -1; sy <= 1; sy += 2)
+            for (int sz = -1; sz <= 1; sz += 2)
             {
-                go.transform.position = modelRoot.TransformPoint(localPosInModel);
+                Vector3 p = rot * (c + Vector3.Scale(e, new Vector3(sx, sy, sz)));
+                if (!init) { res = new Bounds(p, Vector3.zero); init = true; }
+                else res.Encapsulate(p);
             }
-            return go.transform;
+            return res;
         }
 
-        private static Transform FindModelRoot(Transform t)
+        private static Vector3 GetScaledPartCenter(Dictionary<string, Bounds> bounds, string partName, float scale, Vector3 offset, Vector3 fallback)
         {
-            Transform cur = t;
-            while (cur != null)
+            if (bounds.TryGetValue(partName, out Bounds b))
             {
-                if (cur.name == "TripoSegModel") return cur;
-                cur = cur.parent;
+                return b.center * scale + offset;
             }
-            return t;
-        }
-
-        private static Vector3 GetPartPivotPos(Dictionary<string, Transform> map, string partName, float normalizedY)
-        {
-            if (!map.TryGetValue(partName, out var t) || t == null) return Vector3.zero;
-            var mf = t.GetComponent<MeshFilter>();
-            if (mf == null || mf.sharedMesh == null) return t.localPosition;
-            Bounds b = mf.sharedMesh.bounds;
-            return new Vector3(b.center.x, Mathf.Lerp(b.min.y, b.max.y, normalizedY), b.center.z);
-        }
-
-        private static void ReparentPart(Dictionary<string, Transform> map, string partName, Transform newParent)
-        {
-            if (map.TryGetValue(partName, out var t) && t != null && newParent != null)
-            {
-                t.SetParent(newParent, true);
-            }
+            return fallback;
         }
 
         private static Material CreateOrUpdateToonMaterial(string partName, Material sourceMat, Shader toonShader)
@@ -392,7 +682,6 @@ namespace Survival2D.Editor
             mat.SetFloat("_OutlineStrength", 0.85f);
             mat.SetColor("_OutlineColor", new Color(0.05f, 0.04f, 0.08f, 1f));
 
-            // Character Stencil Bit 0 = 1
             mat.SetFloat("_StencilRef", 1f);
             mat.SetFloat("_StencilWriteMask", 1f);
             mat.SetFloat("_StencilComp", (float)CompareFunction.Always);
