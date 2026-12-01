@@ -19,6 +19,11 @@ Shader "Survival2D/ComicToonLiteURP"
 
         [Header(Procedural Run Vertex Animation)]
         _AnimParams ("Run Params (Phase, Weight, MinY, Height)", Vector) = (0, 0, -0.5, 1.0)
+
+        [HideInInspector] _StencilRef ("Stencil Reference", Float) = 0
+        [HideInInspector] _StencilWriteMask ("Stencil Write Mask", Float) = 0
+        [HideInInspector] _StencilComp ("Stencil Comparison", Float) = 8
+        [HideInInspector] _StencilPass ("Stencil Pass Op", Float) = 0
     }
 
     SubShader
@@ -96,6 +101,14 @@ Shader "Survival2D/ComicToonLiteURP"
 
             Cull Back
             ZWrite On
+
+            Stencil
+            {
+                Ref [_StencilRef]
+                WriteMask [_StencilWriteMask]
+                Comp [_StencilComp]
+                Pass [_StencilPass]
+            }
 
             HLSLPROGRAM
             #pragma target 3.0
@@ -218,6 +231,99 @@ Shader "Survival2D/ComicToonLiteURP"
 
                 color = MixFog(color, input.fogFactor);
                 return half4(color, texColor.a);
+            }
+            ENDHLSL
+        }
+
+        // ====================================================================
+        // OCCLUDED BODY PASS (Triggered only by CharacterOcclusionFeature)
+        // Renders with ZTest LEqual + ZWrite On after depth reset on Stencil Bit 2
+        // ====================================================================
+        Pass
+        {
+            Name "OccludedBody"
+            Tags { "LightMode" = "OccludedBody" }
+
+            Cull Back
+            ZTest LEqual
+            ZWrite On
+
+            Stencil
+            {
+                Ref 2
+                ReadMask 2
+                Comp Equal
+            }
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex OcclVert
+            #pragma fragment OcclFrag
+            #pragma multi_compile_instancing
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float2 uv         : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv         : TEXCOORD0;
+                float3 positionWS : TEXCOORD1;
+                float3 normalWS   : TEXCOORD2;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings OcclVert(Attributes input)
+            {
+                Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+
+                float3 animPosOS = ApplyRunDeformation(input.positionOS.xyz);
+                VertexPositionInputs posInputs = GetVertexPositionInputs(animPosOS);
+                VertexNormalInputs normInputs = GetVertexNormalInputs(input.normalOS);
+
+                output.positionCS = posInputs.positionCS;
+                output.positionWS = posInputs.positionWS;
+                output.normalWS = normInputs.normalWS;
+                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                return output;
+            }
+
+            half4 OcclFrag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+
+                half4 texColor = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
+                half luma = dot(texColor.rgb, half3(0.2126, 0.7152, 0.0722));
+                half3 vividTex = max(lerp(half3(luma, luma, luma), texColor.rgb, _Saturation), 0.0);
+                half3 albedo = lerp(vividTex, half3(1.0, 1.0, 1.0), _ColorLift * 0.25) * _BaseColor.rgb;
+
+                half3 normalWS = normalize(input.normalWS);
+                half3 viewDirWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
+
+                // Ignore building cast shadows so occluded character remains bright and crisp behind roofs
+                Light mainLight = GetMainLight();
+                half ndl = saturate(dot(normalWS, mainLight.direction));
+                half mainBand = smoothstep(_RampThreshold - _RampSmooth, _RampThreshold + _RampSmooth, ndl);
+
+                half3 ambient = max(SampleSH(normalWS), _ShadowColor.rgb * 0.62);
+                half3 directLighting = lerp(_ShadowColor.rgb * mainLight.color, mainLight.color, mainBand);
+
+                half rim = 1.0 - saturate(dot(normalWS, viewDirWS));
+                half3 litColor = albedo * (ambient + directLighting * 0.78) * 1.12 + _EmissionColor.rgb;
+
+                half outlineFactor = smoothstep(_OutlineThreshold - _OutlineSmooth, _OutlineThreshold + _OutlineSmooth, rim);
+                half3 color = lerp(litColor, _OutlineColor.rgb, outlineFactor * _OutlineStrength);
+
+                return half4(color, 1.0);
             }
             ENDHLSL
         }

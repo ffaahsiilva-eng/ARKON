@@ -16,6 +16,10 @@ Shader "Survival2D/ComicToonURP"
         _OutlineColor ("Outline Color", Color) = (0.04, 0.04, 0.06, 1)
 
         [HideInInspector] _Cutoff ("Alpha Cutoff", Range(0.0, 1.0)) = 0.5
+        [HideInInspector] _StencilRef ("Stencil Reference", Float) = 0
+        [HideInInspector] _StencilWriteMask ("Stencil Write Mask", Float) = 0
+        [HideInInspector] _StencilComp ("Stencil Comparison", Float) = 8
+        [HideInInspector] _StencilPass ("Stencil Pass Op", Float) = 0
     }
 
     SubShader
@@ -58,6 +62,14 @@ Shader "Survival2D/ComicToonURP"
 
             Cull Back
             ZWrite On
+
+            Stencil
+            {
+                Ref [_StencilRef]
+                WriteMask [_StencilWriteMask]
+                Comp [_StencilComp]
+                Pass [_StencilPass]
+            }
 
             HLSLPROGRAM
             #pragma target 3.0
@@ -182,6 +194,83 @@ Shader "Survival2D/ComicToonURP"
                 half3 color = albedo * (shadedAmbient + directLighting * 0.65 + extraLights) + _EmissionColor.rgb;
                 color = MixFog(color, input.fogFactor);
                 return half4(color, _BaseColor.a * texColor.a);
+            }
+            ENDHLSL
+        }
+
+        // ====================================================================
+        // OCCLUDED BODY PASS (Triggered only by CharacterOcclusionFeature)
+        // ====================================================================
+        Pass
+        {
+            Name "OccludedBody"
+            Tags { "LightMode" = "OccludedBody" }
+
+            Cull Back
+            ZTest LEqual
+            ZWrite On
+
+            Stencil
+            {
+                Ref 2
+                ReadMask 2
+                Comp Equal
+            }
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex OcclVert
+            #pragma fragment OcclFrag
+            #pragma multi_compile_instancing
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float2 uv         : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv         : TEXCOORD0;
+                float3 normalWS   : TEXCOORD1;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings OcclVert(Attributes input)
+            {
+                Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+
+                VertexPositionInputs posInputs = GetVertexPositionInputs(input.positionOS.xyz);
+                VertexNormalInputs normInputs = GetVertexNormalInputs(input.normalOS);
+
+                output.positionCS = posInputs.positionCS;
+                output.normalWS = normInputs.normalWS;
+                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                return output;
+            }
+
+            half4 OcclFrag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                half4 texColor = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
+                half3 albedo = lerp(texColor.rgb, half3(1.0, 1.0, 1.0), _ColorLift * 0.35) * _BaseColor.rgb;
+                half3 normalWS = normalize(input.normalWS);
+
+                Light mainLight = GetMainLight();
+                half ndl = saturate(dot(normalWS, mainLight.direction));
+                half band = smoothstep(_RampThreshold - _RampSmooth, _RampThreshold + _RampSmooth, ndl);
+                half3 ambient = max(SampleSH(normalWS), _ShadowColor.rgb * 0.65);
+                half3 direct = lerp(_ShadowColor.rgb * mainLight.color, mainLight.color, band);
+
+                half3 color = albedo * (ambient + direct * 0.72) * 1.12 + _EmissionColor.rgb;
+                return half4(color, 1.0);
             }
             ENDHLSL
         }

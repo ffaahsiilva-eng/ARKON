@@ -824,6 +824,8 @@ namespace Survival2D.Editor
 
         private static void EnsureCharacterOcclusionSilhouettes()
         {
+            OcclusionSetupUtility.ApplyOcclusionPipelineSetup(false);
+
             var player = GameObject.FindGameObjectWithTag("Player");
             if (player != null)
             {
@@ -836,7 +838,7 @@ namespace Survival2D.Editor
                 EditorUtility.SetDirty(player);
             }
 
-            var enemies = Object.FindObjectsByType<IsometricEnemy>(FindObjectsSortMode.None);
+            var enemies = Object.FindObjectsByType<IsometricEnemy>();
             foreach (var e in enemies)
             {
                 if (e != null)
