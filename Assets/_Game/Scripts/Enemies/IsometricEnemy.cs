@@ -18,8 +18,8 @@ namespace Survival2D.Enemies
         [Header("Detection & Aggro")]
         [Tooltip("Distance from the player at which this NPC detects and starts following.")]
         [SerializeField] private float aggroRadius = 11.5f;
-        [Tooltip("Distance at which this NPC stops chasing if the player moves far away (0 = never loses aggro).")]
-        [SerializeField] private float loseAggroDistance = 24f;
+        [Tooltip("Distance at which this NPC stops chasing if the player moves far away (0 = uses aggroRadius).")]
+        [SerializeField] private float loseAggroDistance = 11.5f;
 
         [Header("Patrol")]
         [SerializeField] private float patrolSpeedMultiplier = 0.62f;
@@ -223,9 +223,10 @@ namespace Survival2D.Enemies
             }
                 }
             }
-            else if (loseAggroDistance > 0f && dist > loseAggroDistance)
+            else if (dist > aggroRadius || (loseAggroDistance > 0f && dist > loseAggroDistance))
             {
                 hasAggro = false;
+                PickNextPatrolPoint(playerTarget.position);
             }
 
             if (!hasAggro)
