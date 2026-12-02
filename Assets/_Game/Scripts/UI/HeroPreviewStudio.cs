@@ -16,6 +16,13 @@ namespace Survival2D.UI
         private GameObject heroClone;
         private Transform heroSwordPivot;
         private Transform playerSwordPivot;
+        private Animator cloneAnim;
+        private Transform cloneSpine;
+        private Transform cloneChest;
+        private Transform cloneLeftUpperLeg;
+        private Transform cloneRightUpperLeg;
+        private Transform cloneLeftLowerLeg;
+        private Transform cloneRightLowerLeg;
         private Camera heroCam;
         private Camera swordCam;
         private Transform swordShowcase;
@@ -101,12 +108,21 @@ namespace Survival2D.UI
             foreach (var rb in heroClone.GetComponentsInChildren<Rigidbody>(true)) Destroy(rb);
             foreach (var occ in heroClone.GetComponentsInChildren<Survival2D.Core.CharacterOcclusionSilhouette>(true)) Destroy(occ);
 
-            var cloneAnim = heroClone.GetComponent<Animator>();
+            cloneAnim = heroClone.GetComponent<Animator>();
             if (cloneAnim != null)
             {
                 cloneAnim.applyRootMotion = false;
                 cloneAnim.updateMode = AnimatorUpdateMode.UnscaledTime;
                 cloneAnim.SetFloat("Speed", 0f);
+                if (cloneAnim.isHuman)
+                {
+                    cloneSpine = cloneAnim.GetBoneTransform(HumanBodyBones.Spine);
+                    cloneChest = cloneAnim.GetBoneTransform(HumanBodyBones.Chest);
+                    cloneLeftUpperLeg = cloneAnim.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+                    cloneRightUpperLeg = cloneAnim.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+                    cloneLeftLowerLeg = cloneAnim.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+                    cloneRightLowerLeg = cloneAnim.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+                }
             }
 
             heroSwordPivot = FindSwordPivot(heroClone.transform);
@@ -126,10 +142,10 @@ namespace Survival2D.UI
             Bounds b = CalculateBounds(heroClone);
             Vector3 center = b.center;
             float height = Mathf.Max(1.4f, b.size.y);
-            float dist = (height * 0.58f) / Mathf.Tan(heroCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float dist = (height * 0.66f) / Mathf.Tan(heroCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
 
-            heroCam.transform.position = center + new Vector3(0.18f, 0.06f, dist);
-            heroCam.transform.LookAt(center + new Vector3(0f, 0.02f, 0f));
+            heroCam.transform.position = center + new Vector3(-0.08f, 0.05f, dist);
+            heroCam.transform.LookAt(center + new Vector3(-0.08f, 0.02f, 0f));
         }
 
         private void BuildSwordIconSnapshot()
@@ -189,6 +205,20 @@ namespace Survival2D.UI
                 swordIconClone.transform.RotateAround(swordCenterWorld, Vector3.up, Time.unscaledDeltaTime * 55f);
                 swordCam.Render();
             }
+        }
+
+        private void LateUpdate()
+        {
+            if (heroClone == null) return;
+
+            // Keep hero standing upright & tall (remove combat crouch/hunch in preview)
+            Vector3 right = heroClone.transform.right;
+            if (cloneSpine != null) cloneSpine.Rotate(right, -16f, Space.World);
+            if (cloneChest != null) cloneChest.Rotate(right, -10f, Space.World);
+            if (cloneLeftUpperLeg != null) cloneLeftUpperLeg.Rotate(right, 14f, Space.World);
+            if (cloneRightUpperLeg != null) cloneRightUpperLeg.Rotate(right, 14f, Space.World);
+            if (cloneLeftLowerLeg != null) cloneLeftLowerLeg.Rotate(right, -16f, Space.World);
+            if (cloneRightLowerLeg != null) cloneRightLowerLeg.Rotate(right, -16f, Space.World);
         }
 
         public void SetSwordEquipped(bool equipped)
