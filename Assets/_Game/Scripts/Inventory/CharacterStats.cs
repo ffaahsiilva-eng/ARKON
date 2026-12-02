@@ -14,7 +14,9 @@ namespace Survival2D.Inventory
         public static CharacterStats Instance { get; private set; }
 
         [Header("Base Hero Stats")]
-        public int baseLevel = 400;
+        public int baseLevel = 1;
+        public int currentXP = 0;
+        public int xpToNextLevel = 300;
         public int baseMaxMana = 180;
         public int currentMana = 180;
         public int baseAttack = 25;
@@ -48,7 +50,7 @@ namespace Survival2D.Inventory
 
         public void Recalculate(EquipmentManager equip)
         {
-            Level = baseLevel;
+            Level = Mathf.Max(1, baseLevel);
 
             int eqAtk = 0, eqDef = 0, eqStr = 0, eqAgi = 0, eqHp = 0, eqMana = 0;
             float eqCrit = 0f;
@@ -89,6 +91,25 @@ namespace Survival2D.Inventory
             CurrentMana = Mathf.Clamp(currentMana, 0, MaxMana);
 
             OnStatsUpdated?.Invoke();
+        }
+
+        public void AddXP(int amount)
+        {
+            if (amount <= 0) return;
+            currentXP += amount;
+            bool leveledUp = false;
+            while (currentXP >= xpToNextLevel)
+            {
+                currentXP -= xpToNextLevel;
+                baseLevel++;
+                baseStrength += 3;
+                baseAgility += 2;
+                baseAttack += 4;
+                baseDefense += 3;
+                xpToNextLevel = Mathf.RoundToInt(xpToNextLevel * 1.35f);
+                leveledUp = true;
+            }
+            if (leveledUp) Recalculate(EquipmentManager.Instance);
         }
 
         public string GetHeroName() => ArkonCharacterSelectScreen.SelectedCharacterName;

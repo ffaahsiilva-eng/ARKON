@@ -224,7 +224,7 @@ namespace Survival2D.UI
                 "<color=#FFFFFF><b>ARKON01</b></color>\n" +
                 "<color=#B8C0CC>(Cidadão)</color>\n" +
                 "<color=#F2B438><b>Cavaleiro Abóbora</b></color>\n" +
-                "<color=#E0E4EC>Nivel: 400\n" +
+                "<color=#E0E4EC>Nivel: 1\n" +
                 "Reset(s): 0\n" +
                 "MReset(s): 0</color>";
 
