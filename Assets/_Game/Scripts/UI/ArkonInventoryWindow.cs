@@ -56,13 +56,7 @@ namespace Survival2D.UI
             new EquipSlotDef { label = "Botas", shortTitle = "BOTAS", emptyDesc = "Botas do Andarilho (Equipado)", anchoredPos = new Vector2(158f, -102f), size = new Vector2(92f, 78f) },
         };
 
-        private static readonly BagItem[] StarterItems =
-        {
-            new BagItem { slotIndex = 0, name = "Poção de Vida x5", description = "Restaura 50 de HP instantaneamente.", badgeColor = new Color(0.86f, 0.16f, 0.18f, 0.95f), shortCode = "HP" },
-            new BagItem { slotIndex = 1, name = "Poção de Mana x3", description = "Restaura energia arcana para habilidades.", badgeColor = new Color(0.18f, 0.44f, 0.92f, 0.95f), shortCode = "MP" },
-            new BagItem { slotIndex = 2, name = "Pergaminho de Retorno", description = "Teleporta de volta para a praça segura.", badgeColor = new Color(0.86f, 0.72f, 0.28f, 0.95f), shortCode = "TP" },
-            new BagItem { slotIndex = 3, name = "Joia da Alma", description = "Melhora equipamentos de +6 até +9.", badgeColor = new Color(0.68f, 0.28f, 0.90f, 0.95f), shortCode = "SOUL" },
-        };
+        private static readonly BagItem[] StarterItems = System.Array.Empty<BagItem>();
 
         private const int BagCols = 8;
         private const int BagRows = 4;
