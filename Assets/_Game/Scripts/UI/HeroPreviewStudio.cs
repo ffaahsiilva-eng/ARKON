@@ -96,9 +96,10 @@ namespace Survival2D.UI
             heroClone.transform.localPosition = Vector3.zero;
             heroClone.transform.localRotation = Quaternion.identity;
 
-            // Remove any physics/audio components if present
+            // Remove any physics/audio/occlusion components if present
             foreach (var col in heroClone.GetComponentsInChildren<Collider>(true)) Destroy(col);
             foreach (var rb in heroClone.GetComponentsInChildren<Rigidbody>(true)) Destroy(rb);
+            foreach (var occ in heroClone.GetComponentsInChildren<Survival2D.Core.CharacterOcclusionSilhouette>(true)) Destroy(occ);
 
             var cloneAnim = heroClone.GetComponent<Animator>();
             if (cloneAnim != null)

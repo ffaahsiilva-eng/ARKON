@@ -230,7 +230,7 @@ Shader "Survival2D/ComicToonLiteURP"
                 half3 color = lerp(litColor, _OutlineColor.rgb, outlineFactor * _OutlineStrength);
 
                 color = MixFog(color, input.fogFactor);
-                return half4(color, texColor.a);
+                return half4(color, 1.0);
             }
             ENDHLSL
         }
