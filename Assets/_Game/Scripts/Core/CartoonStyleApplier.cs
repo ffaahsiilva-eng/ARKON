@@ -113,7 +113,7 @@ namespace Survival2D.Core
                 }
                 else if (n.StartsWith("MedievalTree") || n.StartsWith("OuterTree") || n.Contains("CartoonTree"))
                 {
-                    StylizeHierarchy(t.gameObject, colorTint: new Color(0.92f, 1.24f, 0.76f, 1f), saturation: 1.70f, outlineWidth: 0.026f, rampSmooth: 0.035f);
+                    StylizeHierarchy(t.gameObject, colorTint: new Color(1.08f, 1.02f, 0.94f, 1f), saturation: 1.50f, outlineWidth: 0.026f, rampSmooth: 0.035f);
                 }
             }
         }
