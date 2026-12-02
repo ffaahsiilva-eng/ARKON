@@ -31,7 +31,7 @@ namespace Survival2D.Core
         private static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
 
         private Shader comicToonShader;
-        private Material shadowMat;
+        private Sprite shadowSprite;
         private Transform playerTransform;
         private Transform playerShadow;
         private readonly HashSet<GameObject> stylizedObjects = new HashSet<GameObject>();
@@ -79,7 +79,7 @@ namespace Survival2D.Core
             if (playerTransform != null && playerShadow != null)
             {
                 Vector3 pos = playerTransform.position;
-                playerShadow.position = new Vector3(pos.x, 0.035f, pos.z);
+                playerShadow.position = new Vector3(pos.x, 0.042f, pos.z);
             }
         }
 
@@ -257,7 +257,7 @@ namespace Survival2D.Core
 
         private void CreateRoundShadowMaterial()
         {
-            const int size = 96;
+            const int size = 128;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
                 wrapMode = TextureWrapMode.Clamp,
@@ -272,53 +272,39 @@ namespace Survival2D.Core
                     float ny = (y / (float)(size - 1)) * 2f - 1f;
                     float r = Mathf.Sqrt(nx * nx + ny * ny);
                     // Crisp dark cartoon contact shadow (solid center, tight soft rim)
-                    float alpha = Mathf.Clamp01(1f - Mathf.SmoothStep(0.72f, 0.98f, r)) * 0.80f;
-                    tex.SetPixel(x, y, new Color(0.01f, 0.01f, 0.02f, alpha));
+                    float alpha = Mathf.Clamp01(1f - Mathf.SmoothStep(0.70f, 0.98f, r)) * 0.78f;
+                    tex.SetPixel(x, y, new Color(0.02f, 0.02f, 0.03f, alpha));
                 }
             }
             tex.Apply();
 
-            Shader s = Shader.Find("Sprites/Default");
-            if (s == null) s = Shader.Find("Universal Render Pipeline/Unlit");
-            shadowMat = new Material(s);
-            shadowMat.mainTexture = tex;
-            shadowMat.color = Color.white;
-            shadowMat.renderQueue = 3050;
+            shadowSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
         }
 
         private void EnsureRoundShadow(Transform target, string shadowName, float diameter, ref Transform shadowOut, bool parentToTarget = false)
         {
-            if (target == null || shadowMat == null) return;
+            if (target == null || shadowSprite == null) return;
             if (shadowOut != null) return;
 
-            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            quad.name = shadowName;
-            var col = quad.GetComponent<Collider>();
-            if (col != null) Destroy(col);
+            var shadowGo = new GameObject(shadowName);
+            var sr = shadowGo.AddComponent<SpriteRenderer>();
+            sr.sprite = shadowSprite;
+            sr.sortingOrder = 5;
 
             if (parentToTarget)
             {
-                quad.transform.SetParent(target, false);
-                quad.transform.localPosition = new Vector3(0f, 0.035f, 0f);
+                shadowGo.transform.SetParent(target, false);
+                shadowGo.transform.localPosition = new Vector3(0f, 0.042f, 0f);
             }
             else
             {
-                quad.transform.position = new Vector3(target.position.x, 0.035f, target.position.z);
-                DontDestroyOnLoad(quad);
+                shadowGo.transform.position = new Vector3(target.position.x, 0.042f, target.position.z);
+                DontDestroyOnLoad(shadowGo);
             }
 
-            quad.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            quad.transform.localScale = new Vector3(diameter, diameter * 0.82f, 1f);
-
-            var rend = quad.GetComponent<MeshRenderer>();
-            if (rend != null)
-            {
-                rend.sharedMaterial = shadowMat;
-                rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                rend.receiveShadows = false;
-            }
-
-            shadowOut = quad.transform;
+            shadowGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            shadowGo.transform.localScale = new Vector3(diameter, diameter * 0.82f, 1f);
+            shadowOut = shadowGo.transform;
         }
     }
 }
