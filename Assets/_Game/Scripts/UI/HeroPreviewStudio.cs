@@ -1,0 +1,222 @@
+using UnityEngine;
+using Survival2D.Player;
+
+namespace Survival2D.UI
+{
+    /// <summary>
+    /// Renders a live 3D preview of the actual in-game Player character (with Animator in UnscaledTime)
+    /// and a 3D icon of the equipped sword into transparent ARGB32 RenderTextures.
+    /// </summary>
+    public class HeroPreviewStudio : MonoBehaviour
+    {
+        public RenderTexture HeroTexture { get; private set; }
+        public RenderTexture SwordTexture { get; private set; }
+
+        private GameObject stageRoot;
+        private GameObject heroClone;
+        private Transform heroSwordPivot;
+        private Transform playerSwordPivot;
+        private Camera heroCam;
+        private Camera swordCam;
+        private Transform swordShowcase;
+
+        public static HeroPreviewStudio Create(Vector3 stageOffset, int heroWidth = 512, int heroHeight = 768)
+        {
+            var go = new GameObject("HeroPreviewStudio");
+            var studio = go.AddComponent<HeroPreviewStudio>();
+            studio.Initialize(stageOffset, heroWidth, heroHeight);
+            return studio;
+        }
+
+        private void Initialize(Vector3 stageOffset, int heroWidth, int heroHeight)
+        {
+            stageRoot = new GameObject("PreviewStageRoot");
+            stageRoot.transform.SetParent(transform, false);
+            stageRoot.transform.position = stageOffset;
+
+            HeroTexture = new RenderTexture(heroWidth, heroHeight, 24, RenderTextureFormat.ARGB32);
+            HeroTexture.Create();
+
+            SwordTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
+            SwordTexture.Create();
+
+            // Studio lighting
+            var keyLightGo = new GameObject("StudioKeyLight");
+            keyLightGo.transform.SetParent(stageRoot.transform, false);
+            keyLightGo.transform.rotation = Quaternion.Euler(28f, 155f, 0f);
+            var keyLight = keyLightGo.AddComponent<Light>();
+            keyLight.type = LightType.Directional;
+            keyLight.intensity = 1.45f;
+            keyLight.color = new Color(1f, 0.94f, 0.86f);
+
+            // Hero Camera (isolated far from main arena)
+            var hCamGo = new GameObject("HeroPreviewCam");
+            hCamGo.transform.SetParent(stageRoot.transform, false);
+            heroCam = hCamGo.AddComponent<Camera>();
+            heroCam.clearFlags = CameraClearFlags.SolidColor;
+            heroCam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            heroCam.nearClipPlane = 0.1f;
+            heroCam.farClipPlane = 18f;
+            heroCam.fieldOfView = 30f;
+            heroCam.targetTexture = HeroTexture;
+
+            // Sword Icon Camera
+            var sCamGo = new GameObject("SwordPreviewCam");
+            sCamGo.transform.SetParent(stageRoot.transform, false);
+            swordCam = sCamGo.AddComponent<Camera>();
+            swordCam.clearFlags = CameraClearFlags.SolidColor;
+            swordCam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            swordCam.nearClipPlane = 0.05f;
+            swordCam.farClipPlane = 12f;
+            swordCam.fieldOfView = 28f;
+            swordCam.targetTexture = SwordTexture;
+            swordCam.enabled = false; // Rendered on demand / once
+
+            CloneFromPlayer();
+        }
+
+        public void CloneFromPlayer()
+        {
+            var player = GameObject.FindGameObjectWithTag("Player");
+            if (player == null) return;
+
+            var playerAnim = player.GetComponentInChildren<Animator>(true);
+            if (playerAnim == null) return;
+
+            playerSwordPivot = FindSwordPivot(playerAnim.transform);
+
+            if (heroClone != null) Destroy(heroClone);
+
+            heroClone = Instantiate(playerAnim.gameObject, stageRoot.transform);
+            heroClone.name = "HeroPreviewClone";
+            heroClone.transform.localPosition = Vector3.zero;
+            heroClone.transform.localRotation = Quaternion.identity;
+
+            // Remove any physics/audio components if present
+            foreach (var col in heroClone.GetComponentsInChildren<Collider>(true)) Destroy(col);
+            foreach (var rb in heroClone.GetComponentsInChildren<Rigidbody>(true)) Destroy(rb);
+
+            var cloneAnim = heroClone.GetComponent<Animator>();
+            if (cloneAnim != null)
+            {
+                cloneAnim.applyRootMotion = false;
+                cloneAnim.updateMode = AnimatorUpdateMode.UnscaledTime;
+                cloneAnim.SetFloat("Speed", 0f);
+            }
+
+            heroSwordPivot = FindSwordPivot(heroClone.transform);
+            if (playerSwordPivot != null && heroSwordPivot != null)
+            {
+                heroSwordPivot.gameObject.SetActive(playerSwordPivot.gameObject.activeSelf);
+            }
+
+            FrameHeroCamera();
+            BuildSwordIconSnapshot();
+        }
+
+        private void FrameHeroCamera()
+        {
+            if (heroClone == null || heroCam == null) return;
+
+            Bounds b = CalculateBounds(heroClone);
+            Vector3 center = b.center;
+            float height = Mathf.Max(1.4f, b.size.y);
+            float dist = (height * 0.58f) / Mathf.Tan(heroCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+
+            heroCam.transform.position = center + new Vector3(0.18f, 0.06f, dist);
+            heroCam.transform.LookAt(center + new Vector3(0f, 0.02f, 0f));
+        }
+
+        private void BuildSwordIconSnapshot()
+        {
+            if (heroSwordPivot == null || swordCam == null) return;
+
+            if (swordShowcase != null) Destroy(swordShowcase.gameObject);
+
+            var holder = new GameObject("SwordShowcase");
+            holder.transform.SetParent(stageRoot.transform, false);
+            holder.transform.localPosition = new Vector3(32f, 0f, 0f);
+            swordShowcase = holder.transform;
+
+            var swordMesh = heroSwordPivot.Find("HeroSwordMesh");
+            GameObject src = swordMesh != null ? swordMesh.gameObject : heroSwordPivot.gameObject;
+            var iconClone = Instantiate(src, swordShowcase);
+            iconClone.SetActive(true);
+            iconClone.transform.localPosition = Vector3.zero;
+            iconClone.transform.localRotation = Quaternion.Euler(14f, 22f, -42f);
+            iconClone.transform.localScale = Vector3.one;
+
+            Bounds sb = CalculateBounds(iconClone);
+            float radius = Mathf.Max(0.45f, sb.extents.magnitude);
+            float dist = (radius * 1.15f) / Mathf.Tan(swordCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+
+            swordCam.transform.position = sb.center + new Vector3(0f, 0f, dist);
+            swordCam.transform.LookAt(sb.center);
+            swordCam.Render();
+        }
+
+        public void SetSwordEquipped(bool equipped)
+        {
+            if (playerSwordPivot != null)
+            {
+                playerSwordPivot.gameObject.SetActive(equipped);
+            }
+            if (heroSwordPivot != null)
+            {
+                heroSwordPivot.gameObject.SetActive(equipped);
+            }
+        }
+
+        public bool IsSwordEquipped()
+        {
+            if (playerSwordPivot != null) return playerSwordPivot.gameObject.activeSelf;
+            return true;
+        }
+
+        public void RotatePreview(float deltaYaw)
+        {
+            if (heroClone != null)
+            {
+                heroClone.transform.Rotate(Vector3.up, deltaYaw, Space.World);
+            }
+        }
+
+        private static Transform FindSwordPivot(Transform root)
+        {
+            if (root == null) return null;
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "SwordAttachPivot") return t;
+            }
+            return null;
+        }
+
+        private static Bounds CalculateBounds(GameObject target)
+        {
+            var rends = target.GetComponentsInChildren<Renderer>(true);
+            bool hasBounds = false;
+            Bounds total = new Bounds(target.transform.position, Vector3.one);
+            for (int i = 0; i < rends.Length; i++)
+            {
+                if (rends[i] == null) continue;
+                if (!hasBounds) { total = rends[i].bounds; hasBounds = true; }
+                else total.Encapsulate(rends[i].bounds);
+            }
+            return total;
+        }
+
+        private void OnDestroy()
+        {
+            if (HeroTexture != null)
+            {
+                HeroTexture.Release();
+                Destroy(HeroTexture);
+            }
+            if (SwordTexture != null)
+            {
+                SwordTexture.Release();
+                Destroy(SwordTexture);
+            }
+        }
+    }
+}

@@ -9,18 +9,20 @@ using Survival2D.Core;
 namespace Survival2D.UI
 {
     /// <summary>
-    /// Press 'I' to toggle the MU-Online style Inventory window with the standing character preview on the left
-    /// and equipment + 8x4 bag grid on the right.
+    /// Press 'I' to toggle the MU-Online style Inventory window with the live 3D standing character on the left,
+    /// the real 3D sword in the equipment/bag slot, and Equip / Move-to-Bag (Unequip) actions.
     /// </summary>
     public class ArkonInventoryWindow : MonoBehaviour
     {
+        public static bool IsSwordEquipped { get; private set; } = true;
+
         private struct EquipSlotDef
         {
             public string label;
-            public string equippedItem;
-            public string description;
+            public string emptyDesc;
             public Vector2 normMin;
             public Vector2 normMax;
+            public bool isWeaponSlot;
         }
 
         private struct BagItem
@@ -34,20 +36,20 @@ namespace Survival2D.UI
 
         private static readonly EquipSlotDef[] EquipSlots =
         {
-            new EquipSlotDef { label = "Mascote / Fada", equippedItem = "Vazio", description = "Slot para mascote guardião", normMin = new Vector2(0.03f, 0.69f), normMax = new Vector2(0.28f, 0.96f) },
-            new EquipSlotDef { label = "Elmo", equippedItem = "Cabeça de Abóbora Amaldiçoada", description = "Defesa +45 | Visão Noturna", normMin = new Vector2(0.39f, 0.69f), normMax = new Vector2(0.62f, 0.96f) },
-            new EquipSlotDef { label = "Asas / Capa", equippedItem = "Vazio", description = "Slot para asas de classe", normMin = new Vector2(0.67f, 0.69f), normMax = new Vector2(0.97f, 0.96f) },
+            new EquipSlotDef { label = "Mascote / Fada", emptyDesc = "Slot para mascote guardião", normMin = new Vector2(0.03f, 0.69f), normMax = new Vector2(0.28f, 0.96f) },
+            new EquipSlotDef { label = "Elmo", emptyDesc = "Cabeça de Abóbora Amaldiçoada (Equipado)", normMin = new Vector2(0.39f, 0.69f), normMax = new Vector2(0.62f, 0.96f) },
+            new EquipSlotDef { label = "Asas / Capa", emptyDesc = "Slot para asas de classe", normMin = new Vector2(0.67f, 0.69f), normMax = new Vector2(0.97f, 0.96f) },
 
-            new EquipSlotDef { label = "Arma Principal", equippedItem = "Espada Gélida de Arkon +9", description = "Ataque +120 | Corte Amplo", normMin = new Vector2(0.03f, 0.34f), normMax = new Vector2(0.27f, 0.65f) },
-            new EquipSlotDef { label = "Colar", equippedItem = "Vazio", description = "Slot para pingente mágico", normMin = new Vector2(0.27f, 0.49f), normMax = new Vector2(0.39f, 0.65f) },
-            new EquipSlotDef { label = "Armadura", equippedItem = "Manto Sombrio Rasgado +7", description = "Defesa +80 | Resistência Sombria", normMin = new Vector2(0.39f, 0.34f), normMax = new Vector2(0.62f, 0.65f) },
-            new EquipSlotDef { label = "Escudo / Arma Sec.", equippedItem = "Vazio", description = "Slot para escudo ou segunda arma", normMin = new Vector2(0.75f, 0.34f), normMax = new Vector2(0.97f, 0.65f) },
+            new EquipSlotDef { label = "Arma Principal", emptyDesc = "Slot vazio para arma principal", normMin = new Vector2(0.03f, 0.34f), normMax = new Vector2(0.27f, 0.65f), isWeaponSlot = true },
+            new EquipSlotDef { label = "Colar", emptyDesc = "Slot para pingente mágico", normMin = new Vector2(0.27f, 0.49f), normMax = new Vector2(0.39f, 0.65f) },
+            new EquipSlotDef { label = "Armadura", emptyDesc = "Manto Sombrio Rasgado +7 (Equipado)", normMin = new Vector2(0.39f, 0.34f), normMax = new Vector2(0.62f, 0.65f) },
+            new EquipSlotDef { label = "Escudo / Arma Sec.", emptyDesc = "Slot para escudo ou segunda arma", normMin = new Vector2(0.75f, 0.34f), normMax = new Vector2(0.97f, 0.65f) },
 
-            new EquipSlotDef { label = "Luvas", equippedItem = "Manoplas de Ferro Sombrio", description = "Vel. Ataque +10%", normMin = new Vector2(0.03f, 0.03f), normMax = new Vector2(0.26f, 0.30f) },
-            new EquipSlotDef { label = "Anel Esquerdo", equippedItem = "Anel de Veneno", description = "Resistência +15%", normMin = new Vector2(0.26f, 0.13f), normMax = new Vector2(0.38f, 0.29f) },
-            new EquipSlotDef { label = "Calça", equippedItem = "Grevas Sombrias", description = "Defesa +50", normMin = new Vector2(0.39f, 0.03f), normMax = new Vector2(0.62f, 0.30f) },
-            new EquipSlotDef { label = "Anel Direito", equippedItem = "Anel de Fogo", description = "Dano Crítico +8%", normMin = new Vector2(0.63f, 0.13f), normMax = new Vector2(0.74f, 0.29f) },
-            new EquipSlotDef { label = "Botas", equippedItem = "Botas do Andarilho", description = "Velocidade +15%", normMin = new Vector2(0.75f, 0.03f), normMax = new Vector2(0.97f, 0.30f) },
+            new EquipSlotDef { label = "Luvas", emptyDesc = "Manoplas de Ferro Sombrio (Equipado)", normMin = new Vector2(0.03f, 0.03f), normMax = new Vector2(0.26f, 0.30f) },
+            new EquipSlotDef { label = "Anel Esquerdo", emptyDesc = "Anel de Veneno (Equipado)", normMin = new Vector2(0.26f, 0.13f), normMax = new Vector2(0.38f, 0.29f) },
+            new EquipSlotDef { label = "Calça", emptyDesc = "Grevas Sombrias (Equipado)", normMin = new Vector2(0.39f, 0.03f), normMax = new Vector2(0.62f, 0.30f) },
+            new EquipSlotDef { label = "Anel Direito", emptyDesc = "Anel de Fogo (Equipado)", normMin = new Vector2(0.63f, 0.13f), normMax = new Vector2(0.74f, 0.29f) },
+            new EquipSlotDef { label = "Botas", emptyDesc = "Botas do Andarilho (Equipado)", normMin = new Vector2(0.75f, 0.03f), normMax = new Vector2(0.97f, 0.30f) },
         };
 
         private static readonly BagItem[] StarterItems =
@@ -58,12 +60,28 @@ namespace Survival2D.UI
             new BagItem { slotIndex = 3, name = "Joia da Alma", description = "Melhora equipamentos de +6 até +9.", badgeColor = new Color(0.68f, 0.28f, 0.90f, 0.95f), shortCode = "SOUL" },
         };
 
+        private const int BagCols = 8;
+        private const int BagRows = 4;
+        private const int BagCapacity = BagCols * BagRows;
+
         private GameObject windowRoot;
         private Text heroNameText;
         private Text heroStatsText;
         private Text itemDetailText;
-        private Image heroPreviewImage;
+        private RawImage heroPreviewRaw;
+        private RawImage equippedSwordIcon;
+        private Image weaponSlotHighlight;
+        private Button swordActionButton;
+        private Text swordActionLabel;
+        private Image swordActionBg;
+
+        private readonly RawImage[] bagSwordIcons = new RawImage[BagCapacity];
+        private readonly HashSet<int> occupiedStarterSlots = new HashSet<int>();
+
+        private HeroPreviewStudio studio;
         private bool isOpen;
+        private int swordBagSlot = -1; // -1 = equipped in Arma Principal
+        private bool inspectingSword;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Init()
@@ -77,6 +95,10 @@ namespace Survival2D.UI
         private void Awake()
         {
             EnsureEventSystem();
+            for (int i = 0; i < StarterItems.Length; i++)
+            {
+                occupiedStarterSlots.Add(StarterItems[i].slotIndex);
+            }
             BuildUI();
             SetOpen(false);
         }
@@ -89,11 +111,30 @@ namespace Survival2D.UI
             es.AddComponent<InputSystemUIInputModule>();
         }
 
+        private void EnsureStudio()
+        {
+            if (studio == null)
+            {
+                studio = HeroPreviewStudio.Create(new Vector3(480f, -200f, 480f), 540, 760);
+                if (heroPreviewRaw != null) heroPreviewRaw.texture = studio.HeroTexture;
+                if (equippedSwordIcon != null) equippedSwordIcon.texture = studio.SwordTexture;
+                for (int i = 0; i < bagSwordIcons.Length; i++)
+                {
+                    if (bagSwordIcons[i] != null) bagSwordIcons[i].texture = studio.SwordTexture;
+                }
+            }
+            else
+            {
+                studio.CloneFromPlayer();
+            }
+
+            studio.SetSwordEquipped(IsSwordEquipped);
+        }
+
         private void Update()
         {
             if (Keyboard.current == null) return;
 
-            // Do not open while loading or character select is visible
             if (FindAnyObjectByType<ArkonLoadingScreen>() != null ||
                 FindAnyObjectByType<ArkonCharacterSelectScreen>() != null)
             {
@@ -121,7 +162,9 @@ namespace Survival2D.UI
 
             if (open)
             {
+                EnsureStudio();
                 RefreshHeroInfo();
+                RefreshSwordVisuals();
             }
         }
 
@@ -134,18 +177,6 @@ namespace Survival2D.UI
                 heroNameText.text = $"{charName}  •  {charClass}";
             }
 
-            if (heroPreviewImage != null)
-            {
-                int idx = ArkonCharacterSelectScreen.SelectedSlotIndex;
-                string path = idx > 0 ? $"UI/ArkonChar_{idx + 1}" : "UI/ArkonHeroStanding";
-                Texture2D tex = Resources.Load<Texture2D>(path);
-                if (tex == null) tex = Resources.Load<Texture2D>("UI/ArkonHeroStanding");
-                if (tex != null)
-                {
-                    heroPreviewImage.sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
-                }
-            }
-
             int hp = 100, maxHp = 100;
             var player = GameObject.FindGameObjectWithTag("Player");
             if (player != null && player.TryGetComponent<Health>(out var h))
@@ -154,10 +185,94 @@ namespace Survival2D.UI
                 maxHp = h.MaxHealth;
             }
 
+            int atk = IsSwordEquipped ? 120 : 25;
             if (heroStatsText != null)
             {
-                heroStatsText.text = $"Nível: 400   |   HP: {hp}/{maxHp}   |   Ataque: 120   |   Defesa: 175";
+                heroStatsText.text = $"Nível: 400   |   HP: {hp}/{maxHp}   |   Ataque: {atk}   |   Defesa: 175";
             }
+        }
+
+        private void RefreshSwordVisuals()
+        {
+            bool equipped = IsSwordEquipped;
+            if (equippedSwordIcon != null) equippedSwordIcon.gameObject.SetActive(equipped);
+            if (weaponSlotHighlight != null)
+            {
+                weaponSlotHighlight.color = equipped
+                    ? new Color(0.95f, 0.72f, 0.22f, 0.22f)
+                    : new Color(0f, 0f, 0f, 0.01f);
+            }
+
+            for (int i = 0; i < bagSwordIcons.Length; i++)
+            {
+                if (bagSwordIcons[i] != null)
+                {
+                    bagSwordIcons[i].gameObject.SetActive(!equipped && i == swordBagSlot);
+                }
+            }
+
+            if (studio != null)
+            {
+                studio.SetSwordEquipped(equipped);
+            }
+
+            UpdateSwordActionButton();
+            RefreshHeroInfo();
+        }
+
+        private void UpdateSwordActionButton()
+        {
+            if (swordActionButton == null) return;
+
+            swordActionButton.gameObject.SetActive(inspectingSword);
+            if (!inspectingSword) return;
+
+            if (IsSwordEquipped)
+            {
+                swordActionLabel.text = "DESEQUIPAR / MOVER PARA BOLSA";
+                swordActionBg.color = new Color(0.68f, 0.22f, 0.14f, 0.96f);
+            }
+            else
+            {
+                swordActionLabel.text = "EQUIPAR ESPADA";
+                swordActionBg.color = new Color(0.18f, 0.56f, 0.26f, 0.96f);
+            }
+        }
+
+        private void OnSwordActionClicked()
+        {
+            if (IsSwordEquipped)
+            {
+                int freeSlot = FindFirstFreeBagSlot();
+                if (freeSlot < 0)
+                {
+                    ShowItemDetail("Mochila Cheia", "Não há espaço livre na bolsa para desequipar a espada.", false);
+                    return;
+                }
+
+                IsSwordEquipped = false;
+                swordBagSlot = freeSlot;
+                inspectingSword = true;
+                RefreshSwordVisuals();
+                ShowItemDetail("Espada Gélida de Arkon +9 (Na Bolsa)", "Desequipada e movida para a bolsa. Clique em 'Equipar Espada' para usá-la novamente.", true);
+            }
+            else
+            {
+                IsSwordEquipped = true;
+                swordBagSlot = -1;
+                inspectingSword = true;
+                RefreshSwordVisuals();
+                ShowItemDetail("Espada Gélida de Arkon +9 (Equipada)", "Ataque +120 | Corte Amplo. Clique em 'Desequipar / Mover para Bolsa' para guardá-la.", true);
+            }
+        }
+
+        private int FindFirstFreeBagSlot()
+        {
+            for (int i = 0; i < BagCapacity; i++)
+            {
+                if (!occupiedStarterSlots.Contains(i)) return i;
+            }
+            return -1;
         }
 
         private void BuildUI()
@@ -179,16 +294,14 @@ namespace Survival2D.UI
             var rootRect = windowRoot.AddComponent<RectTransform>();
             StretchFull(rootRect);
 
-            // Subtle dim backdrop
             var dim = CreateImage("DimBackdrop", windowRoot.transform, new Color(0f, 0f, 0f, 0.52f));
             StretchFull(dim.rectTransform);
 
-            // Main centered MU-style dual window (Left: Standing Hero, Right: Full Inventory)
             var frame = CreateImage("MainFrame", windowRoot.transform, new Color(0.06f, 0.06f, 0.08f, 0.96f));
             frame.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             frame.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             frame.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            frame.rectTransform.sizeDelta = new Vector2(1060f, 760f);
+            frame.rectTransform.sizeDelta = new Vector2(1080f, 790f);
 
             var frameOutline = frame.gameObject.AddComponent<Outline>();
             frameOutline.effectColor = new Color(0.68f, 0.54f, 0.28f, 0.95f);
@@ -210,7 +323,6 @@ namespace Survival2D.UI
             leftOutline.effectColor = new Color(0.32f, 0.34f, 0.40f, 0.9f);
             leftOutline.effectDistance = new Vector2(1.5f, -1.5f);
 
-            // Header
             var headerBg = CreateImage("HeroHeader", left.transform, new Color(0.14f, 0.10f, 0.08f, 0.98f));
             headerBg.rectTransform.anchorMin = new Vector2(0f, 1f);
             headerBg.rectTransform.anchorMax = new Vector2(1f, 1f);
@@ -221,20 +333,22 @@ namespace Survival2D.UI
             heroNameText = CreateText("HeroName", headerBg.transform, "ARKON01  •  Cavaleiro Abóbora", 21, FontStyle.Bold, new Color(0.96f, 0.82f, 0.44f, 1f));
             StretchFull(heroNameText.rectTransform, 8f);
 
-            // Standing Hero Preview
-            var previewFrame = CreateImage("PreviewFrame", left.transform, new Color(0.16f, 0.17f, 0.20f, 1f));
+            var previewFrame = CreateImage("PreviewFrame", left.transform, new Color(0.04f, 0.045f, 0.06f, 1f));
             previewFrame.rectTransform.anchorMin = new Vector2(0f, 0f);
             previewFrame.rectTransform.anchorMax = new Vector2(1f, 1f);
             previewFrame.rectTransform.offsetMin = new Vector2(12f, 66f);
             previewFrame.rectTransform.offsetMax = new Vector2(-12f, -60f);
 
-            var previewGo = new GameObject("StandingHeroImage");
+            var previewGo = new GameObject("StandingHero3DRaw");
             previewGo.transform.SetParent(previewFrame.transform, false);
-            heroPreviewImage = previewGo.AddComponent<Image>();
-            heroPreviewImage.preserveAspect = true;
-            StretchFull(heroPreviewImage.rectTransform, 6f);
+            heroPreviewRaw = previewGo.AddComponent<RawImage>();
+            heroPreviewRaw.raycastTarget = false;
+            StretchFull(heroPreviewRaw.rectTransform, 4f);
 
-            // Stats footer
+            // Rotate Left / Right buttons for the 3D hero
+            CreateRotateButton(previewFrame.transform, "RotateLeft", "<", new Vector2(0f, 0.5f), new Vector2(18f, 0f), () => studio?.RotatePreview(-35f));
+            CreateRotateButton(previewFrame.transform, "RotateRight", ">", new Vector2(1f, 0.5f), new Vector2(-18f, 0f), () => studio?.RotatePreview(35f));
+
             var statsBg = CreateImage("StatsFooter", left.transform, new Color(0.05f, 0.06f, 0.08f, 0.95f));
             statsBg.rectTransform.anchorMin = new Vector2(0f, 0f);
             statsBg.rectTransform.anchorMax = new Vector2(1f, 0f);
@@ -244,6 +358,23 @@ namespace Survival2D.UI
 
             heroStatsText = CreateText("HeroStats", statsBg.transform, "Nível: 400 | HP: 100/100 | Ataque: 120 | Defesa: 175", 15, FontStyle.Bold, new Color(0.84f, 0.88f, 0.95f, 1f));
             StretchFull(heroStatsText.rectTransform, 6f);
+        }
+
+        private static void CreateRotateButton(Transform parent, string name, string label, Vector2 anchor, Vector2 pos, UnityEngine.Events.UnityAction onClick)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var img = go.AddComponent<Image>();
+            img.color = new Color(0.12f, 0.13f, 0.17f, 0.85f);
+            img.rectTransform.anchorMin = anchor;
+            img.rectTransform.anchorMax = anchor;
+            img.rectTransform.pivot = anchor;
+            img.rectTransform.anchoredPosition = pos;
+            img.rectTransform.sizeDelta = new Vector2(34f, 44f);
+            var btn = go.AddComponent<Button>();
+            btn.onClick.AddListener(onClick);
+            var txt = CreateText("Lbl", go.transform, label, 20, FontStyle.Bold, new Color(0.96f, 0.84f, 0.48f, 1f));
+            StretchFull(txt.rectTransform);
         }
 
         private void BuildRightInventoryPanel(Transform parent)
@@ -258,7 +389,6 @@ namespace Survival2D.UI
             rightOutline.effectColor = new Color(0.32f, 0.34f, 0.40f, 0.9f);
             rightOutline.effectDistance = new Vector2(1.5f, -1.5f);
 
-            // Header + Close Button
             var header = CreateImage("InvHeader", right.transform, new Color(0.14f, 0.10f, 0.08f, 0.98f));
             header.rectTransform.anchorMin = new Vector2(0f, 1f);
             header.rectTransform.anchorMax = new Vector2(1f, 1f);
@@ -284,15 +414,15 @@ namespace Survival2D.UI
             var closeTxt = CreateText("X", closeGo.transform, "X", 18, FontStyle.Bold, Color.white);
             StretchFull(closeTxt.rectTransform);
 
-            // 1. Equipment Slots Section (MU Online layout image + interactive buttons)
+            // 1. Equipment Slots Section
             var equipContainer = new GameObject("EquipmentSlots");
             equipContainer.transform.SetParent(right.transform, false);
             var equipRect = equipContainer.AddComponent<RectTransform>();
             equipRect.anchorMin = new Vector2(0.5f, 1f);
             equipRect.anchorMax = new Vector2(0.5f, 1f);
             equipRect.pivot = new Vector2(0.5f, 1f);
-            equipRect.anchoredPosition = new Vector2(0f, -60f);
-            equipRect.sizeDelta = new Vector2(340f, 315f);
+            equipRect.anchoredPosition = new Vector2(0f, -58f);
+            equipRect.sizeDelta = new Vector2(330f, 300f);
 
             var equipBg = equipContainer.AddComponent<Image>();
             Texture2D eqTex = Resources.Load<Texture2D>("UI/ArkonEquipSlots");
@@ -312,16 +442,39 @@ namespace Survival2D.UI
                 var slotGo = new GameObject($"Equip_{def.label}");
                 slotGo.transform.SetParent(equipRect, false);
                 var sImg = slotGo.AddComponent<Image>();
-                bool hasItem = def.equippedItem != "Vazio";
-                sImg.color = hasItem ? new Color(0.95f, 0.72f, 0.22f, 0.14f) : new Color(0f, 0f, 0f, 0.01f);
+                sImg.color = new Color(0f, 0f, 0f, 0.01f);
                 sImg.rectTransform.anchorMin = def.normMin;
                 sImg.rectTransform.anchorMax = def.normMax;
                 sImg.rectTransform.offsetMin = Vector2.zero;
                 sImg.rectTransform.offsetMax = Vector2.zero;
 
                 var btn = slotGo.AddComponent<Button>();
-                var captured = def;
-                btn.onClick.AddListener(() => ShowItemDetail($"{captured.label}: {captured.equippedItem}", captured.description));
+                if (def.isWeaponSlot)
+                {
+                    weaponSlotHighlight = sImg;
+                    var swGo = new GameObject("EquippedSword3DIcon");
+                    swGo.transform.SetParent(slotGo.transform, false);
+                    equippedSwordIcon = swGo.AddComponent<RawImage>();
+                    equippedSwordIcon.raycastTarget = false;
+                    StretchFull(equippedSwordIcon.rectTransform, 3f);
+
+                    btn.onClick.AddListener(() =>
+                    {
+                        if (IsSwordEquipped)
+                        {
+                            ShowItemDetail("Espada Gélida de Arkon +9 (Equipada)", "Ataque +120 | Corte Amplo. Clique abaixo para desequipar.", true);
+                        }
+                        else
+                        {
+                            ShowItemDetail("Arma Principal: Vazio", "A espada está na bolsa. Clique nela na bolsa para equipar.", false);
+                        }
+                    });
+                }
+                else
+                {
+                    var captured = def;
+                    btn.onClick.AddListener(() => ShowItemDetail(captured.label, captured.emptyDesc, false));
+                }
             }
 
             // 2. 8x4 Bag Grid
@@ -331,7 +484,7 @@ namespace Survival2D.UI
             bagRect.anchorMin = new Vector2(0.5f, 0f);
             bagRect.anchorMax = new Vector2(0.5f, 0f);
             bagRect.pivot = new Vector2(0.5f, 0f);
-            bagRect.anchoredPosition = new Vector2(0f, 108f);
+            bagRect.anchoredPosition = new Vector2(0f, 142f);
             bagRect.sizeDelta = new Vector2(464f, 232f);
 
             var starterMap = new Dictionary<int, BagItem>();
@@ -340,18 +493,16 @@ namespace Survival2D.UI
                 starterMap[StarterItems[i].slotIndex] = StarterItems[i];
             }
 
-            const int cols = 8;
-            const int rows = 4;
             float cellSize = 54f;
             float gap = 4f;
-            float totalW = cols * cellSize + (cols - 1) * gap;
-            float totalH = rows * cellSize + (rows - 1) * gap;
+            float totalW = BagCols * cellSize + (BagCols - 1) * gap;
+            float totalH = BagRows * cellSize + (BagRows - 1) * gap;
 
-            for (int r = 0; r < rows; r++)
+            for (int r = 0; r < BagRows; r++)
             {
-                for (int c = 0; c < cols; c++)
+                for (int c = 0; c < BagCols; c++)
                 {
-                    int idx = r * cols + c;
+                    int idx = r * BagCols + c;
                     var cell = CreateImage($"BagCell_{idx}", bagRect, new Color(0.11f, 0.12f, 0.15f, 0.96f));
                     cell.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
                     cell.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
@@ -366,6 +517,16 @@ namespace Survival2D.UI
                     cellOutline.effectDistance = new Vector2(1f, -1f);
 
                     var btn = cell.gameObject.AddComponent<Button>();
+
+                    // 3D sword icon inside bag cell (shown when swordBagSlot == idx)
+                    var swBagGo = new GameObject("BagSword3DIcon");
+                    swBagGo.transform.SetParent(cell.transform, false);
+                    var swBagRaw = swBagGo.AddComponent<RawImage>();
+                    swBagRaw.raycastTarget = false;
+                    StretchFull(swBagRaw.rectTransform, 2f);
+                    swBagGo.SetActive(false);
+                    bagSwordIcons[idx] = swBagRaw;
+
                     if (starterMap.TryGetValue(idx, out var item))
                     {
                         var badge = CreateImage("ItemBadge", cell.transform, item.badgeColor);
@@ -374,24 +535,53 @@ namespace Survival2D.UI
                         var code = CreateText("Code", badge.transform, item.shortCode, 13, FontStyle.Bold, Color.white);
                         StretchFull(code.rectTransform);
                         var capturedItem = item;
-                        btn.onClick.AddListener(() => ShowItemDetail(capturedItem.name, capturedItem.description));
+                        btn.onClick.AddListener(() => ShowItemDetail(capturedItem.name, capturedItem.description, false));
                     }
                     else
                     {
-                        btn.onClick.AddListener(() => ShowItemDetail("Slot Vazio", "Espaço livre na mochila."));
+                        int capturedSlot = idx;
+                        btn.onClick.AddListener(() =>
+                        {
+                            if (!IsSwordEquipped && swordBagSlot == capturedSlot)
+                            {
+                                ShowItemDetail("Espada Gélida de Arkon +9 (Na Bolsa)", "Ataque +120 | Corte Amplo. Clique abaixo para equipar.", true);
+                            }
+                            else
+                            {
+                                ShowItemDetail("Slot Vazio", "Espaço livre na mochila.", false);
+                            }
+                        });
                     }
                 }
             }
 
-            // 3. Item Detail + Zen Footer
+            // 3. Action button (Desequipar / Mover para Bolsa / Equipar)
+            var actionGo = new GameObject("SwordActionButton");
+            actionGo.transform.SetParent(right.transform, false);
+            var actionRect = actionGo.AddComponent<RectTransform>();
+            actionRect.anchorMin = new Vector2(0.5f, 0f);
+            actionRect.anchorMax = new Vector2(0.5f, 0f);
+            actionRect.pivot = new Vector2(0.5f, 0f);
+            actionRect.anchoredPosition = new Vector2(0f, 96f);
+            actionRect.sizeDelta = new Vector2(360f, 38f);
+
+            swordActionBg = actionGo.AddComponent<Image>();
+            swordActionBg.color = new Color(0.68f, 0.22f, 0.14f, 0.96f);
+            swordActionButton = actionGo.AddComponent<Button>();
+            swordActionButton.onClick.AddListener(OnSwordActionClicked);
+            swordActionLabel = CreateText("ActionLabel", actionGo.transform, "DESEQUIPAR / MOVER PARA BOLSA", 15, FontStyle.Bold, Color.white);
+            StretchFull(swordActionLabel.rectTransform);
+            actionGo.SetActive(false);
+
+            // 4. Item Detail + Zen Footer
             var detailBg = CreateImage("DetailBox", right.transform, new Color(0.05f, 0.06f, 0.08f, 0.96f));
             detailBg.rectTransform.anchorMin = new Vector2(0f, 0f);
             detailBg.rectTransform.anchorMax = new Vector2(1f, 0f);
             detailBg.rectTransform.pivot = new Vector2(0.5f, 0f);
-            detailBg.rectTransform.anchoredPosition = new Vector2(0f, 44f);
-            detailBg.rectTransform.sizeDelta = new Vector2(-24f, 54f);
+            detailBg.rectTransform.anchoredPosition = new Vector2(0f, 42f);
+            detailBg.rectTransform.sizeDelta = new Vector2(-24f, 48f);
 
-            itemDetailText = CreateText("DetailText", detailBg.transform, "Clique em qualquer equipamento ou item para ver os detalhes.", 15, FontStyle.Normal, new Color(0.86f, 0.88f, 0.92f, 1f));
+            itemDetailText = CreateText("DetailText", detailBg.transform, "Clique na espada equipada ou em qualquer item para gerenciar.", 14, FontStyle.Normal, new Color(0.86f, 0.88f, 0.92f, 1f));
             StretchFull(itemDetailText.rectTransform, 8f);
 
             var zenBg = CreateImage("ZenBar", right.transform, new Color(0.10f, 0.09f, 0.06f, 0.96f));
@@ -399,16 +589,23 @@ namespace Survival2D.UI
             zenBg.rectTransform.anchorMax = new Vector2(1f, 0f);
             zenBg.rectTransform.pivot = new Vector2(0.5f, 0f);
             zenBg.rectTransform.anchoredPosition = new Vector2(0f, 6f);
-            zenBg.rectTransform.sizeDelta = new Vector2(-24f, 32f);
+            zenBg.rectTransform.sizeDelta = new Vector2(-24f, 30f);
 
-            var zenText = CreateText("ZenText", zenBg.transform, "ZEN: 12.500", 17, FontStyle.Bold, new Color(0.98f, 0.82f, 0.28f, 1f));
+            var zenText = CreateText("ZenText", zenBg.transform, "ZEN: 12.500", 16, FontStyle.Bold, new Color(0.98f, 0.82f, 0.28f, 1f));
             StretchFull(zenText.rectTransform, 6f);
         }
 
-        private void ShowItemDetail(string title, string desc)
+        private void ShowItemDetail(string title, string desc, bool isSword)
         {
+            inspectingSword = isSword;
+            UpdateSwordActionButton();
             if (itemDetailText == null) return;
             itemDetailText.text = $"<color=#F2B438><b>{title}</b></color> — {desc}";
+        }
+
+        private void OnDestroy()
+        {
+            if (studio != null) Destroy(studio.gameObject);
         }
 
         private static Image CreateImage(string name, Transform parent, Color color)
