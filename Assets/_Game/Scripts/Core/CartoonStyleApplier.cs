@@ -101,9 +101,10 @@ namespace Survival2D.Core
             // 2. All Monsters
             ApplyToEnemies();
 
-            // 3. Unify outer ground with the stone tile texture, then apply custom texture to Safe Plaza
+            // 3. Unify outer ground with the stone tile texture, then apply custom texture to Safe Plaza & Walls
             UnifyGroundToStoneTiles();
             ApplySafePlazaFloorTexture();
+            ApplyWallTexture();
             ShrinkAmbientParticles();
 
             // 4. All Houses & Trees
@@ -182,6 +183,36 @@ namespace Survival2D.Core
             if (newMat.HasProperty(BaseColorId)) newMat.SetColor(BaseColorId, new Color(0.95f, 0.95f, 0.95f, 1f));
             newMat.mainTextureScale = new Vector2(6f, 6f);
             rend.sharedMaterial = newMat;
+        }
+
+        private void ApplyWallTexture()
+        {
+            Texture2D wallTex = Resources.Load<Texture2D>("Textures/WallShingle");
+            if (wallTex == null) return;
+
+            wallTex.wrapMode = TextureWrapMode.Repeat;
+            var allTransforms = FindObjectsByType<Transform>();
+            for (int i = 0; i < allTransforms.Length; i++)
+            {
+                Transform t = allTransforms[i];
+                if (t == null) continue;
+                string n = t.name;
+                if (!n.StartsWith("CourtyardWall_") && !n.StartsWith("CastleWall_") && !n.StartsWith("Wall_")) continue;
+
+                var rend = t.GetComponent<Renderer>();
+                if (rend == null || rend.sharedMaterial == null) continue;
+
+                Material newMat = new Material(rend.sharedMaterial);
+                newMat.name = n + "_WoodShingle";
+                if (newMat.HasProperty(BaseMapId)) newMat.SetTexture(BaseMapId, wallTex);
+                newMat.mainTexture = wallTex;
+                if (newMat.HasProperty(BaseColorId)) newMat.SetColor(BaseColorId, new Color(0.95f, 0.92f, 0.90f, 1f));
+
+                float longest = Mathf.Max(t.lossyScale.x, t.lossyScale.z);
+                float tileX = Mathf.Max(1f, Mathf.Round(longest * 0.45f));
+                newMat.mainTextureScale = new Vector2(tileX, 1f);
+                rend.sharedMaterial = newMat;
+            }
         }
 
         private void ShrinkAmbientParticles()
