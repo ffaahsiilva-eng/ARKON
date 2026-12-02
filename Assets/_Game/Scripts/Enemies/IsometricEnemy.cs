@@ -203,17 +203,24 @@ namespace Survival2D.Enemies
             Vector3 toPlayer = playerTarget.position - transform.position;
             toPlayer.y = 0f;
             float dist = toPlayer.magnitude;
-            bool playerInSafe = SafeZone.IsInsideSafePlaza(playerTarget.position, -0.15f);
+            bool playerInSafe = SafeZone.IsInsideSafePlaza(playerTarget.position, 0.35f);
 
             if (playerInSafe)
             {
-                hasAggro = false;
+                if (hasAggro)
+                {
+                    hasAggro = false;
+                    PickNextPatrolPoint(Vector3.zero);
+                }
             }
             else if (!hasAggro)
             {
                 if (dist <= aggroRadius)
                 {
-                    hasAggro = true;
+                    if (playerTarget == null || !SafeZone.IsInsideSafePlaza(playerTarget.position, 0.35f))
+            {
+                hasAggro = true;
+            }
                 }
             }
             else if (loseAggroDistance > 0f && dist > loseAggroDistance)
@@ -368,6 +375,7 @@ namespace Survival2D.Enemies
                 );
 
                 if (SafeZone.IsInsideSafePlaza(candidate, 1.0f)) continue;
+                if (SafeZone.SegmentIntersectsSafePlaza(transform.position, candidate, 0.8f)) continue;
 
                 Vector3 diff = candidate - transform.position;
                 diff.y = 0f;
@@ -440,6 +448,7 @@ namespace Survival2D.Enemies
         private void TryAttack()
         {
             if (Time.time < nextAttackTime || playerTarget == null) return;
+            if (SafeZone.IsInsideSafePlaza(playerTarget.position, 0.35f)) return;
 
             Vector3 a = transform.position; a.y = 0f;
             Vector3 b = playerTarget.position; b.y = 0f;
@@ -461,7 +470,10 @@ namespace Survival2D.Enemies
             if (isDead) return;
             if (current >= max) return;
 
-            hasAggro = true;
+            if (playerTarget == null || !SafeZone.IsInsideSafePlaza(playerTarget.position, 0.35f))
+            {
+                hasAggro = true;
+            }
             ApplyDamageFlash();
             proceduralAnim?.TriggerHit();
 

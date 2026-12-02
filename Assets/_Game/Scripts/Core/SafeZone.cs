@@ -47,6 +47,21 @@ namespace Survival2D.Core
         }
 
         /// <summary>
+        /// Returns true if the straight line segment from A to B passes through the safe plaza square.
+        /// </summary>
+        public static bool SegmentIntersectsSafePlaza(Vector3 a, Vector3 b, float extraMargin = 0.8f)
+        {
+            const int samples = 8;
+            for (int i = 1; i <= samples; i++)
+            {
+                float t = i / (float)samples;
+                Vector3 p = Vector3.Lerp(a, b, t);
+                if (IsInsideSafePlaza(p, extraMargin)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Returns the outward horizontal normal from the safe plaza square at the given position.
         /// </summary>
         public static Vector3 GetOutwardNormal(Vector3 worldPos)
