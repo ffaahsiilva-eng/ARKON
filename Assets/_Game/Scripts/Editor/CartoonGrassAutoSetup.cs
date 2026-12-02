@@ -15,7 +15,7 @@ namespace Survival2D.Editor
     {
         private const string GrassGlbPath = "Assets/_Game/Models/CartoonGrass_Tripo.glb";
         private const string ScenePath = "Assets/_Game/Scenes/HadesStyle.unity";
-        private const string PrefKey = "Survival2D_CartoonGrassSetup_v1";
+        private const string PrefKey = "Survival2D_CartoonGrassSetup_v2";
 
         static CartoonGrassAutoSetup()
         {
@@ -27,7 +27,6 @@ namespace Survival2D.Editor
             if (EditorPrefs.GetBool(PrefKey, false)) return;
             if (!File.Exists(GrassGlbPath) || !File.Exists(ScenePath)) return;
 
-            EditorPrefs.SetBool(PrefKey, true);
             PlaceGrassNearTrees();
         }
 
@@ -113,6 +112,7 @@ namespace Survival2D.Editor
                 }
             }
 
+            if (placedCount > 0) EditorPrefs.SetBool(PrefKey, true);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveOpenScenes();
             Debug.Log($"[CartoonGrassAutoSetup] {placedCount} tufos de grama adicionados próximo às {trees.Count} árvores!");

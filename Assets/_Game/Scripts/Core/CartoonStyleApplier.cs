@@ -105,6 +105,7 @@ namespace Survival2D.Core
             UnifyGroundToStoneTiles();
             ApplySafePlazaFloorTexture();
             ApplyWallTexture();
+            EnsureRuntimeGrassNearTrees();
             ShrinkAmbientParticles();
 
             // 4. All Houses & Trees
@@ -212,6 +213,70 @@ namespace Survival2D.Core
                 float tileX = Mathf.Max(1f, Mathf.Round(longest * 0.45f));
                 newMat.mainTextureScale = new Vector2(tileX, 1f);
                 rend.sharedMaterial = newMat;
+            }
+        }
+
+        private void EnsureRuntimeGrassNearTrees()
+        {
+            if (GameObject.Find("CartoonGrassClusters") != null) return;
+
+            GameObject grassPrefab = Resources.Load<GameObject>("Models/CartoonGrass_Tripo");
+            if (grassPrefab == null) return;
+
+            var grassRoot = new GameObject("CartoonGrassClusters");
+            var rng = new System.Random(20261202);
+
+            // Measure prefab bounds once
+            var probe = Instantiate(grassPrefab);
+            probe.transform.position = Vector3.zero;
+            probe.transform.rotation = Quaternion.identity;
+            probe.transform.localScale = Vector3.one;
+            Bounds b = new Bounds(Vector3.zero, Vector3.one);
+            bool hasB = false;
+            foreach (var r in probe.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                if (!hasB) { b = r.bounds; hasB = true; }
+                else b.Encapsulate(r.bounds);
+            }
+            Destroy(probe);
+
+            float baseWidth = Mathf.Max(0.1f, Mathf.Max(b.size.x, b.size.z));
+            float baseScale = 1.15f / baseWidth;
+
+            var allTransforms = FindObjectsByType<Transform>();
+            for (int i = 0; i < allTransforms.Length; i++)
+            {
+                Transform t = allTransforms[i];
+                if (t == null || !t.name.StartsWith("MedievalTree_")) continue;
+
+                Vector3 treePos = t.position;
+                const int tufts = 5;
+                for (int k = 0; k < tufts; k++)
+                {
+                    float angle = (k * (360f / tufts) + (float)rng.NextDouble() * 40f) * Mathf.Deg2Rad;
+                    float dist = 1.45f + (float)rng.NextDouble() * 2.15f;
+                    Vector3 pos = new Vector3(
+                        treePos.x + Mathf.Cos(angle) * dist,
+                        0.014f,
+                        treePos.z + Mathf.Sin(angle) * dist
+                    );
+                    if (SafeZone.IsInsideSafePlaza(pos, 0.9f)) continue;
+
+                    GameObject inst = Instantiate(grassPrefab, grassRoot.transform);
+                    inst.name = $"CartoonGrass_{i}_{k}";
+                    float s = baseScale * (0.80f + (float)rng.NextDouble() * 0.45f);
+                    inst.transform.localScale = Vector3.one * s;
+                    inst.transform.rotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
+                    inst.transform.position = new Vector3(pos.x, 0.014f - b.min.y * s, pos.z);
+
+                    foreach (var col in inst.GetComponentsInChildren<Collider>(true))
+                    {
+                        Destroy(col);
+                    }
+
+                    StylizeHierarchy(inst, colorTint: new Color(1.04f, 1.12f, 0.94f, 1f), saturation: 1.55f, outlineWidth: 0.024f, rampSmooth: 0.035f);
+                }
             }
         }
 
