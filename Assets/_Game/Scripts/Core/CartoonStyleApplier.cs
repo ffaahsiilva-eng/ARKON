@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using Survival2D.Enemies;
 
 namespace Survival2D.Core
@@ -39,7 +41,8 @@ namespace Survival2D.Core
         private Transform playerShadow;
         private readonly HashSet<GameObject> stylizedObjects = new HashSet<GameObject>();
         private readonly List<Transform> lampHalos = new List<Transform>();
-        private float rescanTimer = 1.0f;
+        private readonly Dictionary<string, Material> toonMatCache = new Dictionary<string, Material>();
+        private float rescanTimer = 1.5f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Init()
@@ -52,10 +55,27 @@ namespace Survival2D.Core
 
         private void Start()
         {
+            OptimizeForHighFps();
             comicToonShader = Shader.Find("Survival2D/ComicToonURP");
-            RenderSettings.ambientSkyColor = new Color(0.46f, 0.52f, 0.68f);
+            RenderSettings.ambientSkyColor = new Color(0.54f, 0.60f, 0.76f);
             CreateRoundShadowMaterial();
             ApplyToAllSceneEntities();
+        }
+
+        private static void OptimizeForHighFps()
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 240;
+            QualitySettings.antiAliasing = 0;
+            QualitySettings.shadowCascades = 1;
+            QualitySettings.shadowDistance = 36f;
+
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
+            {
+                urp.msaaSampleCount = 1;
+                urp.shadowCascadeCount = 1;
+                urp.shadowDistance = 36f;
+            }
         }
 
         private void Update()
@@ -63,7 +83,7 @@ namespace Survival2D.Core
             rescanTimer -= Time.deltaTime;
             if (rescanTimer <= 0f)
             {
-                rescanTimer = 1.25f;
+                rescanTimer = 2.0f;
                 ApplyToEnemies();
             }
         }
@@ -773,7 +793,7 @@ namespace Survival2D.Core
                 if (e == null) continue;
                 if (stylizedObjects.Contains(e.gameObject)) continue;
 
-                StylizeHierarchy(e.gameObject, colorTint: new Color(1.12f, 1.02f, 1.06f, 1f), saturation: 1.58f, outlineWidth: 0.034f, rampSmooth: 0.030f);
+                StylizeHierarchy(e.gameObject, colorTint: new Color(1.14f, 1.04f, 1.08f, 1f), saturation: 1.62f, outlineWidth: 0.032f, rampSmooth: 0.030f);
                 Transform dummy = null;
                 if (e.transform.Find("EnemyRoundShadow") == null)
                 {
@@ -829,8 +849,15 @@ namespace Survival2D.Core
 
         private Material ConvertToComicToon(Material src, Color colorTint, float saturation, float outlineWidth, float rampSmooth)
         {
+            string cacheKey = $"{src.GetEntityId()}_{colorTint.r:F2}_{colorTint.g:F2}_{colorTint.b:F2}_{saturation:F2}_{outlineWidth:F3}_{rampSmooth:F3}";
+            if (toonMatCache.TryGetValue(cacheKey, out Material cached) && cached != null)
+            {
+                return cached;
+            }
+
             var mat = new Material(comicToonShader);
             mat.name = src.name + "_Cartoon";
+            mat.enableInstancing = true;
 
             Texture tex = null;
             if (src.HasProperty(BaseMapId)) tex = src.GetTexture(BaseMapId);
@@ -850,15 +877,16 @@ namespace Survival2D.Core
             else if (src.HasProperty(GltfEmissiveId)) emis = src.GetColor(GltfEmissiveId);
             mat.SetColor(EmissionColorId, emis);
 
-            mat.SetColor(ShadowColorId, new Color(0.30f, 0.36f, 0.56f, 1f));
+            mat.SetColor(ShadowColorId, new Color(0.34f, 0.40f, 0.60f, 1f));
             mat.SetFloat(RampThresholdId, 0.42f);
             mat.SetFloat(RampSmoothId, rampSmooth);
             mat.SetFloat(SpecStrengthId, 0.30f);
-            mat.SetFloat(ColorLiftId, 0f);
+            mat.SetFloat(ColorLiftId, 0.02f);
             mat.SetFloat(SaturationId, saturation);
             mat.SetFloat(OutlineWidthId, outlineWidth);
             mat.SetColor(OutlineColorId, new Color(0.03f, 0.03f, 0.05f, 1f));
 
+            toonMatCache[cacheKey] = mat;
             return mat;
         }
 

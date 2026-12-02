@@ -32,9 +32,9 @@ namespace Survival2D.Core
             }
             Instance = this;
 
-            // Garante taxa de quadros suave e sem engasgos
+            // Garante taxa de quadros alta e suave acima de 120 FPS
             QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = 60;
+            Application.targetFrameRate = 240;
         }
 
         private void Update()
