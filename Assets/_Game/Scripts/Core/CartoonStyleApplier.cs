@@ -268,6 +268,79 @@ namespace Survival2D.Core
             {
                 playerTransform.position = new Vector3(playerTransform.position.x, floorTopY + 0.08f, playerTransform.position.z);
             }
+
+            // 5. Build 4 stone staircases with the exact same texture/material as the plaza floor
+            BuildMatchingPlazaStairs(root.transform, floorInst, floorTopY);
+        }
+
+        private static void BuildMatchingPlazaStairs(Transform parent, GameObject floorInst, float floorTopY)
+        {
+            Renderer floorRend = floorInst != null ? floorInst.GetComponentInChildren<Renderer>() : null;
+            Material stairMat = floorRend != null && floorRend.sharedMaterial != null
+                ? new Material(floorRend.sharedMaterial)
+                : null;
+            if (stairMat != null)
+            {
+                stairMat.name = "Mat_PlazaMatchingStairs";
+                stairMat.mainTextureScale = new Vector2(2.4f, 0.45f);
+                if (stairMat.HasProperty(BaseMapId))
+                {
+                    stairMat.SetTextureScale(BaseMapId, new Vector2(2.4f, 0.45f));
+                }
+            }
+
+            const float stairWidth = 8.6f;
+            const float stepDepth = 0.60f;
+            float[] stepHeightRatios = { 0.80f, 0.52f, 0.25f };
+            float[] stepZCenters = { 0.25f, 0.85f, 1.45f };
+
+            (string name, Vector3 pos, float yaw)[] gateways =
+            {
+                ("PlazaStoneStairs_North", new Vector3(0f, 0f, 10.30f), 0f),
+                ("PlazaStoneStairs_South", new Vector3(0f, 0f, -10.30f), 180f),
+                ("PlazaStoneStairs_East",  new Vector3(10.30f, 0f, 0f), 90f),
+                ("PlazaStoneStairs_West",  new Vector3(-10.30f, 0f, 0f), -90f),
+            };
+
+            for (int g = 0; g < gateways.Length; g++)
+            {
+                var gw = gateways[g];
+                var holder = new GameObject(gw.name);
+                holder.transform.SetParent(parent, false);
+                holder.transform.position = gw.pos;
+                holder.transform.rotation = Quaternion.Euler(0f, gw.yaw, 0f);
+
+                for (int s = 0; s < stepHeightRatios.Length; s++)
+                {
+                    float h = Mathf.Max(0.04f, floorTopY * stepHeightRatios[s]);
+                    var step = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    step.name = $"Step_{s + 1}";
+                    step.transform.SetParent(holder.transform, false);
+                    step.transform.localPosition = new Vector3(0f, h * 0.5f, stepZCenters[s]);
+                    step.transform.localScale = new Vector3(stairWidth, h, stepDepth);
+
+                    var stepCol = step.GetComponent<Collider>();
+                    if (stepCol != null) Destroy(stepCol);
+
+                    var stepRend = step.GetComponent<Renderer>();
+                    if (stepRend != null && stairMat != null)
+                    {
+                        stepRend.sharedMaterial = stairMat;
+                    }
+                }
+
+                // Smooth walkable ramp collider from outer road (y=0 at +Z) up to plaza top (y=floorTopY at -Z)
+                const float rampDepth = 1.90f;
+                float slopeDeg = Mathf.Atan2(floorTopY, rampDepth) * Mathf.Rad2Deg;
+                float rampLen = Mathf.Sqrt(rampDepth * rampDepth + floorTopY * floorTopY) + 0.2f;
+
+                var rampGo = new GameObject("WalkRampCollider");
+                rampGo.transform.SetParent(holder.transform, false);
+                rampGo.transform.localPosition = new Vector3(0f, floorTopY * 0.5f - 0.08f, 0.90f);
+                rampGo.transform.localRotation = Quaternion.Euler(slopeDeg, 0f, 0f);
+                var rampCol = rampGo.AddComponent<BoxCollider>();
+                rampCol.size = new Vector3(stairWidth, 0.16f, rampLen);
+            }
         }
 
         private static bool TryMeasureWorldRendererBounds(GameObject go, out Bounds bounds)
