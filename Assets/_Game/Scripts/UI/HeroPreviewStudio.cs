@@ -17,12 +17,12 @@ namespace Survival2D.UI
         private Transform heroSwordPivot;
         private Transform playerSwordPivot;
         private Animator cloneAnim;
-        private Transform cloneSpine;
-        private Transform cloneChest;
-        private Transform cloneLeftUpperLeg;
-        private Transform cloneRightUpperLeg;
-        private Transform cloneLeftLowerLeg;
-        private Transform cloneRightLowerLeg;
+        private HumanPoseHandler poseHandler;
+        private HumanPose uprightPose;
+        private int leftArmDownIdx = -1;
+        private int rightArmDownIdx = -1;
+        private int rightForearmStretchIdx = -1;
+        private int leftForearmStretchIdx = -1;
         private Camera heroCam;
         private Camera swordCam;
         private Transform swordShowcase;
@@ -103,10 +103,11 @@ namespace Survival2D.UI
             heroClone.transform.localPosition = Vector3.zero;
             heroClone.transform.localRotation = Quaternion.identity;
 
-            // Remove any physics/audio/occlusion components if present
+            // Remove any physics/audio/occlusion/combat-pose components if present
             foreach (var col in heroClone.GetComponentsInChildren<Collider>(true)) Destroy(col);
             foreach (var rb in heroClone.GetComponentsInChildren<Rigidbody>(true)) Destroy(rb);
             foreach (var occ in heroClone.GetComponentsInChildren<Survival2D.Core.CharacterOcclusionSilhouette>(true)) Destroy(occ);
+            foreach (var arc in heroClone.GetComponentsInChildren<OpenSwordArcModifier>(true)) Destroy(arc);
 
             cloneAnim = heroClone.GetComponent<Animator>();
             if (cloneAnim != null)
@@ -114,14 +115,28 @@ namespace Survival2D.UI
                 cloneAnim.applyRootMotion = false;
                 cloneAnim.updateMode = AnimatorUpdateMode.UnscaledTime;
                 cloneAnim.SetFloat("Speed", 0f);
-                if (cloneAnim.isHuman)
+                if (cloneAnim.isHuman && cloneAnim.avatar != null)
                 {
-                    cloneSpine = cloneAnim.GetBoneTransform(HumanBodyBones.Spine);
-                    cloneChest = cloneAnim.GetBoneTransform(HumanBodyBones.Chest);
-                    cloneLeftUpperLeg = cloneAnim.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
-                    cloneRightUpperLeg = cloneAnim.GetBoneTransform(HumanBodyBones.RightUpperLeg);
-                    cloneLeftLowerLeg = cloneAnim.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
-                    cloneRightLowerLeg = cloneAnim.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+                    poseHandler = new HumanPoseHandler(cloneAnim.avatar, cloneAnim.transform);
+                    poseHandler.GetHumanPose(ref uprightPose);
+                    for (int i = 0; i < uprightPose.muscles.Length; i++)
+                    {
+                        uprightPose.muscles[i] = 0f;
+                    }
+
+                    string[] names = HumanTrait.MuscleName;
+                    leftArmDownIdx = System.Array.IndexOf(names, "Left Arm Down-Up");
+                    rightArmDownIdx = System.Array.IndexOf(names, "Right Arm Down-Up");
+                    leftForearmStretchIdx = System.Array.IndexOf(names, "Left Forearm Stretch");
+                    rightForearmStretchIdx = System.Array.IndexOf(names, "Right Forearm Stretch");
+
+                    if (leftArmDownIdx >= 0) uprightPose.muscles[leftArmDownIdx] = -0.58f;
+                    if (rightArmDownIdx >= 0) uprightPose.muscles[rightArmDownIdx] = -0.52f;
+                    if (leftForearmStretchIdx >= 0) uprightPose.muscles[leftForearmStretchIdx] = 0.72f;
+                    if (rightForearmStretchIdx >= 0) uprightPose.muscles[rightForearmStretchIdx] = 0.65f;
+
+                    cloneAnim.enabled = false;
+                    poseHandler.SetHumanPose(ref uprightPose);
                 }
             }
 
@@ -209,16 +224,13 @@ namespace Survival2D.UI
 
         private void LateUpdate()
         {
-            if (heroClone == null) return;
+            if (heroClone == null || poseHandler == null) return;
 
-            // Keep hero standing upright & tall (remove combat crouch/hunch in preview)
-            Vector3 right = heroClone.transform.right;
-            if (cloneSpine != null) cloneSpine.Rotate(right, -16f, Space.World);
-            if (cloneChest != null) cloneChest.Rotate(right, -10f, Space.World);
-            if (cloneLeftUpperLeg != null) cloneLeftUpperLeg.Rotate(right, 14f, Space.World);
-            if (cloneRightUpperLeg != null) cloneRightUpperLeg.Rotate(right, 14f, Space.World);
-            if (cloneLeftLowerLeg != null) cloneLeftLowerLeg.Rotate(right, -16f, Space.World);
-            if (cloneRightLowerLeg != null) cloneRightLowerLeg.Rotate(right, -16f, Space.World);
+            // Subtle breathing in a straight, upright standing pose
+            float breath = Mathf.Sin(Time.unscaledTime * 2.2f) * 0.015f;
+            if (leftArmDownIdx >= 0) uprightPose.muscles[leftArmDownIdx] = -0.58f + breath;
+            if (rightArmDownIdx >= 0) uprightPose.muscles[rightArmDownIdx] = -0.52f + breath;
+            poseHandler.SetHumanPose(ref uprightPose);
         }
 
         public void SetSwordEquipped(bool equipped)
