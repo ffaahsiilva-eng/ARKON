@@ -19,7 +19,7 @@ namespace Survival2D.Editor
         private const string SafeWalkFbxPath = "Assets/_Game/Models/HeroFBX/Anim_SafeWalk.fbx";
         private const string HeroFbxPath = "Assets/_Game/Models/HeroFBX/Hero_Paladin_Rigged.fbx";
         private const string HeroCtrlPath = "Assets/_Game/Animations/HeroAnimator.controller";
-        private const string PrefKey = "Survival2D_IdleLookingSetup_v5";
+        private const string PrefKey = "Survival2D_IdleLookingSetup_v6";
 
         static IdleLookingAutoSetup()
         {
@@ -66,7 +66,7 @@ namespace Survival2D.Editor
                 EnsureParameter(ctrl, "UnarmedAttack", AnimatorControllerParameterType.Trigger);
                 AnimatorState unarmedState = GetOrCreateState(sm, "UnarmedAttack", new Vector3(520f, -60f, 0f));
                 unarmedState.motion = unarmedClip;
-                unarmedState.speed = 1.75f;
+                unarmedState.speed = 2.45f;
 
                 if (!HasAnyStateTransitionTo(sm, unarmedState))
                 {
