@@ -176,7 +176,7 @@ namespace Survival2D.Core
             if (newMat.HasProperty(BaseMapId)) newMat.SetTexture(BaseMapId, safeTex);
             newMat.mainTexture = safeTex;
             if (newMat.HasProperty(BaseColorId)) newMat.SetColor(BaseColorId, new Color(0.95f, 0.95f, 0.95f, 1f));
-            newMat.mainTextureScale = new Vector2(5f, 5f);
+            newMat.mainTextureScale = new Vector2(6f, 6f);
             rend.sharedMaterial = newMat;
         }
 
