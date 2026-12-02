@@ -1,0 +1,280 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace Survival2D.Inventory
+{
+    /// <summary>
+    /// Manages the 8x4 (expandable) item bag grid: adding, stacking, moving, swapping, removing,
+    /// server-validation hooks, and JSON persistence.
+    /// </summary>
+    public class InventoryManager : MonoBehaviour
+    {
+        public static InventoryManager Instance { get; private set; }
+
+        public const int Columns = 8;
+        public int Rows { get; private set; } = 4;
+        public int Capacity => Columns * Rows;
+
+        private readonly List<InventoryItem> slots = new List<InventoryItem>();
+
+        public event Action OnInventoryChanged;
+        public event Action<int> OnItemAcquired;
+
+        [Serializable]
+        private class SavedSlotEntry
+        {
+            public int index;
+            public InventoryItem item;
+        }
+
+        [Serializable]
+        private class SavedEquipEntry
+        {
+            public int slotType;
+            public InventoryItem item;
+        }
+
+        [Serializable]
+        private class InventorySaveData
+        {
+            public int bagRows = 4;
+            public long zen = 12500;
+            public int gems = 0;
+            public int arkonCoins = 0;
+            public List<SavedSlotEntry> bagItems = new List<SavedSlotEntry>();
+            public List<SavedEquipEntry> equippedItems = new List<SavedEquipEntry>();
+        }
+
+        private string SaveFilePath => Path.Combine(Application.persistentDataPath, "arkon_inventory.json");
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(this);
+                return;
+            }
+            Instance = this;
+            EnsureSlotListSize();
+        }
+
+        private void EnsureSlotListSize()
+        {
+            while (slots.Count < Capacity) slots.Add(null);
+            while (slots.Count > Capacity) slots.RemoveAt(slots.Count - 1);
+        }
+
+        public InventoryItem GetSlot(int index)
+        {
+            if (index < 0 || index >= slots.Count) return null;
+            return slots[index];
+        }
+
+        public int FindFirstFreeSlot()
+        {
+            for (int i = 0; i < slots.Count; i++)
+            {
+                if (slots[i] == null || !slots[i].IsValid) return i;
+            }
+            return -1;
+        }
+
+        public bool HasFreeSpace() => FindFirstFreeSlot() >= 0;
+
+        public bool TryAddItem(InventoryItem newItem, out int placedIndex)
+        {
+            placedIndex = -1;
+            if (newItem == null || !newItem.IsValid) return false;
+
+            // Stack onto existing compatible slots first
+            if (newItem.Data.maxStack > 1)
+            {
+                for (int i = 0; i < slots.Count; i++)
+                {
+                    InventoryItem cur = slots[i];
+                    if (cur != null && cur.CanStackWith(newItem) && cur.quantity < cur.Data.maxStack)
+                    {
+                        int space = cur.Data.maxStack - cur.quantity;
+                        int transfer = Mathf.Min(space, newItem.quantity);
+                        cur.quantity += transfer;
+                        newItem.quantity -= transfer;
+                        placedIndex = i;
+                        if (newItem.quantity <= 0)
+                        {
+                            OnInventoryChanged?.Invoke();
+                            OnItemAcquired?.Invoke(i);
+                            SaveAll();
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            int free = FindFirstFreeSlot();
+            if (free < 0) return false;
+
+            slots[free] = newItem;
+            placedIndex = free;
+            OnInventoryChanged?.Invoke();
+            OnItemAcquired?.Invoke(free);
+            SaveAll();
+            return true;
+        }
+
+        public bool TryPlaceAt(int index, InventoryItem item)
+        {
+            if (index < 0 || index >= slots.Count) return false;
+            if (slots[index] != null && slots[index].IsValid) return false;
+            slots[index] = item;
+            OnInventoryChanged?.Invoke();
+            SaveAll();
+            return true;
+        }
+
+        public InventoryItem RemoveAt(int index)
+        {
+            if (index < 0 || index >= slots.Count) return null;
+            InventoryItem removed = slots[index];
+            slots[index] = null;
+            OnInventoryChanged?.Invoke();
+            SaveAll();
+            return removed;
+        }
+
+        public bool MoveOrSwap(int fromIndex, int toIndex)
+        {
+            if (!ValidateServerMove(fromIndex, toIndex)) return false;
+            if (fromIndex == toIndex) return true;
+            if (fromIndex < 0 || fromIndex >= slots.Count || toIndex < 0 || toIndex >= slots.Count) return false;
+
+            InventoryItem src = slots[fromIndex];
+            if (src == null || !src.IsValid) return false;
+
+            InventoryItem dst = slots[toIndex];
+            if (dst != null && dst.IsValid && dst.CanStackWith(src) && dst.quantity < dst.Data.maxStack)
+            {
+                int space = dst.Data.maxStack - dst.quantity;
+                int moveAmt = Mathf.Min(space, src.quantity);
+                dst.quantity += moveAmt;
+                src.quantity -= moveAmt;
+                if (src.quantity <= 0) slots[fromIndex] = null;
+            }
+            else
+            {
+                slots[toIndex] = src;
+                slots[fromIndex] = dst;
+            }
+
+            OnInventoryChanged?.Invoke();
+            SaveAll();
+            return true;
+        }
+
+        public bool ExpandRows(int extraRows)
+        {
+            if (extraRows <= 0 || Rows + extraRows > 8) return false;
+            Rows += extraRows;
+            EnsureSlotListSize();
+            OnInventoryChanged?.Invoke();
+            SaveAll();
+            return true;
+        }
+
+        /// <summary>
+        /// Server-authority validation hook for future multiplayer synchronization.
+        /// </summary>
+        protected virtual bool ValidateServerMove(int fromIndex, int toIndex)
+        {
+            return fromIndex >= 0 && toIndex >= 0 && fromIndex < slots.Count && toIndex < slots.Count;
+        }
+
+        public void SaveAll()
+        {
+            var data = new InventorySaveData
+            {
+                bagRows = Rows,
+                zen = CurrencyManager.Instance != null ? CurrencyManager.Instance.Zen : 12500,
+                gems = CurrencyManager.Instance != null ? CurrencyManager.Instance.Gems : 0,
+                arkonCoins = CurrencyManager.Instance != null ? CurrencyManager.Instance.ArkonCoins : 0
+            };
+
+            for (int i = 0; i < slots.Count; i++)
+            {
+                if (slots[i] != null && slots[i].IsValid)
+                {
+                    data.bagItems.Add(new SavedSlotEntry { index = i, item = slots[i] });
+                }
+            }
+
+            if (EquipmentManager.Instance != null)
+            {
+                foreach (var kvp in EquipmentManager.Instance.EquippedItems)
+                {
+                    if (kvp.Value != null && kvp.Value.IsValid)
+                    {
+                        data.equippedItems.Add(new SavedEquipEntry
+                        {
+                            slotType = (int)kvp.Key,
+                            item = kvp.Value
+                        });
+                    }
+                }
+            }
+
+            try
+            {
+                string json = JsonUtility.ToJson(data, true);
+                File.WriteAllText(SaveFilePath, json);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[InventoryManager] Failed to save inventory: {e.Message}");
+            }
+        }
+
+        public bool LoadAll(EquipmentManager equipMgr, CurrencyManager currencyMgr)
+        {
+            if (!File.Exists(SaveFilePath)) return false;
+
+            try
+            {
+                string json = File.ReadAllText(SaveFilePath);
+                var data = JsonUtility.FromJson<InventorySaveData>(json);
+                if (data == null) return false;
+
+                Rows = Mathf.Clamp(data.bagRows, 4, 8);
+                slots.Clear();
+                EnsureSlotListSize();
+
+                for (int i = 0; i < data.bagItems.Count; i++)
+                {
+                    var entry = data.bagItems[i];
+                    if (entry.index >= 0 && entry.index < slots.Count && entry.item != null && entry.item.IsValid)
+                    {
+                        slots[entry.index] = entry.item;
+                    }
+                }
+
+                if (currencyMgr != null)
+                {
+                    currencyMgr.SetCurrencies(data.zen, data.gems, data.arkonCoins);
+                }
+
+                if (equipMgr != null)
+                {
+                    equipMgr.LoadFromSave(data.equippedItems.ConvertAll(e => ((EquipSlotType)e.slotType, e.item)));
+                }
+
+                OnInventoryChanged?.Invoke();
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[InventoryManager] Failed to load inventory: {e.Message}");
+                return false;
+            }
+        }
+    }
+}

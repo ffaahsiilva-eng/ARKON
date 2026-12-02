@@ -23,6 +23,10 @@ namespace Survival2D.UI
         private int rightArmDownIdx = -1;
         private int rightForearmStretchIdx = -1;
         private int leftForearmStretchIdx = -1;
+        private Vector3 heroBaseCamOffset;
+        private Vector3 heroCenterTarget;
+        private float zoomFactor = 1f;
+
         private Camera heroCam;
         private Camera swordCam;
         private Transform swordShowcase;
@@ -172,8 +176,22 @@ namespace Survival2D.UI
             float height = Mathf.Max(1.4f, b.size.y);
             float dist = (height * 0.66f) / Mathf.Tan(heroCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
 
-            heroCam.transform.position = center + new Vector3(-0.08f, 0.05f, dist);
-            heroCam.transform.LookAt(center + new Vector3(-0.08f, 0.02f, 0f));
+            heroCenterTarget = center + new Vector3(-0.08f, 0.02f, 0f);
+            heroBaseCamOffset = new Vector3(0f, 0.03f, dist);
+            ApplyHeroCameraTransform();
+        }
+
+        public void AdjustZoom(float scrollDelta)
+        {
+            zoomFactor = Mathf.Clamp(zoomFactor - scrollDelta * 0.12f, 0.65f, 1.45f);
+            ApplyHeroCameraTransform();
+        }
+
+        private void ApplyHeroCameraTransform()
+        {
+            if (heroCam == null) return;
+            heroCam.transform.position = heroCenterTarget + heroBaseCamOffset * zoomFactor;
+            heroCam.transform.LookAt(heroCenterTarget);
         }
 
         private void BuildSwordIconSnapshot()
