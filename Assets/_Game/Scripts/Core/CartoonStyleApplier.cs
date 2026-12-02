@@ -136,6 +136,7 @@ namespace Survival2D.Core
             UnifyGroundToStoneTiles();
             BuildElevatedPlazaAndStairs();
             ReplaceBraziersWithLampPosts();
+            ReplacePlazaCratesWithTripoModel();
             ApplyWallTexture();
             EnsureRuntimeGrassNearTrees();
             ShrinkAmbientParticles();
@@ -456,7 +457,7 @@ namespace Survival2D.Core
                 halo.name = "LampLightHalo";
                 halo.transform.SetParent(brazier, false);
                 halo.transform.localPosition = new Vector3(0f, lampTopY, 0f);
-                halo.transform.localScale = Vector3.one * 1.75f;
+                halo.transform.localScale = Vector3.one * 2.35f;
                 var haloCol = halo.GetComponent<Collider>();
                 if (haloCol != null) Destroy(haloCol);
                 var haloRend = halo.GetComponent<Renderer>();
@@ -472,9 +473,9 @@ namespace Survival2D.Core
                 var pool = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 pool.name = "LampGroundPool";
                 pool.transform.SetParent(brazier, false);
-                pool.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+                pool.transform.localPosition = new Vector3(0f, 0.035f, 0f);
                 pool.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                pool.transform.localScale = Vector3.one * 4.6f;
+                pool.transform.localScale = Vector3.one * 5.2f;
                 var poolCol = pool.GetComponent<Collider>();
                 if (poolCol != null) Destroy(poolCol);
                 var poolRend = pool.GetComponent<Renderer>();
@@ -487,6 +488,51 @@ namespace Survival2D.Core
             }
         }
 
+        private void ReplacePlazaCratesWithTripoModel()
+        {
+            GameObject propPrefab = Resources.Load<GameObject>("Models/PlazaCrate_Tripo");
+            if (propPrefab == null) return;
+
+            Bounds cb = MeasureBounds(propPrefab);
+            const float targetHeight = 2.3f;
+            float scale = targetHeight / Mathf.Max(0.1f, cb.size.y);
+
+            var allTransforms = FindObjectsByType<Transform>();
+            for (int i = 0; i < allTransforms.Length; i++)
+            {
+                Transform crate = allTransforms[i];
+                if (crate == null) continue;
+                if (!crate.name.StartsWith("CourtyardCrate_") && !crate.name.StartsWith("VillageCrate_")) continue;
+                if (crate.Find("PlazaProp_3D") != null) continue;
+
+                // Remove primitive wooden crate parts
+                for (int c = crate.childCount - 1; c >= 0; c--)
+                {
+                    Transform child = crate.GetChild(c);
+                    if (child != null && (child.name == "Inner" || child.name == "BandTop" || child.name == "BandBot"))
+                    {
+                        Destroy(child.gameObject);
+                    }
+                }
+
+                GameObject propInst = Instantiate(propPrefab, crate, false);
+                propInst.name = "PlazaProp_3D";
+                propInst.transform.localScale = Vector3.one * scale;
+                propInst.transform.localPosition = new Vector3(-cb.center.x * scale, -cb.min.y * scale, -cb.center.z * scale);
+                foreach (var col in propInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
+                StylizeHierarchy(propInst, Color.white, 1.25f, 0.015f, 0.05f);
+
+                var box = crate.GetComponent<BoxCollider>();
+                if (box == null) box = crate.gameObject.AddComponent<BoxCollider>();
+                box.center = new Vector3(0f, targetHeight * 0.5f, 0f);
+                box.size = new Vector3(
+                    Mathf.Max(0.45f, cb.size.x * scale),
+                    targetHeight,
+                    Mathf.Max(0.45f, cb.size.z * scale)
+                );
+            }
+        }
+
         private void EnsureLampGlowMaterials()
         {
             if (lampHaloMat != null) return;
@@ -494,7 +540,7 @@ namespace Survival2D.Core
             Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
             if (unlitShader == null) unlitShader = Shader.Find("Unlit/Transparent");
 
-            const int size = 64;
+            const int size = 128;
             var radialTex = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
                 wrapMode = TextureWrapMode.Clamp,
@@ -506,8 +552,9 @@ namespace Survival2D.Core
                 {
                     float nx = (x / (float)(size - 1)) * 2f - 1f;
                     float ny = (y / (float)(size - 1)) * 2f - 1f;
-                    float r = Mathf.Clamp01(Mathf.Sqrt(nx * nx + ny * ny));
-                    float falloff = Mathf.Pow(1f - r, 2.2f);
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float t = Mathf.Clamp01(1f - Mathf.SmoothStep(0.05f, 0.94f, r));
+                    float falloff = t * t * (0.65f + 0.35f * t);
                     radialTex.SetPixel(x, y, new Color(1f, 0.85f, 0.45f, falloff));
                 }
             }
@@ -517,8 +564,8 @@ namespace Survival2D.Core
             lampCoreMat.SetColor(BaseColorId, new Color(3.2f, 2.2f, 0.75f, 1f));
             lampCoreMat.color = new Color(3.2f, 2.2f, 0.75f, 1f);
 
-            lampHaloMat = CreateAdditiveGlowMaterial("Mat_LampLightHalo", radialTex, new Color(1f, 0.78f, 0.35f, 0.65f));
-            lampGroundPoolMat = CreateAdditiveGlowMaterial("Mat_LampGroundPool", radialTex, new Color(1f, 0.72f, 0.28f, 0.28f));
+            lampHaloMat = CreateAdditiveGlowMaterial("Mat_LampLightHalo", radialTex, new Color(1f, 0.78f, 0.35f, 0.72f));
+            lampGroundPoolMat = CreateAdditiveGlowMaterial("Mat_LampGroundPool", radialTex, new Color(1f, 0.72f, 0.28f, 0.34f));
         }
 
         private static Material CreateAdditiveGlowMaterial(string matName, Texture2D tex, Color tint)
