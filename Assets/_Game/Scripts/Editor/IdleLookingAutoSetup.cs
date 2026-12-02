@@ -7,7 +7,8 @@ namespace Survival2D.Editor
 {
     /// <summary>
     /// Automatically imports Anim_IdleLooking.fbx, Anim_ArmStretching.fbx (CharSelectIdle),
-    /// and Anim_UnarmedCombo.fbx (UnarmedAttack) as Humanoid clips and wires them into HeroAnimator.controller.
+    /// Anim_UnarmedCombo.fbx (UnarmedAttack), and Anim_SafeWalk.fbx (SafeWalk) as Humanoid clips
+    /// and wires them into HeroAnimator.controller.
     /// </summary>
     [InitializeOnLoad]
     public static class IdleLookingAutoSetup
@@ -15,9 +16,10 @@ namespace Survival2D.Editor
         private const string IdleFbxPath = "Assets/_Game/Models/HeroFBX/Anim_IdleLooking.fbx";
         private const string CharSelectFbxPath = "Assets/_Game/Models/HeroFBX/Anim_ArmStretching.fbx";
         private const string UnarmedFbxPath = "Assets/_Game/Models/HeroFBX/Anim_UnarmedCombo.fbx";
+        private const string SafeWalkFbxPath = "Assets/_Game/Models/HeroFBX/Anim_SafeWalk.fbx";
         private const string HeroFbxPath = "Assets/_Game/Models/HeroFBX/Hero_Paladin_Rigged.fbx";
         private const string HeroCtrlPath = "Assets/_Game/Animations/HeroAnimator.controller";
-        private const string PrefKey = "Survival2D_IdleLookingSetup_v3";
+        private const string PrefKey = "Survival2D_IdleLookingSetup_v4";
 
         static IdleLookingAutoSetup()
         {
@@ -33,7 +35,7 @@ namespace Survival2D.Editor
             ApplyIdleClip();
         }
 
-        [MenuItem("Survival Game/14. Aplicar Animacoes Idle, CharSelect e Unarmed no Heroi")]
+        [MenuItem("Survival Game/14. Aplicar Animacoes Idle, SafeWalk e Unarmed no Heroi")]
         public static void ApplyIdleClip()
         {
             if (!File.Exists(HeroCtrlPath)) return;
@@ -41,6 +43,7 @@ namespace Survival2D.Editor
             AnimationClip idleClip = ImportAndExtractClip(IdleFbxPath, loop: true);
             AnimationClip charSelectClip = ImportAndExtractClip(CharSelectFbxPath, loop: true);
             AnimationClip unarmedClip = ImportAndExtractClip(UnarmedFbxPath, loop: false);
+            AnimationClip safeWalkClip = ImportAndExtractClip(SafeWalkFbxPath, loop: true);
 
             var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(HeroCtrlPath);
             if (ctrl == null || ctrl.layers.Length == 0) return;
@@ -60,17 +63,11 @@ namespace Survival2D.Editor
 
             if (unarmedClip != null)
             {
-                EnsureTriggerParameter(ctrl, "UnarmedAttack");
+                EnsureParameter(ctrl, "UnarmedAttack", AnimatorControllerParameterType.Trigger);
                 AnimatorState unarmedState = GetOrCreateState(sm, "UnarmedAttack", new Vector3(520f, -60f, 0f));
                 unarmedState.motion = unarmedClip;
 
-                // Ensure AnyState -> UnarmedAttack trigger transition
-                bool hasAnyTrans = false;
-                foreach (var t in sm.anyStateTransitions)
-                {
-                    if (t.destinationState == unarmedState) { hasAnyTrans = true; break; }
-                }
-                if (!hasAnyTrans)
+                if (!HasAnyStateTransitionTo(sm, unarmedState))
                 {
                     var t = sm.AddAnyStateTransition(unarmedState);
                     t.hasExitTime = false;
@@ -79,21 +76,70 @@ namespace Survival2D.Editor
                     t.AddCondition(AnimatorConditionMode.If, 0f, "UnarmedAttack");
                 }
 
-                // Ensure UnarmedAttack -> Idle exit transition
                 AnimatorState idleState = FindState(sm, "Idle");
+                if (idleState != null && !HasTransitionTo(unarmedState, idleState))
+                {
+                    var exitT = unarmedState.AddTransition(idleState);
+                    exitT.hasExitTime = true;
+                    exitT.exitTime = 0.88f;
+                    exitT.duration = 0.12f;
+                }
+                dirty = true;
+            }
+
+            if (safeWalkClip != null)
+            {
+                EnsureParameter(ctrl, "InSafe", AnimatorControllerParameterType.Bool);
+                AnimatorState safeWalkState = GetOrCreateState(sm, "SafeWalk", new Vector3(260f, 150f, 0f));
+                safeWalkState.motion = safeWalkClip;
+
+                AnimatorState idleState = FindState(sm, "Idle");
+                AnimatorState runState = FindRunState(sm);
+
                 if (idleState != null)
                 {
-                    bool hasExit = false;
-                    foreach (var t in unarmedState.transitions)
+                    if (!HasTransitionTo(idleState, safeWalkState))
                     {
-                        if (t.destinationState == idleState) { hasExit = true; break; }
+                        var t = idleState.AddTransition(safeWalkState);
+                        t.hasExitTime = false;
+                        t.duration = 0.12f;
+                        t.AddCondition(AnimatorConditionMode.If, 0f, "InSafe");
+                        t.AddCondition(AnimatorConditionMode.Greater, 0.25f, "Speed");
                     }
-                    if (!hasExit)
+                    if (!HasTransitionTo(safeWalkState, idleState))
                     {
-                        var exitT = unarmedState.AddTransition(idleState);
-                        exitT.hasExitTime = true;
-                        exitT.exitTime = 0.88f;
-                        exitT.duration = 0.12f;
+                        var t = safeWalkState.AddTransition(idleState);
+                        t.hasExitTime = false;
+                        t.duration = 0.12f;
+                        t.AddCondition(AnimatorConditionMode.Less, 0.25f, "Speed");
+                    }
+
+                    // Ensure Idle -> Run only triggers when NOT in Safe
+                    foreach (var t in idleState.transitions)
+                    {
+                        if (t.destinationState == runState && !HasCondition(t, "InSafe"))
+                        {
+                            t.AddCondition(AnimatorConditionMode.IfNot, 0f, "InSafe");
+                        }
+                    }
+                }
+
+                if (runState != null)
+                {
+                    if (!HasTransitionTo(runState, safeWalkState))
+                    {
+                        var t = runState.AddTransition(safeWalkState);
+                        t.hasExitTime = false;
+                        t.duration = 0.14f;
+                        t.AddCondition(AnimatorConditionMode.If, 0f, "InSafe");
+                    }
+                    if (!HasTransitionTo(safeWalkState, runState))
+                    {
+                        var t = safeWalkState.AddTransition(runState);
+                        t.hasExitTime = false;
+                        t.duration = 0.14f;
+                        t.AddCondition(AnimatorConditionMode.IfNot, 0f, "InSafe");
+                        t.AddCondition(AnimatorConditionMode.Greater, 0.25f, "Speed");
                     }
                 }
 
@@ -104,7 +150,7 @@ namespace Survival2D.Editor
             {
                 EditorUtility.SetDirty(ctrl);
                 AssetDatabase.SaveAssets();
-                Debug.Log("[IdleLookingAutoSetup] Animacoes Idle, CharSelectIdle e UnarmedAttack atualizadas no HeroAnimator.controller!");
+                Debug.Log("[IdleLookingAutoSetup] Animacoes Idle, CharSelectIdle, SafeWalk e UnarmedAttack atualizadas no HeroAnimator.controller!");
             }
         }
 
@@ -154,13 +200,13 @@ namespace Survival2D.Editor
             return null;
         }
 
-        private static void EnsureTriggerParameter(AnimatorController ctrl, string paramName)
+        private static void EnsureParameter(AnimatorController ctrl, string paramName, AnimatorControllerParameterType type)
         {
             foreach (var p in ctrl.parameters)
             {
                 if (p.name == paramName) return;
             }
-            ctrl.AddParameter(paramName, AnimatorControllerParameterType.Trigger);
+            ctrl.AddParameter(paramName, type);
         }
 
         private static AnimatorState FindState(AnimatorStateMachine sm, string stateName)
@@ -170,6 +216,43 @@ namespace Survival2D.Editor
                 if (child.state != null && child.state.name == stateName) return child.state;
             }
             return null;
+        }
+
+        private static AnimatorState FindRunState(AnimatorStateMachine sm)
+        {
+            foreach (var child in sm.states)
+            {
+                if (child.state != null && (child.state.name == "Run" || child.state.name == "GreatSwordRun"))
+                    return child.state;
+            }
+            return null;
+        }
+
+        private static bool HasAnyStateTransitionTo(AnimatorStateMachine sm, AnimatorState dst)
+        {
+            foreach (var t in sm.anyStateTransitions)
+            {
+                if (t.destinationState == dst) return true;
+            }
+            return false;
+        }
+
+        private static bool HasTransitionTo(AnimatorState src, AnimatorState dst)
+        {
+            foreach (var t in src.transitions)
+            {
+                if (t.destinationState == dst) return true;
+            }
+            return false;
+        }
+
+        private static bool HasCondition(AnimatorStateTransition t, string paramName)
+        {
+            foreach (var c in t.conditions)
+            {
+                if (c.parameter == paramName) return true;
+            }
+            return false;
         }
 
         private static AnimatorState GetOrCreateState(AnimatorStateMachine sm, string stateName, Vector3 pos)

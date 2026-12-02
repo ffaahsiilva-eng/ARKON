@@ -37,6 +37,7 @@ namespace Survival2D.Player
         private int lastHealth = -1;
 
         private static readonly int SpeedHash = Animator.StringToHash("Speed");
+        private static readonly int InSafeHash = Animator.StringToHash("InSafe");
         private static readonly int DashHash = Animator.StringToHash("Dash");
         private static readonly int HitHash = Animator.StringToHash("Hit");
         private static readonly int DieHash = Animator.StringToHash("Die");
@@ -133,6 +134,8 @@ namespace Survival2D.Player
 
             if (heroAnimator != null && rb != null)
             {
+                bool inSafe = SafeZone.IsInsideSafePlaza(transform.position, -0.15f);
+                heroAnimator.SetBool(InSafeHash, inSafe);
                 Vector3 v = rb.linearVelocity;
                 float horizSpeed = attackMoveLockTimer > 0f ? 0f : new Vector2(v.x, v.z).magnitude;
                 heroAnimator.SetFloat(SpeedHash, horizSpeed, attackMoveLockTimer > 0f ? 0.01f : 0.08f, Time.deltaTime);
@@ -248,7 +251,10 @@ namespace Survival2D.Player
                 return;
             }
 
-            float activeSpeed = moveSpeed * (isSprinting ? sprintSpeedMultiplier : 1f);
+            bool inSafe = SafeZone.IsInsideSafePlaza(transform.position, -0.15f);
+            float activeSpeed = inSafe
+                ? moveSpeed * 0.56f
+                : moveSpeed * (isSprinting ? sprintSpeedMultiplier : 1f);
             rb.linearVelocity = new Vector3(moveInput.x * activeSpeed, rb.linearVelocity.y, moveInput.z * activeSpeed);
         }
 
