@@ -117,7 +117,7 @@ namespace Survival2D.Core
                 {
                     StylizeHierarchy(t.gameObject, colorTint: new Color(1.18f, 1.04f, 0.88f, 1f), saturation: 1.55f, outlineWidth: 0.026f, rampSmooth: 0.035f);
                 }
-                else if (n.StartsWith("MedievalTree") || n.StartsWith("OuterTree") || n.Contains("CartoonTree"))
+                else if (n.StartsWith("MedievalTree") || n.StartsWith("OuterTree") || n.Contains("CartoonTree") || n.Contains("CartoonGrass"))
                 {
                     StylizeHierarchy(t.gameObject, colorTint: new Color(1.08f, 1.02f, 0.94f, 1f), saturation: 1.50f, outlineWidth: 0.026f, rampSmooth: 0.035f);
                 }
