@@ -100,6 +100,10 @@ namespace Survival2D.Weapons
             slashCooldownTimer = Mathf.Max(0f, slashCooldownTimer - Time.deltaTime);
             thrustCooldownTimer = Mathf.Max(0f, thrustCooldownTimer - Time.deltaTime);
 
+            if (Time.timeScale <= 0f) return;
+            if (SafeZone.IsInsideSafePlaza(transform.position, -0.15f)) return;
+            if (!ArkonInventoryWindow.IsSwordEquipped) return;
+
             bool leftPressed = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
             if (!leftPressed && Keyboard.current != null)
             {
