@@ -14,10 +14,19 @@ namespace Survival2D.Inventory
         public static InventoryManager Instance { get; private set; }
 
         public const int Columns = 6;
+        public const int TabCount = 3; // 0 = Itens, 1 = Consumiveis, 2 = Outros
         public int Rows { get; private set; } = 4;
         public int Capacity => Columns * Rows;
+        public int ActiveTab { get; private set; } = 0;
 
-        private readonly List<InventoryItem> slots = new List<InventoryItem>();
+        private readonly List<InventoryItem>[] tabSlots =
+        {
+            new List<InventoryItem>(),
+            new List<InventoryItem>(),
+            new List<InventoryItem>()
+        };
+
+        private List<InventoryItem> slots => tabSlots[ActiveTab];
 
         public event Action OnInventoryChanged;
         public event Action<int> OnItemAcquired;
@@ -25,6 +34,7 @@ namespace Survival2D.Inventory
         [Serializable]
         private class SavedSlotEntry
         {
+            public int tab;
             public int index;
             public InventoryItem item;
         }
@@ -62,8 +72,19 @@ namespace Survival2D.Inventory
 
         private void EnsureSlotListSize()
         {
-            while (slots.Count < Capacity) slots.Add(null);
-            while (slots.Count > Capacity) slots.RemoveAt(slots.Count - 1);
+            for (int t = 0; t < TabCount; t++)
+            {
+                while (tabSlots[t].Count < Capacity) tabSlots[t].Add(null);
+                while (tabSlots[t].Count > Capacity) tabSlots[t].RemoveAt(tabSlots[t].Count - 1);
+            }
+        }
+
+        public void SetActiveTab(int tab)
+        {
+            int clamped = Mathf.Clamp(tab, 0, TabCount - 1);
+            if (ActiveTab == clamped) return;
+            ActiveTab = clamped;
+            OnInventoryChanged?.Invoke();
         }
 
         public InventoryItem GetSlot(int index)
@@ -200,11 +221,14 @@ namespace Survival2D.Inventory
                 arkonCoins = CurrencyManager.Instance != null ? CurrencyManager.Instance.ArkonCoins : 0
             };
 
-            for (int i = 0; i < slots.Count; i++)
+            for (int t = 0; t < TabCount; t++)
             {
-                if (slots[i] != null && slots[i].IsValid)
+                for (int i = 0; i < tabSlots[t].Count; i++)
                 {
-                    data.bagItems.Add(new SavedSlotEntry { index = i, item = slots[i] });
+                    if (tabSlots[t][i] != null && tabSlots[t][i].IsValid)
+                    {
+                        data.bagItems.Add(new SavedSlotEntry { tab = t, index = i, item = tabSlots[t][i] });
+                    }
                 }
             }
 
@@ -245,15 +269,16 @@ namespace Survival2D.Inventory
                 if (data == null) return false;
 
                 Rows = Mathf.Clamp(data.bagRows, 4, 8);
-                slots.Clear();
+                for (int t = 0; t < TabCount; t++) tabSlots[t].Clear();
                 EnsureSlotListSize();
 
                 for (int i = 0; i < data.bagItems.Count; i++)
                 {
                     var entry = data.bagItems[i];
-                    if (entry.index >= 0 && entry.index < slots.Count && entry.item != null && entry.item.IsValid && entry.item.itemId != ItemDatabase.MainSwordId)
+                    int tab = Mathf.Clamp(entry.tab, 0, TabCount - 1);
+                    if (entry.index >= 0 && entry.index < tabSlots[tab].Count && entry.item != null && entry.item.IsValid && entry.item.itemId != ItemDatabase.MainSwordId)
                     {
-                        slots[entry.index] = entry.item;
+                        tabSlots[tab][entry.index] = entry.item;
                     }
                 }
 

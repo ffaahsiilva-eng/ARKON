@@ -28,11 +28,11 @@ namespace Survival2D.Inventory
 
         private static readonly EquipAnchorDef[] EquipAnchors =
         {
-            new EquipAnchorDef { type = EquipSlotType.Asas,         min = new Vector2(0.168f, 0.614f), max = new Vector2(0.340f, 0.806f) },
-            new EquipAnchorDef { type = EquipSlotType.Arma,         min = new Vector2(0.060f, 0.382f), max = new Vector2(0.232f, 0.578f) },
-            new EquipAnchorDef { type = EquipSlotType.Escudo,       min = new Vector2(0.282f, 0.382f), max = new Vector2(0.454f, 0.578f) },
-            new EquipAnchorDef { type = EquipSlotType.AnelEsquerdo, min = new Vector2(0.095f, 0.156f), max = new Vector2(0.264f, 0.346f) },
-            new EquipAnchorDef { type = EquipSlotType.AnelDireito,  min = new Vector2(0.252f, 0.156f), max = new Vector2(0.422f, 0.346f) },
+            new EquipAnchorDef { type = EquipSlotType.Asas,         min = new Vector2(0.168f, 0.618f), max = new Vector2(0.318f, 0.798f) },
+            new EquipAnchorDef { type = EquipSlotType.Arma,         min = new Vector2(0.062f, 0.394f), max = new Vector2(0.212f, 0.576f) },
+            new EquipAnchorDef { type = EquipSlotType.Escudo,       min = new Vector2(0.285f, 0.394f), max = new Vector2(0.432f, 0.576f) },
+            new EquipAnchorDef { type = EquipSlotType.AnelEsquerdo, min = new Vector2(0.100f, 0.172f), max = new Vector2(0.242f, 0.344f) },
+            new EquipAnchorDef { type = EquipSlotType.AnelDireito,  min = new Vector2(0.256f, 0.172f), max = new Vector2(0.398f, 0.344f) },
         };
 
         private InventoryManager invMgr;
@@ -195,10 +195,7 @@ namespace Survival2D.Inventory
             windowGroup = windowRoot.AddComponent<CanvasGroup>();
             windowGroup.alpha = 0f;
 
-            var dim = CreateImage("DimBackdrop", windowRoot.transform, new Color(0f, 0f, 0f, 0.58f));
-            StretchFull(dim.rectTransform);
-
-            // Exact 3:2 frame using ArkonInventoryBg.jpg
+            // Transparent frame using ArkonInventoryBg.png (no black dim backdrop behind window)
             var frameGo = new GameObject("InventoryFrame");
             frameGo.transform.SetParent(windowRoot.transform, false);
             var frameImg = frameGo.AddComponent<Image>();
@@ -291,9 +288,12 @@ namespace Survival2D.Inventory
                 filterOutlines[tabs[i].f] = outl;
 
                 var captured = tabs[i].f;
+                int tabIndex = i;
                 tGo.AddComponent<Button>().onClick.AddListener(() =>
                 {
                     activeFilter = captured;
+                    selectedBagIndex = -1;
+                    invMgr.SetActiveTab(tabIndex);
                     RefreshAllUI();
                 });
             }
@@ -380,7 +380,7 @@ namespace Survival2D.Inventory
             foreach (var kvp in filterOutlines)
             {
                 kvp.Value.effectColor = kvp.Key == activeFilter
-                    ? new Color(0.98f, 0.76f, 0.24f, 0.95f)
+                    ? new Color(0.98f, 0.76f, 0.24f, 0.70f)
                     : Color.clear;
             }
 
@@ -399,8 +399,7 @@ namespace Survival2D.Inventory
                 InventoryItem item = invMgr.GetSlot(i);
                 bool sel = selectedBagIndex == i;
                 bool hideDrag = isDragging && !dragFromEquip && dragBagIndex == i;
-                bool dimmed = item != null && item.IsValid && !MatchesFilter(item);
-                bagSlots[i].Refresh(item, swordTex, sel, dimmed, hideDrag);
+                bagSlots[i].Refresh(item, swordTex, sel, false, hideDrag);
             }
         }
 
