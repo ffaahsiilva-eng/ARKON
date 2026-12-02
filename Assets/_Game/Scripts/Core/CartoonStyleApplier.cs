@@ -100,7 +100,11 @@ namespace Survival2D.Core
                 {
                     if (pt.name == "SwordAttachPivot") pt.gameObject.SetActive(false);
                 }
-                StylizeHierarchy(player, colorTint: Color.white, saturation: 1.65f, outlineWidth: 0.032f, rampSmooth: 0.030f);
+                foreach (var occ in player.GetComponentsInChildren<CharacterOcclusionSilhouette>(true))
+                {
+                    Destroy(occ);
+                }
+                RestoreOriginalOpaqueLit(player);
             }
 
             // 2. All Monsters
@@ -444,6 +448,56 @@ namespace Survival2D.Core
                     var main = ps.main;
                     main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.065f);
                 }
+            }
+        }
+
+        private void RestoreOriginalOpaqueLit(GameObject root)
+        {
+            Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
+            if (litShader == null) return;
+
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null || r is ParticleSystemRenderer || r is LineRenderer) continue;
+                if (r.gameObject.name.Contains("RoundShadow")) continue;
+
+                Material[] mats = r.sharedMaterials;
+                for (int m = 0; m < mats.Length; m++)
+                {
+                    Material src = mats[m];
+                    if (src == null) continue;
+
+                    Texture tex = src.HasProperty(BaseMapId) ? src.GetTexture(BaseMapId)
+                                : (src.HasProperty(MainTexId) ? src.GetTexture(MainTexId)
+                                : (src.HasProperty(GltfTexId) ? src.GetTexture(GltfTexId) : src.mainTexture));
+
+                    var lit = new Material(litShader);
+                    lit.name = src.name + "_OriginalOpaque";
+                    if (tex != null)
+                    {
+                        lit.SetTexture(BaseMapId, tex);
+                        lit.mainTexture = tex;
+                    }
+                    lit.SetColor(BaseColorId, Color.white);
+                    lit.SetFloat("_Surface", 0f);
+                    lit.SetFloat("_AlphaClip", 0f);
+                    lit.SetInt("_ZWrite", 1);
+                    lit.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Back);
+                    lit.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    lit.DisableKeyword("_ALPHATEST_ON");
+                    lit.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry;
+                    if (src.HasProperty(EmissionColorId))
+                    {
+                        Color emis = src.GetColor(EmissionColorId);
+                        if (emis.maxColorComponent > 0.01f)
+                        {
+                            lit.EnableKeyword("_EMISSION");
+                            lit.SetColor(EmissionColorId, emis);
+                        }
+                    }
+                    mats[m] = lit;
+                }
+                r.sharedMaterials = mats;
             }
         }
 

@@ -111,9 +111,9 @@ namespace Survival2D.UI
             foreach (var rb in heroClone.GetComponentsInChildren<Rigidbody>(true)) Destroy(rb);
             foreach (var occ in heroClone.GetComponentsInChildren<Survival2D.Core.CharacterOcclusionSilhouette>(true)) Destroy(occ);
 
-            // Force opaque ComicToonURP (Cull Off, alpha 1.0) on all preview renderers so cloak never turns transparent
-            Shader toonShader = Shader.Find("Survival2D/ComicToonURP");
-            if (toonShader != null)
+            // Force clean original opaque URP/Lit on all preview renderers (no outline, no transparency)
+            Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
+            if (litShader != null)
             {
                 foreach (var rend in heroClone.GetComponentsInChildren<Renderer>(true))
                 {
@@ -122,17 +122,21 @@ namespace Survival2D.UI
                     for (int m = 0; m < mats.Length; m++)
                     {
                         if (mats[m] == null) continue;
-                        var mat = new Material(toonShader);
+                        var mat = new Material(litShader);
                         Texture tex = mats[m].HasProperty("_BaseMap") ? mats[m].GetTexture("_BaseMap")
                                     : (mats[m].HasProperty("_MainTex") ? mats[m].GetTexture("_MainTex") : mats[m].mainTexture);
-                        if (tex != null) mat.SetTexture("_BaseMap", tex);
-                        Color col = mats[m].HasProperty("_BaseColor") ? mats[m].GetColor("_BaseColor") : Color.white;
-                        col.a = 1f;
-                        mat.SetColor("_BaseColor", col);
-                        if (mats[m].HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", mats[m].GetColor("_EmissionColor"));
-                        mat.SetFloat("_ColorLift", 0f);
-                        mat.SetFloat("_Saturation", 1.55f);
-                        mat.SetFloat("_OutlineWidth", 0.028f);
+                        if (tex != null)
+                        {
+                            mat.SetTexture("_BaseMap", tex);
+                            mat.mainTexture = tex;
+                        }
+                        mat.SetColor("_BaseColor", Color.white);
+                        mat.SetFloat("_Surface", 0f);
+                        mat.SetFloat("_AlphaClip", 0f);
+                        mat.SetInt("_ZWrite", 1);
+                        mat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Back);
+                        mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                        mat.DisableKeyword("_ALPHATEST_ON");
                         mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry;
                         mats[m] = mat;
                     }
