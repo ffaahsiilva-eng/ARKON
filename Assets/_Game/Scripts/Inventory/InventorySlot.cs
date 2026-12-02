@@ -84,7 +84,7 @@ namespace Survival2D.Inventory
                 glowOverlay.color = selected ? new Color(0.95f, 0.72f, 0.22f, 0.16f) : Color.clear;
                 borderOutline.effectColor = selected
                     ? new Color(0.98f, 0.78f, 0.28f, 1f)
-                    : new Color(0.24f, 0.27f, 0.36f, 0.90f);
+                    : Color.clear;
                 return;
             }
 

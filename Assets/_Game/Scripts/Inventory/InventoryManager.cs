@@ -13,7 +13,7 @@ namespace Survival2D.Inventory
     {
         public static InventoryManager Instance { get; private set; }
 
-        public const int Columns = 8;
+        public const int Columns = 6;
         public int Rows { get; private set; } = 4;
         public int Capacity => Columns * Rows;
 
