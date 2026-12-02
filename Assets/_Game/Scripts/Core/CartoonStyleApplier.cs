@@ -97,8 +97,9 @@ namespace Survival2D.Core
             // 2. All Monsters
             ApplyToEnemies();
 
-            // 3. Unify entire ground with the stone tile texture
+            // 3. Unify entire ground with the stone tile texture & shrink ambient firefly particles
             UnifyGroundToStoneTiles();
+            ShrinkAmbientParticles();
 
             // 4. All Houses & Trees
             var allTransforms = FindObjectsByType<Transform>();
@@ -154,6 +155,22 @@ namespace Survival2D.Core
                 newMat.mainTextureScale = new Vector2(tileScaleX, tileScaleY);
 
                 rend.sharedMaterial = newMat;
+            }
+        }
+
+        private void ShrinkAmbientParticles()
+        {
+            var systems = FindObjectsByType<ParticleSystem>();
+            for (int i = 0; i < systems.Length; i++)
+            {
+                var ps = systems[i];
+                if (ps == null) continue;
+                string n = ps.gameObject.name;
+                if (n.Contains("Ambient") || n.Contains("Firefl") || n.Contains("Spark"))
+                {
+                    var main = ps.main;
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.065f);
+                }
             }
         }
 

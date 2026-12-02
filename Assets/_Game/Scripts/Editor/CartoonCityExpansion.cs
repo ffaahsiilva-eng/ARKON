@@ -285,7 +285,7 @@ namespace Survival2D.Editor
             main.loop = true;
             main.startLifetime = new ParticleSystem.MinMaxCurve(4.5f, 7.5f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.70f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.22f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.065f);
             main.maxParticles = 60;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startColor = new ParticleSystem.MinMaxGradient(
