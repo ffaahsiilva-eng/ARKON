@@ -9,8 +9,8 @@ namespace Survival2D.Player
     public class OpenSwordArcModifier : MonoBehaviour
     {
         [Header("Posture & Guard")]
-        [SerializeField] private float idleSpineLiftDegrees = 18f;
-        [SerializeField] private float idleHandLiftDegrees = 36f;
+        [SerializeField] private float idleSpineLiftDegrees = 0f;
+        [SerializeField] private float idleHandLiftDegrees = 18f;
 
         [Header("Wide Horizontal Slash")]
         [SerializeField] private float slashDuration = 0.34f;
