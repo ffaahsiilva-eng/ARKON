@@ -114,10 +114,10 @@ namespace Survival2D.UI
             }
             StretchFull(frameImg.rectTransform);
 
-            // Cover baked "Nv. 400" inside the center shield with live level
-            var lvlCover = CreateImage("LevelShieldPatch", hudRoot.transform, new Color(0.28f, 0.02f, 0.03f, 0.98f));
-            lvlCover.rectTransform.anchorMin = new Vector2(0.295f, 0.34f);
-            lvlCover.rectTransform.anchorMax = new Vector2(0.388f, 0.65f);
+            // Cover baked "Nv. 400" inside the center shield with live level (100% opaque)
+            var lvlCover = CreateImage("LevelShieldPatch", hudRoot.transform, new Color(0.26f, 0.015f, 0.025f, 1.0f));
+            lvlCover.rectTransform.anchorMin = new Vector2(0.292f, 0.335f);
+            lvlCover.rectTransform.anchorMax = new Vector2(0.392f, 0.660f);
             lvlCover.rectTransform.offsetMin = Vector2.zero;
             lvlCover.rectTransform.offsetMax = Vector2.zero;
             lvlCover.raycastTarget = false;
@@ -126,10 +126,10 @@ namespace Survival2D.UI
             levelText.lineSpacing = 0.85f;
             StretchFull(levelText.rectTransform);
 
-            // Cover baked "ARKON01" inside the nameplate bar with live hero name
-            var nameCover = CreateImage("NameplatePatch", hudRoot.transform, new Color(0.05f, 0.06f, 0.09f, 0.98f));
-            nameCover.rectTransform.anchorMin = new Vector2(0.42f, 0.39f);
-            nameCover.rectTransform.anchorMax = new Vector2(0.86f, 0.62f);
+            // Cover baked "ARKON01" inside the nameplate bar with live hero name (100% opaque)
+            var nameCover = CreateImage("NameplatePatch", hudRoot.transform, new Color(0.055f, 0.063f, 0.086f, 1.0f));
+            nameCover.rectTransform.anchorMin = new Vector2(0.405f, 0.365f);
+            nameCover.rectTransform.anchorMax = new Vector2(0.875f, 0.645f);
             nameCover.rectTransform.offsetMin = Vector2.zero;
             nameCover.rectTransform.offsetMax = Vector2.zero;
             nameCover.raycastTarget = false;
