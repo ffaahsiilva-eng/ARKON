@@ -97,7 +97,10 @@ namespace Survival2D.Core
             // 2. All Monsters
             ApplyToEnemies();
 
-            // 3. All Houses & Trees
+            // 3. Unify entire ground with the stone tile texture
+            UnifyGroundToStoneTiles();
+
+            // 4. All Houses & Trees
             var allTransforms = FindObjectsByType<Transform>();
             for (int i = 0; i < allTransforms.Length; i++)
             {
@@ -112,6 +115,45 @@ namespace Survival2D.Core
                 {
                     StylizeHierarchy(t.gameObject, colorTint: new Color(0.92f, 1.24f, 0.76f, 1f), saturation: 1.70f, outlineWidth: 0.026f, rampSmooth: 0.035f);
                 }
+            }
+        }
+
+        private void UnifyGroundToStoneTiles()
+        {
+            var plazaFloor = GameObject.Find("CentralPlazaFloor");
+            if (plazaFloor == null) plazaFloor = GameObject.Find("StonePath_North");
+            if (plazaFloor == null) return;
+
+            var plazaRend = plazaFloor.GetComponent<Renderer>();
+            if (plazaRend == null || plazaRend.sharedMaterial == null) return;
+
+            Material plazaMat = plazaRend.sharedMaterial;
+            Texture stoneTex = plazaMat.HasProperty(BaseMapId) ? plazaMat.GetTexture(BaseMapId) : plazaMat.mainTexture;
+            if (stoneTex == null) return;
+
+            string[] groundNames = { "VillageMeadow", "DungeonFloor", "ArenaFloor", "Ground" };
+            for (int i = 0; i < groundNames.Length; i++)
+            {
+                var groundObj = GameObject.Find(groundNames[i]);
+                if (groundObj == null) continue;
+
+                var rend = groundObj.GetComponent<Renderer>();
+                if (rend == null) continue;
+
+                Material newMat = new Material(plazaMat);
+                newMat.name = groundNames[i] + "_StoneTiles";
+                if (newMat.HasProperty(BaseMapId)) newMat.SetTexture(BaseMapId, stoneTex);
+                newMat.mainTexture = stoneTex;
+                if (newMat.HasProperty(BaseColorId)) newMat.SetColor(BaseColorId, new Color(0.88f, 0.90f, 0.96f, 1f));
+
+                // Match tile density to CentralPlazaFloor (20m = 6 tiles)
+                float sx = groundObj.transform.lossyScale.x;
+                float sy = groundObj.transform.lossyScale.y;
+                float tileScaleX = Mathf.Max(1f, Mathf.Round(sx * 0.3f));
+                float tileScaleY = Mathf.Max(1f, Mathf.Round(sy * 0.3f));
+                newMat.mainTextureScale = new Vector2(tileScaleX, tileScaleY);
+
+                rend.sharedMaterial = newMat;
             }
         }
 
