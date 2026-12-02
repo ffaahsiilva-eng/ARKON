@@ -31,7 +31,7 @@ namespace Survival2D.Core
         private static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
 
         private Shader comicToonShader;
-        private Sprite shadowSprite;
+        private Material shadowMat;
         private Transform playerTransform;
         private Transform playerShadow;
         private readonly HashSet<GameObject> stylizedObjects = new HashSet<GameObject>();
@@ -272,39 +272,61 @@ namespace Survival2D.Core
                     float ny = (y / (float)(size - 1)) * 2f - 1f;
                     float r = Mathf.Sqrt(nx * nx + ny * ny);
                     // Crisp dark cartoon contact shadow (solid center, tight soft rim)
-                    float alpha = Mathf.Clamp01(1f - Mathf.SmoothStep(0.70f, 0.98f, r)) * 0.78f;
+                    float alpha = Mathf.Clamp01(1f - Mathf.SmoothStep(0.68f, 0.98f, r)) * 0.82f;
                     tex.SetPixel(x, y, new Color(0.02f, 0.02f, 0.03f, alpha));
                 }
             }
             tex.Apply();
 
-            shadowSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+            Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (unlitShader == null) unlitShader = Shader.Find("Unlit/Transparent");
+            shadowMat = new Material(unlitShader);
+            shadowMat.name = "Mat_CartoonRoundShadow";
+            shadowMat.SetFloat("_Surface", 1f);
+            shadowMat.SetFloat("_Blend", 0f);
+            shadowMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            shadowMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            shadowMat.SetInt("_ZWrite", 0);
+            shadowMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            shadowMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 10;
+            shadowMat.SetTexture("_BaseMap", tex);
+            shadowMat.SetColor("_BaseColor", Color.white);
+            shadowMat.mainTexture = tex;
+            shadowMat.color = Color.white;
         }
 
         private void EnsureRoundShadow(Transform target, string shadowName, float diameter, ref Transform shadowOut, bool parentToTarget = false)
         {
-            if (target == null || shadowSprite == null) return;
+            if (target == null || shadowMat == null) return;
             if (shadowOut != null) return;
 
-            var shadowGo = new GameObject(shadowName);
-            var sr = shadowGo.AddComponent<SpriteRenderer>();
-            sr.sprite = shadowSprite;
-            sr.sortingOrder = 5;
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = shadowName;
+            if (quad.TryGetComponent<Collider>(out var col)) Destroy(col);
 
             if (parentToTarget)
             {
-                shadowGo.transform.SetParent(target, false);
-                shadowGo.transform.localPosition = new Vector3(0f, 0.042f, 0f);
+                quad.transform.SetParent(target, false);
+                quad.transform.localPosition = new Vector3(0f, 0.042f, 0f);
             }
             else
             {
-                shadowGo.transform.position = new Vector3(target.position.x, 0.042f, target.position.z);
-                DontDestroyOnLoad(shadowGo);
+                quad.transform.position = new Vector3(target.position.x, 0.042f, target.position.z);
+                DontDestroyOnLoad(quad);
             }
 
-            shadowGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            shadowGo.transform.localScale = new Vector3(diameter, diameter * 0.82f, 1f);
-            shadowOut = shadowGo.transform;
+            quad.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            quad.transform.localScale = new Vector3(diameter, diameter * 0.82f, 1f);
+
+            var rend = quad.GetComponent<MeshRenderer>();
+            if (rend != null)
+            {
+                rend.sharedMaterial = shadowMat;
+                rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                rend.receiveShadows = false;
+            }
+
+            shadowOut = quad.transform;
         }
     }
 }

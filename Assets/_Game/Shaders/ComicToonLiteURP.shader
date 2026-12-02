@@ -99,7 +99,7 @@ Shader "Survival2D/ComicToonLiteURP"
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
 
-            Cull Back
+            Cull Off
             ZWrite On
 
             Stencil
