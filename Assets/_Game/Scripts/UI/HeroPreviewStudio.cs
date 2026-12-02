@@ -143,12 +143,19 @@ namespace Survival2D.UI
             var iconClone = Instantiate(src, swordShowcase);
             iconClone.SetActive(true);
             iconClone.transform.localPosition = Vector3.zero;
-            iconClone.transform.localRotation = Quaternion.Euler(14f, 22f, -42f);
+            iconClone.transform.localRotation = Quaternion.Euler(0f, 0f, 170f);
             iconClone.transform.localScale = Vector3.one;
 
+            // Ensure the broadest face of the blade faces the camera (+Z)
+            Bounds testB = CalculateBounds(iconClone);
+            if (testB.size.x < testB.size.z)
+            {
+                iconClone.transform.localRotation = Quaternion.Euler(0f, 90f, 170f);
+            }
+
             Bounds sb = CalculateBounds(iconClone);
-            float halfSize = Mathf.Max(0.25f, Mathf.Max(sb.extents.x, Mathf.Max(sb.extents.y, sb.extents.z)));
-            float dist = (halfSize * 0.85f) / Mathf.Tan(swordCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float halfSize = Mathf.Max(0.25f, Mathf.Max(sb.extents.x, sb.extents.y));
+            float dist = (halfSize * 1.08f) / Mathf.Tan(swordCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
 
             swordCam.transform.position = sb.center + new Vector3(0f, 0f, dist);
             swordCam.transform.LookAt(sb.center);

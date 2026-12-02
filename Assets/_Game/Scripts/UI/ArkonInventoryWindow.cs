@@ -466,7 +466,10 @@ namespace Survival2D.UI
                     swGo.transform.SetParent(slotGo.transform, false);
                     equippedSwordIcon = swGo.AddComponent<RawImage>();
                     equippedSwordIcon.raycastTarget = false;
-                    StretchFull(equippedSwordIcon.rectTransform, -6f);
+                    StretchFull(equippedSwordIcon.rectTransform, 2f);
+                    var fitter = swGo.AddComponent<AspectRatioFitter>();
+                    fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                    fitter.aspectRatio = 1f;
 
                     var drag = slotGo.AddComponent<SwordDragHandler>();
                     drag.Init(this, -1);
