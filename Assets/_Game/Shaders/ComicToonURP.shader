@@ -197,7 +197,7 @@ Shader "Survival2D/ComicToonURP"
 
                 half3 color = albedo * (shadedAmbient + directLighting * 0.65 + extraLights) + _EmissionColor.rgb;
                 color = MixFog(color, input.fogFactor);
-                return half4(color, _BaseColor.a * texColor.a);
+                return half4(color, 1.0);
             }
             ENDHLSL
         }
