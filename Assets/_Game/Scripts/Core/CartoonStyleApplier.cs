@@ -691,12 +691,15 @@ namespace Survival2D.Core
 
         private void EnsureRuntimeGrassNearTrees()
         {
-            if (GameObject.Find("CartoonGrassClusters") != null) return;
+            if (GameObject.Find("FullMeadowGrass_3D") != null) return;
+
+            var oldClusters = GameObject.Find("CartoonGrassClusters");
+            if (oldClusters != null) Destroy(oldClusters);
 
             GameObject grassPrefab = Resources.Load<GameObject>("Models/CartoonGrass_Tripo");
             if (grassPrefab == null) return;
 
-            var grassRoot = new GameObject("CartoonGrassClusters");
+            var grassRoot = new GameObject("FullMeadowGrass_3D");
             var rng = new System.Random(20261202);
 
             Bounds b = MeasureBounds(grassPrefab);
