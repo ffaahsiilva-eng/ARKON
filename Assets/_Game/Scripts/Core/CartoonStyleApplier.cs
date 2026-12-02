@@ -32,9 +32,13 @@ namespace Survival2D.Core
 
         private Shader comicToonShader;
         private Material shadowMat;
+        private Material lampCoreMat;
+        private Material lampHaloMat;
+        private Material lampGroundPoolMat;
         private Transform playerTransform;
         private Transform playerShadow;
         private readonly HashSet<GameObject> stylizedObjects = new HashSet<GameObject>();
+        private readonly List<Transform> lampHalos = new List<Transform>();
         private float rescanTimer = 1.0f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -86,6 +90,24 @@ namespace Survival2D.Core
                 }
                 playerShadow.position = new Vector3(pos.x, groundY + 0.035f, pos.z);
             }
+
+            if (lampHalos.Count > 0)
+            {
+                Camera cam = Camera.main;
+                if (cam != null)
+                {
+                    Quaternion camRot = cam.transform.rotation;
+                    for (int i = lampHalos.Count - 1; i >= 0; i--)
+                    {
+                        if (lampHalos[i] == null)
+                        {
+                            lampHalos.RemoveAt(i);
+                            continue;
+                        }
+                        lampHalos[i].rotation = camRot;
+                    }
+                }
+            }
         }
 
         private void ApplyToAllSceneEntities()
@@ -113,6 +135,7 @@ namespace Survival2D.Core
             // 3. Unify outer ground with the stone tile texture, build elevated 3D plaza + 4 stairs, walls, and grass
             UnifyGroundToStoneTiles();
             BuildElevatedPlazaAndStairs();
+            ReplaceBraziersWithLampPosts();
             ApplyWallTexture();
             EnsureRuntimeGrassNearTrees();
             ShrinkAmbientParticles();
@@ -283,6 +306,167 @@ namespace Survival2D.Core
             }
             Destroy(probe);
             return b;
+        }
+
+        private void ReplaceBraziersWithLampPosts()
+        {
+            GameObject lampPrefab = Resources.Load<GameObject>("Models/StreetLamp_Tripo");
+            if (lampPrefab == null) return;
+
+            EnsureLampGlowMaterials();
+            Bounds lb = MeasureBounds(lampPrefab);
+            const float targetHeight = 3.5f;
+            float scale = targetHeight / Mathf.Max(0.1f, lb.size.y);
+            float lampTopY = (lb.max.y - lb.min.y) * scale * 0.88f;
+
+            var allTransforms = FindObjectsByType<Transform>();
+            for (int i = 0; i < allTransforms.Length; i++)
+            {
+                Transform brazier = allTransforms[i];
+                if (brazier == null || brazier.name != "Brazier") continue;
+                if (brazier.Find("StreetLamp_3D") != null) continue;
+
+                // Remove old geometric stand & flame sphere
+                Transform oldStand = brazier.Find("Stand");
+                if (oldStand != null) Destroy(oldStand.gameObject);
+                Transform oldFlame = brazier.Find("Flame");
+                if (oldFlame != null) Destroy(oldFlame.gameObject);
+
+                // Spawn 3D street lamp post flush with brazier base (y = 0 local)
+                GameObject lampInst = Instantiate(lampPrefab, brazier, false);
+                lampInst.name = "StreetLamp_3D";
+                lampInst.transform.localScale = Vector3.one * scale;
+                lampInst.transform.localPosition = new Vector3(-lb.center.x * scale, -lb.min.y * scale, -lb.center.z * scale);
+                foreach (var col in lampInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
+                StylizeHierarchy(lampInst, Color.white, 1.25f, 0.015f, 0.05f);
+
+                // Clean trunk collider on brazier root
+                var cap = brazier.GetComponent<CapsuleCollider>();
+                if (cap == null) cap = brazier.gameObject.AddComponent<CapsuleCollider>();
+                cap.center = new Vector3(0f, targetHeight * 0.5f, 0f);
+                cap.radius = 0.28f;
+                cap.height = targetHeight;
+
+                // Configure warm point light at lamp head
+                Transform fireLightTf = brazier.Find("FireLight");
+                GameObject lightObj = fireLightTf != null ? fireLightTf.gameObject : new GameObject("FireLight");
+                if (fireLightTf == null) lightObj.transform.SetParent(brazier, false);
+                lightObj.transform.localPosition = new Vector3(0f, lampTopY, 0f);
+
+                var ptLight = lightObj.GetComponent<Light>();
+                if (ptLight == null) ptLight = lightObj.AddComponent<Light>();
+                ptLight.type = LightType.Point;
+                ptLight.color = new Color(1f, 0.76f, 0.36f);
+                ptLight.intensity = 16f;
+                ptLight.range = 13f;
+                ptLight.shadows = LightShadows.None;
+                if (lightObj.GetComponent<TorchFlicker>() == null) lightObj.AddComponent<TorchFlicker>();
+
+                // Emissive glowing core inside the lantern
+                var core = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                core.name = "LampGlowCore";
+                core.transform.SetParent(brazier, false);
+                core.transform.localPosition = new Vector3(0f, lampTopY, 0f);
+                core.transform.localScale = Vector3.one * 0.24f;
+                var coreCol = core.GetComponent<Collider>();
+                if (coreCol != null) Destroy(coreCol);
+                var coreRend = core.GetComponent<Renderer>();
+                if (coreRend != null && lampCoreMat != null)
+                {
+                    coreRend.sharedMaterial = lampCoreMat;
+                    coreRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    coreRend.receiveShadows = false;
+                }
+
+                // Soft additive halo billboard around the lantern
+                var halo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                halo.name = "LampLightHalo";
+                halo.transform.SetParent(brazier, false);
+                halo.transform.localPosition = new Vector3(0f, lampTopY, 0f);
+                halo.transform.localScale = Vector3.one * 1.75f;
+                var haloCol = halo.GetComponent<Collider>();
+                if (haloCol != null) Destroy(haloCol);
+                var haloRend = halo.GetComponent<Renderer>();
+                if (haloRend != null && lampHaloMat != null)
+                {
+                    haloRend.sharedMaterial = lampHaloMat;
+                    haloRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    haloRend.receiveShadows = false;
+                }
+                lampHalos.Add(halo.transform);
+
+                // Warm light pool on the ground beneath the post
+                var pool = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                pool.name = "LampGroundPool";
+                pool.transform.SetParent(brazier, false);
+                pool.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+                pool.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                pool.transform.localScale = Vector3.one * 4.6f;
+                var poolCol = pool.GetComponent<Collider>();
+                if (poolCol != null) Destroy(poolCol);
+                var poolRend = pool.GetComponent<Renderer>();
+                if (poolRend != null && lampGroundPoolMat != null)
+                {
+                    poolRend.sharedMaterial = lampGroundPoolMat;
+                    poolRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    poolRend.receiveShadows = false;
+                }
+            }
+        }
+
+        private void EnsureLampGlowMaterials()
+        {
+            if (lampHaloMat != null) return;
+
+            Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (unlitShader == null) unlitShader = Shader.Find("Unlit/Transparent");
+
+            const int size = 64;
+            var radialTex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x / (float)(size - 1)) * 2f - 1f;
+                    float ny = (y / (float)(size - 1)) * 2f - 1f;
+                    float r = Mathf.Clamp01(Mathf.Sqrt(nx * nx + ny * ny));
+                    float falloff = Mathf.Pow(1f - r, 2.2f);
+                    radialTex.SetPixel(x, y, new Color(1f, 0.85f, 0.45f, falloff));
+                }
+            }
+            radialTex.Apply();
+
+            lampCoreMat = new Material(unlitShader) { name = "Mat_LampGlowCore" };
+            lampCoreMat.SetColor(BaseColorId, new Color(3.2f, 2.2f, 0.75f, 1f));
+            lampCoreMat.color = new Color(3.2f, 2.2f, 0.75f, 1f);
+
+            lampHaloMat = CreateAdditiveGlowMaterial("Mat_LampLightHalo", radialTex, new Color(1f, 0.78f, 0.35f, 0.65f));
+            lampGroundPoolMat = CreateAdditiveGlowMaterial("Mat_LampGroundPool", radialTex, new Color(1f, 0.72f, 0.28f, 0.28f));
+        }
+
+        private static Material CreateAdditiveGlowMaterial(string matName, Texture2D tex, Color tint)
+        {
+            Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (unlitShader == null) unlitShader = Shader.Find("Unlit/Transparent");
+
+            var mat = new Material(unlitShader) { name = matName };
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 2f);
+            mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
+            mat.SetInt("_ZWrite", 0);
+            mat.SetInt("_Cull", 0);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 20;
+            mat.SetTexture(BaseMapId, tex);
+            mat.SetColor(BaseColorId, tint);
+            mat.mainTexture = tex;
+            mat.color = tint;
+            return mat;
         }
 
         private void ApplySafePlazaFloorTexture()
