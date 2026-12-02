@@ -652,72 +652,94 @@ namespace Survival2D.Core
 
             Bounds b = MeasureBounds(grassPrefab);
             float baseWidth = Mathf.Max(0.1f, Mathf.Max(b.size.x, b.size.z));
-            float patchScale = 3.2f / baseWidth;
 
-            // Collect houses, lamp posts, and trees so grass fills all green areas without clipping into props
             var housePositions = new List<Vector3>();
-            var postPositions = new List<Vector3>();
-            var treePositions = new List<Vector3>();
             var allTransforms = FindObjectsByType<Transform>();
             for (int i = 0; i < allTransforms.Length; i++)
             {
                 Transform t = allTransforms[i];
                 if (t == null) continue;
-                if (t.name.StartsWith("MedievalHouse_")) housePositions.Add(t.position);
-                else if (t.name == "Brazier") postPositions.Add(t.position);
-                else if (t.name.StartsWith("MedievalTree_")) treePositions.Add(t.position);
+                if (t.name.StartsWith("MedievalHouse_") || t.name.StartsWith("OuterHouse_"))
+                {
+                    housePositions.Add(t.position);
+                }
             }
 
-            const float step = 3.4f;
+            Material[] sharedGrassMats = null;
             int idx = 0;
-            for (float gx = -26.5f; gx <= 26.5f; gx += step)
-            {
-                for (float gz = -26.5f; gz <= 26.5f; gz += step)
-                {
-                    float px = gx + ((float)rng.NextDouble() - 0.5f) * 0.7f;
-                    float pz = gz + ((float)rng.NextDouble() - 0.5f) * 0.7f;
-                    Vector3 pos = new Vector3(px, 0.012f, pz);
 
-                    // Keep 4 cobblestone paths, central plaza + stairs, and outer border walls clear
-                    if (Mathf.Abs(pos.x) < 4.3f || Mathf.Abs(pos.z) < 4.3f) continue;
-                    if (SafeZone.IsInsideSafePlaza(pos, 1.5f)) continue;
-                    if (Mathf.Abs(pos.x) > 27.3f || Mathf.Abs(pos.z) > 27.3f) continue;
+            // Helper local function to spawn one aligned turf tile
+            void SpawnGrassTile(float px, float pz, float tileWidth, float baseY)
+            {
+                float s = tileWidth / baseWidth;
+                GameObject inst = Instantiate(grassPrefab, grassRoot.transform);
+                inst.name = $"CartoonGrass_{idx++}";
+                inst.transform.localScale = Vector3.one * s;
+                inst.transform.rotation = Quaternion.Euler(0f, rng.Next(0, 4) * 90f, 0f);
+                inst.transform.position = new Vector3(px, baseY - b.min.y * s - 0.03f, pz);
+
+                foreach (var col in inst.GetComponentsInChildren<Collider>(true))
+                {
+                    Destroy(col);
+                }
+
+                if (sharedGrassMats == null)
+                {
+                    StylizeHierarchy(inst, colorTint: new Color(1.04f, 1.12f, 0.94f, 1f), saturation: 1.55f, outlineWidth: 0.024f, rampSmooth: 0.035f);
+                    var firstRend = inst.GetComponentInChildren<Renderer>();
+                    if (firstRend != null) sharedGrassMats = firstRend.sharedMaterials;
+                }
+                else
+                {
+                    foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (r != null) r.sharedMaterials = sharedGrassMats;
+                    }
+                }
+            }
+
+            // 1. Fill all 4 inner green quadrants (VillageMeadow) edge-to-edge
+            const float innerStep = 3.55f;
+            const float innerTileWidth = 3.68f;
+            for (float gx = -26.8f; gx <= 26.8f; gx += innerStep)
+            {
+                for (float gz = -26.8f; gz <= 26.8f; gz += innerStep)
+                {
+                    Vector3 pos = new Vector3(gx, 0.010f, gz);
+                    if (Mathf.Abs(pos.x) < 4.6f || Mathf.Abs(pos.z) < 4.6f) continue;
+                    if (SafeZone.IsInsideSafePlaza(pos, 1.4f)) continue;
 
                     bool blocked = false;
                     for (int h = 0; h < housePositions.Count; h++)
                     {
                         Vector3 d = pos - housePositions[h];
-                        if (d.x * d.x + d.z * d.z < 14.5f) { blocked = true; break; }
+                        if (d.x * d.x + d.z * d.z < 8.5f) { blocked = true; break; }
                     }
                     if (blocked) continue;
 
-                    for (int p = 0; p < postPositions.Count; p++)
+                    SpawnGrassTile(gx, gz, innerTileWidth, 0.010f);
+                }
+            }
+
+            // 2. Fill outer green backdrop around the perimeter walls
+            const float outerStep = 5.4f;
+            const float outerTileWidth = 5.6f;
+            for (float gx = -43.5f; gx <= 43.5f; gx += outerStep)
+            {
+                for (float gz = -43.5f; gz <= 43.5f; gz += outerStep)
+                {
+                    if (Mathf.Abs(gx) < 30.8f && Mathf.Abs(gz) < 30.8f) continue;
+                    Vector3 pos = new Vector3(gx, 0.005f, gz);
+
+                    bool blocked = false;
+                    for (int h = 0; h < housePositions.Count; h++)
                     {
-                        Vector3 d = pos - postPositions[p];
-                        if (d.x * d.x + d.z * d.z < 2.25f) { blocked = true; break; }
+                        Vector3 d = pos - housePositions[h];
+                        if (d.x * d.x + d.z * d.z < 10.5f) { blocked = true; break; }
                     }
                     if (blocked) continue;
 
-                    for (int tr = 0; tr < treePositions.Count; tr++)
-                    {
-                        Vector3 d = pos - treePositions[tr];
-                        if (d.x * d.x + d.z * d.z < 1.3f) { blocked = true; break; }
-                    }
-                    if (blocked) continue;
-
-                    GameObject inst = Instantiate(grassPrefab, grassRoot.transform);
-                    inst.name = $"CartoonGrass_{idx++}";
-                    float s = patchScale * (0.90f + (float)rng.NextDouble() * 0.25f);
-                    inst.transform.localScale = Vector3.one * s;
-                    inst.transform.rotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
-                    inst.transform.position = new Vector3(pos.x, 0.012f - b.min.y * s, pos.z);
-
-                    foreach (var col in inst.GetComponentsInChildren<Collider>(true))
-                    {
-                        Destroy(col);
-                    }
-
-                    StylizeHierarchy(inst, colorTint: new Color(1.04f, 1.12f, 0.94f, 1f), saturation: 1.55f, outlineWidth: 0.024f, rampSmooth: 0.035f);
+                    SpawnGrassTile(gx, gz, outerTileWidth, 0.005f);
                 }
             }
         }
