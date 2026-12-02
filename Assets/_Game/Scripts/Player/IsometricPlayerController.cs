@@ -288,6 +288,10 @@ namespace Survival2D.Player
 
         private void HandleDash()
         {
+            if (SafeZone.IsInsideSafePlaza(transform.position, -0.15f)) return;
+            if (attackMoveLockTimer > 0f) return;
+            if (heroAnimator != null && heroAnimator.GetCurrentAnimatorStateInfo(0).IsName("UnarmedAttack")) return;
+
             bool dashPressed = false;
             if (Keyboard.current != null)
             {
