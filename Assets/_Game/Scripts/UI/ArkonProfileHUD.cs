@@ -6,16 +6,14 @@ using Survival2D.Inventory;
 namespace Survival2D.UI
 {
     /// <summary>
-    /// Top-left ARKON character profile HUD displaying the custom pumpkin portrait frame,
-    /// live character level (starting at 1), name, and HP bar.
+    /// Top-left ARKON character profile HUD displaying the clean pumpkin portrait frame,
+    /// live character level (starting at 1), and name directly over the ornate frame.
     /// </summary>
     public class ArkonProfileHUD : MonoBehaviour
     {
         private GameObject hudRoot;
         private Text levelText;
         private Text nameText;
-        private Image hpFill;
-        private Health playerHealth;
         private int lastScore;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -66,17 +64,6 @@ namespace Survival2D.UI
             {
                 hudRoot.SetActive(!hideForScreens);
             }
-
-            if (playerHealth == null)
-            {
-                var p = GameObject.FindGameObjectWithTag("Player");
-                if (p != null && p.TryGetComponent<Health>(out var h))
-                {
-                    playerHealth = h;
-                    playerHealth.onHealthChanged.AddListener((_, __) => RefreshHP());
-                    RefreshHP();
-                }
-            }
         }
 
         private void BuildUI()
@@ -102,7 +89,7 @@ namespace Survival2D.UI
             rootRect.anchoredPosition = new Vector2(18f, -14f);
             rootRect.sizeDelta = new Vector2(420f, 138f);
 
-            // Profile frame image
+            // Clean profile frame image (baked text already removed)
             var frameGo = new GameObject("ProfileFrame");
             frameGo.transform.SetParent(hudRoot.transform, false);
             var frameImg = frameGo.AddComponent<Image>();
@@ -114,43 +101,26 @@ namespace Survival2D.UI
             }
             StretchFull(frameImg.rectTransform);
 
-            // Cover baked "Nv. 400" inside the center shield with live level (100% opaque)
-            var lvlCover = CreateImage("LevelShieldPatch", hudRoot.transform, new Color(0.26f, 0.015f, 0.025f, 1.0f));
-            lvlCover.rectTransform.anchorMin = new Vector2(0.292f, 0.335f);
-            lvlCover.rectTransform.anchorMax = new Vector2(0.392f, 0.660f);
-            lvlCover.rectTransform.offsetMin = Vector2.zero;
-            lvlCover.rectTransform.offsetMax = Vector2.zero;
-            lvlCover.raycastTarget = false;
-
-            levelText = CreateText("LiveLevelText", lvlCover.transform, "Nv.\n1", 15, FontStyle.Bold, new Color(0.98f, 0.90f, 0.62f, 1f));
+            // Live level directly inside the crimson shield
+            levelText = CreateText("LiveLevelText", hudRoot.transform, "Nv.\n1", 15, FontStyle.Bold, new Color(0.98f, 0.90f, 0.62f, 1f));
             levelText.lineSpacing = 0.85f;
-            StretchFull(levelText.rectTransform);
+            levelText.rectTransform.anchorMin = new Vector2(0.292f, 0.335f);
+            levelText.rectTransform.anchorMax = new Vector2(0.392f, 0.660f);
+            levelText.rectTransform.offsetMin = Vector2.zero;
+            levelText.rectTransform.offsetMax = Vector2.zero;
+            var lvlShadow = levelText.gameObject.AddComponent<Shadow>();
+            lvlShadow.effectColor = Color.black;
+            lvlShadow.effectDistance = new Vector2(1.5f, -1.5f);
 
-            // Cover baked "ARKON01" inside the nameplate bar with live hero name (100% opaque)
-            var nameCover = CreateImage("NameplatePatch", hudRoot.transform, new Color(0.055f, 0.063f, 0.086f, 1.0f));
-            nameCover.rectTransform.anchorMin = new Vector2(0.405f, 0.365f);
-            nameCover.rectTransform.anchorMax = new Vector2(0.875f, 0.645f);
-            nameCover.rectTransform.offsetMin = Vector2.zero;
-            nameCover.rectTransform.offsetMax = Vector2.zero;
-            nameCover.raycastTarget = false;
-
-            nameText = CreateText("LiveNameText", nameCover.transform, "ARKON01", 19, FontStyle.Bold, new Color(0.98f, 0.86f, 0.44f, 1f));
-            StretchFull(nameText.rectTransform);
-
-            // Slim HP Bar below nameplate
-            var hpBg = CreateImage("ProfileHPBg", hudRoot.transform, new Color(0.04f, 0.04f, 0.06f, 0.90f));
-            hpBg.rectTransform.anchorMin = new Vector2(0.41f, 0.25f);
-            hpBg.rectTransform.anchorMax = new Vector2(0.86f, 0.33f);
-            hpBg.rectTransform.offsetMin = Vector2.zero;
-            hpBg.rectTransform.offsetMax = Vector2.zero;
-            hpBg.raycastTarget = false;
-
-            hpFill = CreateImage("ProfileHPFill", hpBg.transform, new Color(0.82f, 0.16f, 0.18f, 1f));
-            hpFill.rectTransform.anchorMin = Vector2.zero;
-            hpFill.rectTransform.anchorMax = Vector2.one;
-            hpFill.rectTransform.offsetMin = new Vector2(1.5f, 1.5f);
-            hpFill.rectTransform.offsetMax = new Vector2(-1.5f, -1.5f);
-            hpFill.raycastTarget = false;
+            // Live hero name directly inside the ornate nameplate
+            nameText = CreateText("LiveNameText", hudRoot.transform, "ARKON01", 20, FontStyle.Bold, new Color(0.98f, 0.86f, 0.44f, 1f));
+            nameText.rectTransform.anchorMin = new Vector2(0.405f, 0.365f);
+            nameText.rectTransform.anchorMax = new Vector2(0.875f, 0.645f);
+            nameText.rectTransform.offsetMin = Vector2.zero;
+            nameText.rectTransform.offsetMax = Vector2.zero;
+            var nameShadow = nameText.gameObject.AddComponent<Shadow>();
+            nameShadow.effectColor = Color.black;
+            nameShadow.effectDistance = new Vector2(1.8f, -1.8f);
         }
 
         public void RefreshProfile()
@@ -160,23 +130,6 @@ namespace Survival2D.UI
 
             if (levelText != null) levelText.text = $"Nv.\n{lvl}";
             if (nameText != null) nameText.text = heroName;
-            RefreshHP();
-        }
-
-        private void RefreshHP()
-        {
-            if (hpFill == null || playerHealth == null) return;
-            float pct = playerHealth.MaxHealth > 0 ? Mathf.Clamp01((float)playerHealth.CurrentHealth / playerHealth.MaxHealth) : 1f;
-            hpFill.rectTransform.anchorMax = new Vector2(pct, 1f);
-        }
-
-        private static Image CreateImage(string name, Transform parent, Color color)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            var img = go.AddComponent<Image>();
-            img.color = color;
-            return img;
         }
 
         private static Text CreateText(string name, Transform parent, string text, int size, FontStyle style, Color color)
