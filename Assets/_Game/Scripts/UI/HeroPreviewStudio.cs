@@ -147,8 +147,8 @@ namespace Survival2D.UI
             iconClone.transform.localScale = Vector3.one;
 
             Bounds sb = CalculateBounds(iconClone);
-            float radius = Mathf.Max(0.45f, sb.extents.magnitude);
-            float dist = (radius * 1.15f) / Mathf.Tan(swordCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float halfSize = Mathf.Max(0.25f, Mathf.Max(sb.extents.x, Mathf.Max(sb.extents.y, sb.extents.z)));
+            float dist = (halfSize * 0.85f) / Mathf.Tan(swordCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
 
             swordCam.transform.position = sb.center + new Vector3(0f, 0f, dist);
             swordCam.transform.LookAt(sb.center);

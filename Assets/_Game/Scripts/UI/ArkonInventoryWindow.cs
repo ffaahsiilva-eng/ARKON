@@ -70,18 +70,22 @@ namespace Survival2D.UI
         private Text itemDetailText;
         private RawImage heroPreviewRaw;
         private RawImage equippedSwordIcon;
-        private Image weaponSlotHighlight;
+        private RectTransform weaponSlotRect;
+        private RawImage dragGhostIcon;
+        private Canvas rootCanvas;
         private Button swordActionButton;
         private Text swordActionLabel;
         private Image swordActionBg;
 
         private readonly RawImage[] bagSwordIcons = new RawImage[BagCapacity];
+        private readonly RectTransform[] bagCellRects = new RectTransform[BagCapacity];
         private readonly HashSet<int> occupiedStarterSlots = new HashSet<int>();
 
         private HeroPreviewStudio studio;
         private bool isOpen;
         private int swordBagSlot = -1; // -1 = equipped in Arma Principal
         private bool inspectingSword;
+        private bool isDraggingSword;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Init()
@@ -118,6 +122,7 @@ namespace Survival2D.UI
                 studio = HeroPreviewStudio.Create(new Vector3(480f, -200f, 480f), 540, 760);
                 if (heroPreviewRaw != null) heroPreviewRaw.texture = studio.HeroTexture;
                 if (equippedSwordIcon != null) equippedSwordIcon.texture = studio.SwordTexture;
+                if (dragGhostIcon != null) dragGhostIcon.texture = studio.SwordTexture;
                 for (int i = 0; i < bagSwordIcons.Length; i++)
                 {
                     if (bagSwordIcons[i] != null) bagSwordIcons[i].texture = studio.SwordTexture;
@@ -195,19 +200,16 @@ namespace Survival2D.UI
         private void RefreshSwordVisuals()
         {
             bool equipped = IsSwordEquipped;
-            if (equippedSwordIcon != null) equippedSwordIcon.gameObject.SetActive(equipped);
-            if (weaponSlotHighlight != null)
+            if (equippedSwordIcon != null)
             {
-                weaponSlotHighlight.color = equipped
-                    ? new Color(0.95f, 0.72f, 0.22f, 0.22f)
-                    : new Color(0f, 0f, 0f, 0.01f);
+                equippedSwordIcon.gameObject.SetActive(equipped && !isDraggingSword);
             }
 
             for (int i = 0; i < bagSwordIcons.Length; i++)
             {
                 if (bagSwordIcons[i] != null)
                 {
-                    bagSwordIcons[i].gameObject.SetActive(!equipped && i == swordBagSlot);
+                    bagSwordIcons[i].gameObject.SetActive(!equipped && i == swordBagSlot && !isDraggingSword);
                 }
             }
 
@@ -277,9 +279,9 @@ namespace Survival2D.UI
 
         private void BuildUI()
         {
-            var canvas = gameObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 8500;
+            rootCanvas = gameObject.AddComponent<Canvas>();
+            rootCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            rootCanvas.sortingOrder = 8500;
 
             var scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -309,6 +311,14 @@ namespace Survival2D.UI
 
             BuildLeftHeroPanel(frame.transform);
             BuildRightInventoryPanel(frame.transform);
+
+            // Floating drag ghost for sword drag-and-drop
+            var ghostGo = new GameObject("SwordDragGhost");
+            ghostGo.transform.SetParent(windowRoot.transform, false);
+            dragGhostIcon = ghostGo.AddComponent<RawImage>();
+            dragGhostIcon.raycastTarget = false;
+            dragGhostIcon.rectTransform.sizeDelta = new Vector2(86f, 86f);
+            ghostGo.SetActive(false);
         }
 
         private void BuildLeftHeroPanel(Transform parent)
@@ -451,22 +461,25 @@ namespace Survival2D.UI
                 var btn = slotGo.AddComponent<Button>();
                 if (def.isWeaponSlot)
                 {
-                    weaponSlotHighlight = sImg;
+                    weaponSlotRect = sImg.rectTransform;
                     var swGo = new GameObject("EquippedSword3DIcon");
                     swGo.transform.SetParent(slotGo.transform, false);
                     equippedSwordIcon = swGo.AddComponent<RawImage>();
                     equippedSwordIcon.raycastTarget = false;
-                    StretchFull(equippedSwordIcon.rectTransform, 3f);
+                    StretchFull(equippedSwordIcon.rectTransform, -6f);
+
+                    var drag = slotGo.AddComponent<SwordDragHandler>();
+                    drag.Init(this, -1);
 
                     btn.onClick.AddListener(() =>
                     {
                         if (IsSwordEquipped)
                         {
-                            ShowItemDetail("Espada Gélida de Arkon +9 (Equipada)", "Ataque +120 | Corte Amplo. Clique abaixo para desequipar.", true);
+                            ShowItemDetail("Espada Gélida de Arkon +9 (Equipada)", "Arraste para a bolsa ou clique no botão abaixo para desequipar.", true);
                         }
                         else
                         {
-                            ShowItemDetail("Arma Principal: Vazio", "A espada está na bolsa. Clique nela na bolsa para equipar.", false);
+                            ShowItemDetail("Arma Principal: Vazio", "Arraste a espada da bolsa para cá ou clique em 'Equipar Espada'.", false);
                         }
                     });
                 }
@@ -516,6 +529,7 @@ namespace Survival2D.UI
                     cellOutline.effectColor = new Color(0.28f, 0.30f, 0.36f, 0.85f);
                     cellOutline.effectDistance = new Vector2(1f, -1f);
 
+                    bagCellRects[idx] = cell.rectTransform;
                     var btn = cell.gameObject.AddComponent<Button>();
 
                     // 3D sword icon inside bag cell (shown when swordBagSlot == idx)
@@ -523,9 +537,12 @@ namespace Survival2D.UI
                     swBagGo.transform.SetParent(cell.transform, false);
                     var swBagRaw = swBagGo.AddComponent<RawImage>();
                     swBagRaw.raycastTarget = false;
-                    StretchFull(swBagRaw.rectTransform, 2f);
+                    StretchFull(swBagRaw.rectTransform, -3f);
                     swBagGo.SetActive(false);
                     bagSwordIcons[idx] = swBagRaw;
+
+                    var bagDrag = cell.gameObject.AddComponent<SwordDragHandler>();
+                    bagDrag.Init(this, idx);
 
                     if (starterMap.TryGetValue(idx, out var item))
                     {
@@ -639,6 +656,99 @@ namespace Survival2D.UI
             rt.anchorMax = Vector2.one;
             rt.offsetMin = new Vector2(padding, padding);
             rt.offsetMax = new Vector2(-padding, -padding);
+        }
+
+        internal bool CanDragFromSlot(int slotIdx)
+        {
+            if (slotIdx < 0) return IsSwordEquipped;
+            return !IsSwordEquipped && swordBagSlot == slotIdx;
+        }
+
+        internal void BeginSwordDrag(Vector2 screenPos)
+        {
+            isDraggingSword = true;
+            RefreshSwordVisuals();
+            if (dragGhostIcon != null)
+            {
+                dragGhostIcon.gameObject.SetActive(true);
+                UpdateSwordDrag(screenPos);
+            }
+        }
+
+        internal void UpdateSwordDrag(Vector2 screenPos)
+        {
+            if (dragGhostIcon == null || windowRoot == null) return;
+            var rootRect = windowRoot.GetComponent<RectTransform>();
+            Camera uiCam = rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? rootCanvas.worldCamera : null;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(rootRect, screenPos, uiCam, out Vector2 localPos))
+            {
+                dragGhostIcon.rectTransform.anchoredPosition = localPos;
+            }
+        }
+
+        internal void EndSwordDrag(Vector2 screenPos)
+        {
+            isDraggingSword = false;
+            if (dragGhostIcon != null) dragGhostIcon.gameObject.SetActive(false);
+
+            Camera uiCam = rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? rootCanvas.worldCamera : null;
+
+            if (weaponSlotRect != null && RectTransformUtility.RectangleContainsScreenPoint(weaponSlotRect, screenPos, uiCam))
+            {
+                IsSwordEquipped = true;
+                swordBagSlot = -1;
+                RefreshSwordVisuals();
+                ShowItemDetail("Espada Gélida de Arkon +9 (Equipada)", "Arraste para a bolsa ou clique abaixo para desequipar.", true);
+                return;
+            }
+
+            for (int i = 0; i < BagCapacity; i++)
+            {
+                if (occupiedStarterSlots.Contains(i) || bagCellRects[i] == null) continue;
+                if (RectTransformUtility.RectangleContainsScreenPoint(bagCellRects[i], screenPos, uiCam))
+                {
+                    IsSwordEquipped = false;
+                    swordBagSlot = i;
+                    RefreshSwordVisuals();
+                    ShowItemDetail("Espada Gélida de Arkon +9 (Na Bolsa)", "Arraste de volta para a mão ou clique em 'Equipar Espada'.", true);
+                    return;
+                }
+            }
+
+            RefreshSwordVisuals();
+        }
+
+        private class SwordDragHandler : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+        {
+            private ArkonInventoryWindow owner;
+            private int slotIdx;
+            private bool activeDrag;
+
+            public void Init(ArkonInventoryWindow win, int idx)
+            {
+                owner = win;
+                slotIdx = idx;
+            }
+
+            public void OnBeginDrag(PointerEventData eventData)
+            {
+                if (owner == null || !owner.CanDragFromSlot(slotIdx)) return;
+                activeDrag = true;
+                owner.BeginSwordDrag(eventData.position);
+            }
+
+            public void OnDrag(PointerEventData eventData)
+            {
+                if (!activeDrag || owner == null) return;
+                owner.UpdateSwordDrag(eventData.position);
+            }
+
+            public void OnEndDrag(PointerEventData eventData)
+            {
+                if (!activeDrag || owner == null) return;
+                activeDrag = false;
+                owner.EndSwordDrag(eventData.position);
+            }
         }
     }
 }
