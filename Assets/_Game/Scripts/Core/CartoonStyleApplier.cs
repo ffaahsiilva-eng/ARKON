@@ -79,7 +79,7 @@ namespace Survival2D.Core
             if (playerTransform != null && playerShadow != null)
             {
                 Vector3 pos = playerTransform.position;
-                playerShadow.position = new Vector3(pos.x, 0.028f, pos.z);
+                playerShadow.position = new Vector3(pos.x, 0.035f, pos.z);
             }
         }
 
@@ -215,7 +215,7 @@ namespace Survival2D.Core
 
         private void CreateRoundShadowMaterial()
         {
-            const int size = 64;
+            const int size = 96;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
                 wrapMode = TextureWrapMode.Clamp,
@@ -229,8 +229,9 @@ namespace Survival2D.Core
                     float nx = (x / (float)(size - 1)) * 2f - 1f;
                     float ny = (y / (float)(size - 1)) * 2f - 1f;
                     float r = Mathf.Sqrt(nx * nx + ny * ny);
-                    float alpha = Mathf.Clamp01(1f - Mathf.SmoothStep(0.32f, 0.98f, r)) * 0.62f;
-                    tex.SetPixel(x, y, new Color(0.02f, 0.02f, 0.05f, alpha));
+                    // Crisp dark cartoon contact shadow (solid center, tight soft rim)
+                    float alpha = Mathf.Clamp01(1f - Mathf.SmoothStep(0.72f, 0.98f, r)) * 0.80f;
+                    tex.SetPixel(x, y, new Color(0.01f, 0.01f, 0.02f, alpha));
                 }
             }
             tex.Apply();
@@ -240,6 +241,7 @@ namespace Survival2D.Core
             shadowMat = new Material(s);
             shadowMat.mainTexture = tex;
             shadowMat.color = Color.white;
+            shadowMat.renderQueue = 3050;
         }
 
         private void EnsureRoundShadow(Transform target, string shadowName, float diameter, ref Transform shadowOut, bool parentToTarget = false)
@@ -255,16 +257,16 @@ namespace Survival2D.Core
             if (parentToTarget)
             {
                 quad.transform.SetParent(target, false);
-                quad.transform.localPosition = new Vector3(0f, 0.028f, 0f);
+                quad.transform.localPosition = new Vector3(0f, 0.035f, 0f);
             }
             else
             {
-                quad.transform.position = new Vector3(target.position.x, 0.028f, target.position.z);
+                quad.transform.position = new Vector3(target.position.x, 0.035f, target.position.z);
                 DontDestroyOnLoad(quad);
             }
 
             quad.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            quad.transform.localScale = new Vector3(diameter, diameter, 1f);
+            quad.transform.localScale = new Vector3(diameter, diameter * 0.82f, 1f);
 
             var rend = quad.GetComponent<MeshRenderer>();
             if (rend != null)
