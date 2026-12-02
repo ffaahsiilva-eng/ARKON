@@ -89,7 +89,7 @@ namespace Survival2D.Core
             {
                 playerTransform = player.transform;
                 EnsureRoundShadow(playerTransform, "PlayerRoundShadow", 1.65f, ref playerShadow);
-                StylizeHierarchy(player, colorLift: 0.28f, outlineWidth: 0.032f, rampSmooth: 0.035f);
+                StylizeHierarchy(player, colorLift: 0.0f, outlineWidth: 0.032f, rampSmooth: 0.035f);
             }
 
             // 2. All Monsters
@@ -105,7 +105,7 @@ namespace Survival2D.Core
                 if (n.StartsWith("MedievalHouse") || n.StartsWith("BackdropHouse") || n.Contains("CartoonHouse") ||
                     n.StartsWith("MedievalTree") || n.StartsWith("OuterTree") || n.Contains("CartoonTree"))
                 {
-                    StylizeHierarchy(t.gameObject, colorLift: 0.20f, outlineWidth: 0.025f, rampSmooth: 0.045f);
+                    StylizeHierarchy(t.gameObject, colorLift: 0.0f, outlineWidth: 0.025f, rampSmooth: 0.045f);
                 }
             }
         }
@@ -119,7 +119,7 @@ namespace Survival2D.Core
                 if (e == null) continue;
                 if (stylizedObjects.Contains(e.gameObject)) continue;
 
-                StylizeHierarchy(e.gameObject, colorLift: 0.26f, outlineWidth: 0.032f, rampSmooth: 0.035f);
+                StylizeHierarchy(e.gameObject, colorLift: 0.0f, outlineWidth: 0.032f, rampSmooth: 0.035f);
                 Transform dummy = null;
                 if (e.transform.Find("EnemyRoundShadow") == null)
                 {
@@ -150,8 +150,7 @@ namespace Survival2D.Core
 
                     if (src.shader == comicToonShader)
                     {
-                        // Boost existing ComicToonURP parameters for stronger cartoon look
-                        src.SetFloat(ColorLiftId, Mathf.Max(src.GetFloat(ColorLiftId), colorLift));
+                        src.SetFloat(ColorLiftId, 0f);
                         src.SetFloat(OutlineWidthId, Mathf.Max(src.GetFloat(OutlineWidthId), outlineWidth));
                         src.SetFloat(RampSmoothId, Mathf.Min(src.GetFloat(RampSmoothId), rampSmooth));
                         continue;

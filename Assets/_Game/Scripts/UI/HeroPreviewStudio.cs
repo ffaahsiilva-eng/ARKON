@@ -46,7 +46,7 @@ namespace Survival2D.UI
             keyLightGo.transform.rotation = Quaternion.Euler(28f, 155f, 0f);
             var keyLight = keyLightGo.AddComponent<Light>();
             keyLight.type = LightType.Directional;
-            keyLight.intensity = 1.45f;
+            keyLight.intensity = 0.55f;
             keyLight.color = new Color(1f, 0.94f, 0.86f);
 
             // Hero Camera (isolated far from main arena)
