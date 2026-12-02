@@ -130,10 +130,23 @@ namespace Survival2D.UI
                     leftForearmStretchIdx = System.Array.IndexOf(names, "Left Forearm Stretch");
                     rightForearmStretchIdx = System.Array.IndexOf(names, "Right Forearm Stretch");
 
-                    if (leftArmDownIdx >= 0) uprightPose.muscles[leftArmDownIdx] = -0.58f;
-                    if (rightArmDownIdx >= 0) uprightPose.muscles[rightArmDownIdx] = -0.52f;
-                    if (leftForearmStretchIdx >= 0) uprightPose.muscles[leftForearmStretchIdx] = 0.72f;
-                    if (rightForearmStretchIdx >= 0) uprightPose.muscles[rightForearmStretchIdx] = 0.65f;
+                    // Straighten legs & spine completely (+1.0 = fully straight for Stretch muscles!)
+                    SetMuscle(names, "Left Lower Leg Stretch", 1.0f);
+                    SetMuscle(names, "Right Lower Leg Stretch", 1.0f);
+                    SetMuscle(names, "Left Upper Leg Front-Back", -0.22f);
+                    SetMuscle(names, "Right Upper Leg Front-Back", -0.22f);
+                    SetMuscle(names, "Left Upper Leg In-Out", -0.10f);
+                    SetMuscle(names, "Right Upper Leg In-Out", -0.10f);
+                    SetMuscle(names, "Left Foot Up-Down", 0.05f);
+                    SetMuscle(names, "Right Foot Up-Down", 0.05f);
+                    SetMuscle(names, "Spine Front-Back", 0.14f);
+                    SetMuscle(names, "Chest Front-Back", 0.10f);
+                    SetMuscle(names, "Neck Nod Down-Up", 0.05f);
+
+                    if (leftArmDownIdx >= 0) uprightPose.muscles[leftArmDownIdx] = -0.62f;
+                    if (rightArmDownIdx >= 0) uprightPose.muscles[rightArmDownIdx] = -0.54f;
+                    if (leftForearmStretchIdx >= 0) uprightPose.muscles[leftForearmStretchIdx] = 0.85f;
+                    if (rightForearmStretchIdx >= 0) uprightPose.muscles[rightForearmStretchIdx] = 0.72f;
 
                     cloneAnim.enabled = false;
                     poseHandler.SetHumanPose(ref uprightPose);
@@ -222,14 +235,23 @@ namespace Survival2D.UI
             }
         }
 
+        private void SetMuscle(string[] muscleNames, string muscleName, float value)
+        {
+            int idx = System.Array.IndexOf(muscleNames, muscleName);
+            if (idx >= 0 && idx < uprightPose.muscles.Length)
+            {
+                uprightPose.muscles[idx] = value;
+            }
+        }
+
         private void LateUpdate()
         {
             if (heroClone == null || poseHandler == null) return;
 
             // Subtle breathing in a straight, upright standing pose
             float breath = Mathf.Sin(Time.unscaledTime * 2.2f) * 0.015f;
-            if (leftArmDownIdx >= 0) uprightPose.muscles[leftArmDownIdx] = -0.58f + breath;
-            if (rightArmDownIdx >= 0) uprightPose.muscles[rightArmDownIdx] = -0.52f + breath;
+            if (leftArmDownIdx >= 0) uprightPose.muscles[leftArmDownIdx] = -0.62f + breath;
+            if (rightArmDownIdx >= 0) uprightPose.muscles[rightArmDownIdx] = -0.54f + breath;
             poseHandler.SetHumanPose(ref uprightPose);
         }
 
