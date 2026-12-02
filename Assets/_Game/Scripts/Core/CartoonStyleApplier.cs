@@ -137,6 +137,7 @@ namespace Survival2D.Core
             BuildElevatedPlazaAndStairs();
             ReplaceBraziersWithLampPosts();
             ReplacePlazaCratesWithTripoModel();
+            ReplacePlazaBenchesWithTripoModel();
             ApplyWallTexture();
             EnsureRuntimeGrassNearTrees();
             ShrinkAmbientParticles();
@@ -530,6 +531,54 @@ namespace Survival2D.Core
                     targetHeight,
                     Mathf.Max(0.45f, cb.size.z * scale)
                 );
+            }
+        }
+
+        private void ReplacePlazaBenchesWithTripoModel()
+        {
+            GameObject benchPrefab = Resources.Load<GameObject>("Models/PlazaBench_Tripo");
+            if (benchPrefab == null) return;
+
+            Bounds bb = MeasureBounds(benchPrefab);
+            bool lengthAlongZ = bb.size.z > bb.size.x * 1.15f;
+            float longest = Mathf.Max(0.1f, Mathf.Max(bb.size.x, bb.size.z));
+            float shortest = Mathf.Max(0.1f, Mathf.Min(bb.size.x, bb.size.z));
+            const float targetLength = 2.2f;
+            float scale = targetLength / longest;
+            float height = bb.size.y * scale;
+            float depth = shortest * scale;
+
+            var allTransforms = FindObjectsByType<Transform>();
+            for (int i = 0; i < allTransforms.Length; i++)
+            {
+                Transform bench = allTransforms[i];
+                if (bench == null) continue;
+                if (!bench.name.StartsWith("CourtyardBench_") && !bench.name.StartsWith("VillageBench_")) continue;
+                if (bench.Find("PlazaBench_3D") != null) continue;
+
+                // Remove primitive wooden bench parts
+                for (int c = bench.childCount - 1; c >= 0; c--)
+                {
+                    Transform child = bench.GetChild(c);
+                    if (child != null && (child.name == "Seat" || child.name == "Backrest" || child.name == "LegL" || child.name == "LegR"))
+                    {
+                        Destroy(child.gameObject);
+                    }
+                }
+
+                GameObject benchInst = Instantiate(benchPrefab, bench, false);
+                benchInst.name = "PlazaBench_3D";
+                benchInst.transform.localScale = Vector3.one * scale;
+                benchInst.transform.localRotation = lengthAlongZ ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
+                Vector3 localOffset = benchInst.transform.localRotation * new Vector3(-bb.center.x * scale, 0f, -bb.center.z * scale);
+                benchInst.transform.localPosition = new Vector3(localOffset.x, -bb.min.y * scale, localOffset.z);
+                foreach (var col in benchInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
+                StylizeHierarchy(benchInst, Color.white, 1.25f, 0.015f, 0.05f);
+
+                var box = bench.GetComponent<BoxCollider>();
+                if (box == null) box = bench.gameObject.AddComponent<BoxCollider>();
+                box.center = new Vector3(0f, height * 0.5f, 0f);
+                box.size = new Vector3(targetLength, height, Mathf.Max(0.55f, depth));
             }
         }
 
