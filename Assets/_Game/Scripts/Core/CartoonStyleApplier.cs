@@ -97,8 +97,9 @@ namespace Survival2D.Core
             // 2. All Monsters
             ApplyToEnemies();
 
-            // 3. Unify entire ground with the stone tile texture & shrink ambient firefly particles
+            // 3. Unify outer ground with the stone tile texture, then apply custom texture to Safe Plaza
             UnifyGroundToStoneTiles();
+            ApplySafePlazaFloorTexture();
             ShrinkAmbientParticles();
 
             // 4. All Houses & Trees
@@ -156,6 +157,27 @@ namespace Survival2D.Core
 
                 rend.sharedMaterial = newMat;
             }
+        }
+
+        private void ApplySafePlazaFloorTexture()
+        {
+            Texture2D safeTex = Resources.Load<Texture2D>("Textures/PlazaSafeFloor");
+            if (safeTex == null) return;
+
+            safeTex.wrapMode = TextureWrapMode.Repeat;
+            var plazaFloor = GameObject.Find("CentralPlazaFloor");
+            if (plazaFloor == null) return;
+
+            var rend = plazaFloor.GetComponent<Renderer>();
+            if (rend == null || rend.sharedMaterial == null) return;
+
+            Material newMat = new Material(rend.sharedMaterial);
+            newMat.name = "PlazaSafeFloor_Custom";
+            if (newMat.HasProperty(BaseMapId)) newMat.SetTexture(BaseMapId, safeTex);
+            newMat.mainTexture = safeTex;
+            if (newMat.HasProperty(BaseColorId)) newMat.SetColor(BaseColorId, new Color(0.95f, 0.95f, 0.95f, 1f));
+            newMat.mainTextureScale = new Vector2(5f, 5f);
+            rend.sharedMaterial = newMat;
         }
 
         private void ShrinkAmbientParticles()
