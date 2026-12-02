@@ -245,7 +245,11 @@ namespace Survival2D.Player
                 return;
             }
 
-            if (attackMoveLockTimer > 0f)
+            bool isPlayingAttackAnim = heroAnimator != null &&
+                (heroAnimator.GetCurrentAnimatorStateInfo(0).IsName("UnarmedAttack") ||
+                 heroAnimator.GetNextAnimatorStateInfo(0).IsName("UnarmedAttack"));
+
+            if (attackMoveLockTimer > 0f || isPlayingAttackAnim)
             {
                 rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
                 return;

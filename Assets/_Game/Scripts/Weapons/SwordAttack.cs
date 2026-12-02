@@ -137,12 +137,12 @@ namespace Survival2D.Weapons
 
         private void PerformUnarmedAttack()
         {
-            slashCooldownTimer = 0.45f;
+            slashCooldownTimer = 0.85f;
             Vector3 forward = ResolveAttackForward();
 
             if (TryGetComponent<Survival2D.Player.IsometricPlayerController>(out var ctrl))
             {
-                ctrl.LockMovementForAttack(0.42f);
+                ctrl.LockMovementForAttack(0.90f);
             }
 
             if (heroAnimator == null) heroAnimator = GetComponentInChildren<Animator>();
