@@ -50,7 +50,7 @@ namespace Survival2D.UI
         {
             EnsureEventSystem();
             crestSprite = CreateCrestSprite();
-            studio = HeroPreviewStudio.Create(new Vector3(450f, -200f, 450f), 640, 860);
+            studio = HeroPreviewStudio.Create(new Vector3(450f, -200f, 450f), 640, 860, "CharSelectIdle");
             BuildUI();
         }
 

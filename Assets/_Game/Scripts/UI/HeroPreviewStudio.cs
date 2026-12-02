@@ -29,10 +29,13 @@ namespace Survival2D.UI
         private Vector3 swordCenterWorld;
         private bool isSwordHoverSpinning;
 
-        public static HeroPreviewStudio Create(Vector3 stageOffset, int heroWidth = 512, int heroHeight = 768)
+        private string initialAnimState = "Idle";
+
+        public static HeroPreviewStudio Create(Vector3 stageOffset, int heroWidth = 512, int heroHeight = 768, string animState = "Idle")
         {
             var go = new GameObject("HeroPreviewStudio");
             var studio = go.AddComponent<HeroPreviewStudio>();
+            studio.initialAnimState = string.IsNullOrEmpty(animState) ? "Idle" : animState;
             studio.Initialize(stageOffset, heroWidth, heroHeight);
             return studio;
         }
@@ -113,7 +116,7 @@ namespace Survival2D.UI
                 cloneAnim.applyRootMotion = false;
                 cloneAnim.updateMode = AnimatorUpdateMode.UnscaledTime;
                 cloneAnim.SetFloat("Speed", 0f);
-                cloneAnim.Play("Idle", 0, 0f);
+                PlayState(initialAnimState);
             }
 
             heroSwordPivot = FindSwordPivot(heroClone.transform);
@@ -209,6 +212,20 @@ namespace Survival2D.UI
             {
                 swordIconClone.transform.RotateAround(swordCenterWorld, Vector3.up, Time.unscaledDeltaTime * 55f);
                 swordCam.Render();
+            }
+        }
+
+        public void PlayState(string stateName)
+        {
+            if (cloneAnim == null || string.IsNullOrEmpty(stateName)) return;
+            int hash = Animator.StringToHash(stateName);
+            if (cloneAnim.HasState(0, hash))
+            {
+                cloneAnim.Play(hash, 0, 0f);
+            }
+            else
+            {
+                cloneAnim.Play("Idle", 0, 0f);
             }
         }
 
