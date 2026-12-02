@@ -1,0 +1,274 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Survival2D.Enemies;
+
+namespace Survival2D.Core
+{
+    /// <summary>
+    /// Applies a unified cartoon cel-shaded look (Survival2D/ComicToonURP with crisp ink outlines)
+    /// to the Player, all Monsters, Houses, and Trees, and places a soft round shadow under the Player's feet.
+    /// </summary>
+    public class CartoonStyleApplier : MonoBehaviour
+    {
+        private static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
+        private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
+        private static readonly int GltfTexId = Shader.PropertyToID("baseColorTexture");
+
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private static readonly int GltfColorId = Shader.PropertyToID("baseColorFactor");
+
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+        private static readonly int GltfEmissiveId = Shader.PropertyToID("emissiveFactor");
+
+        private static readonly int ShadowColorId = Shader.PropertyToID("_ShadowColor");
+        private static readonly int RampThresholdId = Shader.PropertyToID("_RampThreshold");
+        private static readonly int RampSmoothId = Shader.PropertyToID("_RampSmooth");
+        private static readonly int SpecStrengthId = Shader.PropertyToID("_SpecStrength");
+        private static readonly int ColorLiftId = Shader.PropertyToID("_ColorLift");
+        private static readonly int OutlineWidthId = Shader.PropertyToID("_OutlineWidth");
+        private static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
+
+        private Shader comicToonShader;
+        private Material shadowMat;
+        private Transform playerTransform;
+        private Transform playerShadow;
+        private readonly HashSet<GameObject> stylizedObjects = new HashSet<GameObject>();
+        private float rescanTimer = 1.0f;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Init()
+        {
+            if (FindAnyObjectByType<CartoonStyleApplier>() != null) return;
+            var go = new GameObject("CartoonStyleApplier");
+            DontDestroyOnLoad(go);
+            go.AddComponent<CartoonStyleApplier>();
+        }
+
+        private void Start()
+        {
+            comicToonShader = Shader.Find("Survival2D/ComicToonURP");
+            CreateRoundShadowMaterial();
+            ApplyToAllSceneEntities();
+        }
+
+        private void Update()
+        {
+            rescanTimer -= Time.deltaTime;
+            if (rescanTimer <= 0f)
+            {
+                rescanTimer = 1.25f;
+                ApplyToEnemies();
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (playerTransform == null)
+            {
+                var p = GameObject.FindGameObjectWithTag("Player");
+                if (p != null)
+                {
+                    playerTransform = p.transform;
+                    EnsureRoundShadow(playerTransform, "PlayerRoundShadow", 1.65f, ref playerShadow);
+                }
+            }
+
+            if (playerTransform != null && playerShadow != null)
+            {
+                Vector3 pos = playerTransform.position;
+                playerShadow.position = new Vector3(pos.x, 0.028f, pos.z);
+            }
+        }
+
+        private void ApplyToAllSceneEntities()
+        {
+            // 1. Player + Round Shadow
+            var player = GameObject.FindGameObjectWithTag("Player");
+            if (player != null)
+            {
+                playerTransform = player.transform;
+                EnsureRoundShadow(playerTransform, "PlayerRoundShadow", 1.65f, ref playerShadow);
+                StylizeHierarchy(player, colorLift: 0.28f, outlineWidth: 0.032f, rampSmooth: 0.035f);
+            }
+
+            // 2. All Monsters
+            ApplyToEnemies();
+
+            // 3. All Houses & Trees
+            var allTransforms = FindObjectsByType<Transform>();
+            for (int i = 0; i < allTransforms.Length; i++)
+            {
+                Transform t = allTransforms[i];
+                if (t == null) continue;
+                string n = t.name;
+                if (n.StartsWith("MedievalHouse") || n.StartsWith("BackdropHouse") || n.Contains("CartoonHouse") ||
+                    n.StartsWith("MedievalTree") || n.StartsWith("OuterTree") || n.Contains("CartoonTree"))
+                {
+                    StylizeHierarchy(t.gameObject, colorLift: 0.20f, outlineWidth: 0.025f, rampSmooth: 0.045f);
+                }
+            }
+        }
+
+        private void ApplyToEnemies()
+        {
+            var enemies = FindObjectsByType<IsometricEnemy>();
+            for (int i = 0; i < enemies.Length; i++)
+            {
+                var e = enemies[i];
+                if (e == null) continue;
+                if (stylizedObjects.Contains(e.gameObject)) continue;
+
+                StylizeHierarchy(e.gameObject, colorLift: 0.26f, outlineWidth: 0.032f, rampSmooth: 0.035f);
+                Transform dummy = null;
+                if (e.transform.Find("EnemyRoundShadow") == null)
+                {
+                    EnsureRoundShadow(e.transform, "EnemyRoundShadow", 1.35f, ref dummy, parentToTarget: true);
+                }
+            }
+        }
+
+        private void StylizeHierarchy(GameObject root, float colorLift, float outlineWidth, float rampSmooth)
+        {
+            if (root == null || comicToonShader == null) return;
+            stylizedObjects.Add(root);
+
+            var renderers = root.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null) continue;
+                if (r is ParticleSystemRenderer || r is LineRenderer) continue;
+                if (r.gameObject.name.Contains("RoundShadow")) continue;
+
+                Material[] mats = r.sharedMaterials;
+                bool changed = false;
+                for (int m = 0; m < mats.Length; m++)
+                {
+                    Material src = mats[m];
+                    if (src == null) continue;
+
+                    if (src.shader == comicToonShader)
+                    {
+                        // Boost existing ComicToonURP parameters for stronger cartoon look
+                        src.SetFloat(ColorLiftId, Mathf.Max(src.GetFloat(ColorLiftId), colorLift));
+                        src.SetFloat(OutlineWidthId, Mathf.Max(src.GetFloat(OutlineWidthId), outlineWidth));
+                        src.SetFloat(RampSmoothId, Mathf.Min(src.GetFloat(RampSmoothId), rampSmooth));
+                        continue;
+                    }
+
+                    // Convert PBR / Lit / glTF material into ComicToonURP preserving texture & color
+                    Material toon = ConvertToComicToon(src, colorLift, outlineWidth, rampSmooth);
+                    if (toon != null)
+                    {
+                        mats[m] = toon;
+                        changed = true;
+                    }
+                }
+
+                if (changed)
+                {
+                    r.sharedMaterials = mats;
+                }
+            }
+        }
+
+        private Material ConvertToComicToon(Material src, float colorLift, float outlineWidth, float rampSmooth)
+        {
+            var mat = new Material(comicToonShader);
+            mat.name = src.name + "_Cartoon";
+
+            Texture tex = null;
+            if (src.HasProperty(BaseMapId)) tex = src.GetTexture(BaseMapId);
+            if (tex == null && src.HasProperty(MainTexId)) tex = src.GetTexture(MainTexId);
+            if (tex == null && src.HasProperty(GltfTexId)) tex = src.GetTexture(GltfTexId);
+            if (tex != null) mat.SetTexture(BaseMapId, tex);
+
+            Color col = Color.white;
+            if (src.HasProperty(BaseColorId)) col = src.GetColor(BaseColorId);
+            else if (src.HasProperty(ColorId)) col = src.GetColor(ColorId);
+            else if (src.HasProperty(GltfColorId)) col = src.GetColor(GltfColorId);
+            col.a = 1f;
+            mat.SetColor(BaseColorId, col);
+
+            Color emis = Color.black;
+            if (src.HasProperty(EmissionColorId)) emis = src.GetColor(EmissionColorId);
+            else if (src.HasProperty(GltfEmissiveId)) emis = src.GetColor(GltfEmissiveId);
+            mat.SetColor(EmissionColorId, emis);
+
+            mat.SetColor(ShadowColorId, new Color(0.32f, 0.36f, 0.52f, 1f));
+            mat.SetFloat(RampThresholdId, 0.44f);
+            mat.SetFloat(RampSmoothId, rampSmooth);
+            mat.SetFloat(SpecStrengthId, 0.28f);
+            mat.SetFloat(ColorLiftId, colorLift);
+            mat.SetFloat(OutlineWidthId, outlineWidth);
+            mat.SetColor(OutlineColorId, new Color(0.03f, 0.03f, 0.05f, 1f));
+
+            return mat;
+        }
+
+        private void CreateRoundShadowMaterial()
+        {
+            const int size = 64;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x / (float)(size - 1)) * 2f - 1f;
+                    float ny = (y / (float)(size - 1)) * 2f - 1f;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float alpha = Mathf.Clamp01(1f - Mathf.SmoothStep(0.32f, 0.98f, r)) * 0.62f;
+                    tex.SetPixel(x, y, new Color(0.02f, 0.02f, 0.05f, alpha));
+                }
+            }
+            tex.Apply();
+
+            Shader s = Shader.Find("Sprites/Default");
+            if (s == null) s = Shader.Find("Universal Render Pipeline/Unlit");
+            shadowMat = new Material(s);
+            shadowMat.mainTexture = tex;
+            shadowMat.color = Color.white;
+        }
+
+        private void EnsureRoundShadow(Transform target, string shadowName, float diameter, ref Transform shadowOut, bool parentToTarget = false)
+        {
+            if (target == null || shadowMat == null) return;
+            if (shadowOut != null) return;
+
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = shadowName;
+            var col = quad.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+
+            if (parentToTarget)
+            {
+                quad.transform.SetParent(target, false);
+                quad.transform.localPosition = new Vector3(0f, 0.028f, 0f);
+            }
+            else
+            {
+                quad.transform.position = new Vector3(target.position.x, 0.028f, target.position.z);
+                DontDestroyOnLoad(quad);
+            }
+
+            quad.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            quad.transform.localScale = new Vector3(diameter, diameter, 1f);
+
+            var rend = quad.GetComponent<MeshRenderer>();
+            if (rend != null)
+            {
+                rend.sharedMaterial = shadowMat;
+                rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                rend.receiveShadows = false;
+            }
+
+            shadowOut = quad.transform;
+        }
+    }
+}
