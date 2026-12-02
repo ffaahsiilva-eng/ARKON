@@ -9,6 +9,7 @@ Shader "Survival2D/ComicToonURP"
         _RampSmooth ("Cel Smoothness", Range(0.001, 0.5)) = 0.06
         _SpecStrength ("Rim Light Strength", Range(0.0, 1.0)) = 0.20
         _ColorLift ("Cartoon Color Lift", Range(0.0, 0.8)) = 0.0
+        _Saturation ("Color Saturation", Range(0.5, 2.5)) = 1.35
         [HDR] _EmissionColor ("Emission Color", Color) = (0, 0, 0, 1)
 
         [Header(Comic Ink Outline)]
@@ -45,6 +46,7 @@ Shader "Survival2D/ComicToonURP"
             half _RampSmooth;
             half _SpecStrength;
             half _ColorLift;
+            half _Saturation;
             half4 _EmissionColor;
             float _OutlineWidth;
             half4 _OutlineColor;
@@ -138,6 +140,8 @@ Shader "Survival2D/ComicToonURP"
                 half4 texColor = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
                 half3 liftedTex = lerp(texColor.rgb, half3(1.0, 1.0, 1.0), _ColorLift);
                 half3 albedo = liftedTex * _BaseColor.rgb;
+                half luma = dot(albedo, half3(0.299, 0.587, 0.114));
+                albedo = saturate(lerp(half3(luma, luma, luma), albedo, _Saturation));
                 half3 normalWS = normalize(input.normalWS);
                 half3 viewDirWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
 

@@ -26,6 +26,7 @@ namespace Survival2D.Core
         private static readonly int RampSmoothId = Shader.PropertyToID("_RampSmooth");
         private static readonly int SpecStrengthId = Shader.PropertyToID("_SpecStrength");
         private static readonly int ColorLiftId = Shader.PropertyToID("_ColorLift");
+        private static readonly int SaturationId = Shader.PropertyToID("_Saturation");
         private static readonly int OutlineWidthId = Shader.PropertyToID("_OutlineWidth");
         private static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
 
@@ -48,6 +49,7 @@ namespace Survival2D.Core
         private void Start()
         {
             comicToonShader = Shader.Find("Survival2D/ComicToonURP");
+            RenderSettings.ambientSkyColor = new Color(0.46f, 0.52f, 0.68f);
             CreateRoundShadowMaterial();
             ApplyToAllSceneEntities();
         }
@@ -89,7 +91,7 @@ namespace Survival2D.Core
             {
                 playerTransform = player.transform;
                 EnsureRoundShadow(playerTransform, "PlayerRoundShadow", 1.65f, ref playerShadow);
-                StylizeHierarchy(player, colorLift: 0.0f, outlineWidth: 0.032f, rampSmooth: 0.035f);
+                StylizeHierarchy(player, colorTint: Color.white, saturation: 1.65f, outlineWidth: 0.032f, rampSmooth: 0.030f);
             }
 
             // 2. All Monsters
@@ -102,10 +104,13 @@ namespace Survival2D.Core
                 Transform t = allTransforms[i];
                 if (t == null) continue;
                 string n = t.name;
-                if (n.StartsWith("MedievalHouse") || n.StartsWith("BackdropHouse") || n.Contains("CartoonHouse") ||
-                    n.StartsWith("MedievalTree") || n.StartsWith("OuterTree") || n.Contains("CartoonTree"))
+                if (n.StartsWith("MedievalHouse") || n.StartsWith("BackdropHouse") || n.Contains("CartoonHouse"))
                 {
-                    StylizeHierarchy(t.gameObject, colorLift: 0.0f, outlineWidth: 0.025f, rampSmooth: 0.045f);
+                    StylizeHierarchy(t.gameObject, colorTint: new Color(1.18f, 1.04f, 0.88f, 1f), saturation: 1.55f, outlineWidth: 0.026f, rampSmooth: 0.035f);
+                }
+                else if (n.StartsWith("MedievalTree") || n.StartsWith("OuterTree") || n.Contains("CartoonTree"))
+                {
+                    StylizeHierarchy(t.gameObject, colorTint: new Color(0.92f, 1.24f, 0.76f, 1f), saturation: 1.70f, outlineWidth: 0.026f, rampSmooth: 0.035f);
                 }
             }
         }
@@ -119,7 +124,7 @@ namespace Survival2D.Core
                 if (e == null) continue;
                 if (stylizedObjects.Contains(e.gameObject)) continue;
 
-                StylizeHierarchy(e.gameObject, colorLift: 0.0f, outlineWidth: 0.032f, rampSmooth: 0.035f);
+                StylizeHierarchy(e.gameObject, colorTint: new Color(1.12f, 1.02f, 1.06f, 1f), saturation: 1.58f, outlineWidth: 0.034f, rampSmooth: 0.030f);
                 Transform dummy = null;
                 if (e.transform.Find("EnemyRoundShadow") == null)
                 {
@@ -128,7 +133,7 @@ namespace Survival2D.Core
             }
         }
 
-        private void StylizeHierarchy(GameObject root, float colorLift, float outlineWidth, float rampSmooth)
+        private void StylizeHierarchy(GameObject root, Color colorTint, float saturation, float outlineWidth, float rampSmooth)
         {
             if (root == null || comicToonShader == null) return;
             stylizedObjects.Add(root);
@@ -151,13 +156,14 @@ namespace Survival2D.Core
                     if (src.shader == comicToonShader)
                     {
                         src.SetFloat(ColorLiftId, 0f);
+                        src.SetFloat(SaturationId, saturation);
                         src.SetFloat(OutlineWidthId, Mathf.Max(src.GetFloat(OutlineWidthId), outlineWidth));
                         src.SetFloat(RampSmoothId, Mathf.Min(src.GetFloat(RampSmoothId), rampSmooth));
                         continue;
                     }
 
-                    // Convert PBR / Lit / glTF material into ComicToonURP preserving texture & color
-                    Material toon = ConvertToComicToon(src, colorLift, outlineWidth, rampSmooth);
+                    // Convert PBR / Lit / glTF material into vibrant ComicToonURP preserving texture & color
+                    Material toon = ConvertToComicToon(src, colorTint, saturation, outlineWidth, rampSmooth);
                     if (toon != null)
                     {
                         mats[m] = toon;
@@ -172,7 +178,7 @@ namespace Survival2D.Core
             }
         }
 
-        private Material ConvertToComicToon(Material src, float colorLift, float outlineWidth, float rampSmooth)
+        private Material ConvertToComicToon(Material src, Color colorTint, float saturation, float outlineWidth, float rampSmooth)
         {
             var mat = new Material(comicToonShader);
             mat.name = src.name + "_Cartoon";
@@ -187,7 +193,7 @@ namespace Survival2D.Core
             if (src.HasProperty(BaseColorId)) col = src.GetColor(BaseColorId);
             else if (src.HasProperty(ColorId)) col = src.GetColor(ColorId);
             else if (src.HasProperty(GltfColorId)) col = src.GetColor(GltfColorId);
-            col.a = 1f;
+            col = new Color(col.r * colorTint.r, col.g * colorTint.g, col.b * colorTint.b, 1f);
             mat.SetColor(BaseColorId, col);
 
             Color emis = Color.black;
@@ -195,11 +201,12 @@ namespace Survival2D.Core
             else if (src.HasProperty(GltfEmissiveId)) emis = src.GetColor(GltfEmissiveId);
             mat.SetColor(EmissionColorId, emis);
 
-            mat.SetColor(ShadowColorId, new Color(0.32f, 0.36f, 0.52f, 1f));
-            mat.SetFloat(RampThresholdId, 0.44f);
+            mat.SetColor(ShadowColorId, new Color(0.30f, 0.36f, 0.56f, 1f));
+            mat.SetFloat(RampThresholdId, 0.42f);
             mat.SetFloat(RampSmoothId, rampSmooth);
-            mat.SetFloat(SpecStrengthId, 0.28f);
-            mat.SetFloat(ColorLiftId, colorLift);
+            mat.SetFloat(SpecStrengthId, 0.30f);
+            mat.SetFloat(ColorLiftId, 0f);
+            mat.SetFloat(SaturationId, saturation);
             mat.SetFloat(OutlineWidthId, outlineWidth);
             mat.SetColor(OutlineColorId, new Color(0.03f, 0.03f, 0.05f, 1f));
 
