@@ -19,9 +19,10 @@ namespace Survival2D.UI
         private struct EquipSlotDef
         {
             public string label;
+            public string shortTitle;
             public string emptyDesc;
-            public Vector2 normMin;
-            public Vector2 normMax;
+            public Vector2 anchoredPos;
+            public Vector2 size;
             public bool isWeaponSlot;
         }
 
@@ -36,20 +37,23 @@ namespace Survival2D.UI
 
         private static readonly EquipSlotDef[] EquipSlots =
         {
-            new EquipSlotDef { label = "Mascote / Fada", emptyDesc = "Slot para mascote guardião", normMin = new Vector2(0.03f, 0.69f), normMax = new Vector2(0.28f, 0.96f) },
-            new EquipSlotDef { label = "Elmo", emptyDesc = "Cabeça de Abóbora Amaldiçoada (Equipado)", normMin = new Vector2(0.39f, 0.69f), normMax = new Vector2(0.62f, 0.96f) },
-            new EquipSlotDef { label = "Asas / Capa", emptyDesc = "Slot para asas de classe", normMin = new Vector2(0.67f, 0.69f), normMax = new Vector2(0.97f, 0.96f) },
+            // Row 1 (Top)
+            new EquipSlotDef { label = "Mascote / Fada", shortTitle = "MASCOTE", emptyDesc = "Slot para mascote guardião", anchoredPos = new Vector2(-158f, 102f), size = new Vector2(92f, 78f) },
+            new EquipSlotDef { label = "Elmo", shortTitle = "ELMO", emptyDesc = "Cabeça de Abóbora Amaldiçoada (Equipado)", anchoredPos = new Vector2(0f, 102f), size = new Vector2(96f, 78f) },
+            new EquipSlotDef { label = "Asas / Capa", shortTitle = "ASAS", emptyDesc = "Slot para asas de classe", anchoredPos = new Vector2(140f, 102f), size = new Vector2(128f, 78f) },
 
-            new EquipSlotDef { label = "Arma Principal", emptyDesc = "Slot vazio para arma principal", normMin = new Vector2(0.03f, 0.34f), normMax = new Vector2(0.27f, 0.65f), isWeaponSlot = true },
-            new EquipSlotDef { label = "Colar", emptyDesc = "Slot para pingente mágico", normMin = new Vector2(0.27f, 0.49f), normMax = new Vector2(0.39f, 0.65f) },
-            new EquipSlotDef { label = "Armadura", emptyDesc = "Manto Sombrio Rasgado +7 (Equipado)", normMin = new Vector2(0.39f, 0.34f), normMax = new Vector2(0.62f, 0.65f) },
-            new EquipSlotDef { label = "Escudo / Arma Sec.", emptyDesc = "Slot para escudo ou segunda arma", normMin = new Vector2(0.75f, 0.34f), normMax = new Vector2(0.97f, 0.65f) },
+            // Row 2 (Middle)
+            new EquipSlotDef { label = "Arma Principal", shortTitle = "ARMA", emptyDesc = "Slot vazio para arma principal", anchoredPos = new Vector2(-158f, 0f), size = new Vector2(92f, 112f), isWeaponSlot = true },
+            new EquipSlotDef { label = "Colar", shortTitle = "COLAR", emptyDesc = "Slot para pingente mágico", anchoredPos = new Vector2(-80f, 24f), size = new Vector2(48f, 48f) },
+            new EquipSlotDef { label = "Armadura", shortTitle = "ARMADURA", emptyDesc = "Manto Sombrio Rasgado +7 (Equipado)", anchoredPos = new Vector2(0f, 0f), size = new Vector2(96f, 112f) },
+            new EquipSlotDef { label = "Escudo / Arma Sec.", shortTitle = "ESCUDO", emptyDesc = "Slot para escudo ou segunda arma", anchoredPos = new Vector2(158f, 0f), size = new Vector2(92f, 112f) },
 
-            new EquipSlotDef { label = "Luvas", emptyDesc = "Manoplas de Ferro Sombrio (Equipado)", normMin = new Vector2(0.03f, 0.03f), normMax = new Vector2(0.26f, 0.30f) },
-            new EquipSlotDef { label = "Anel Esquerdo", emptyDesc = "Anel de Veneno (Equipado)", normMin = new Vector2(0.26f, 0.13f), normMax = new Vector2(0.38f, 0.29f) },
-            new EquipSlotDef { label = "Calça", emptyDesc = "Grevas Sombrias (Equipado)", normMin = new Vector2(0.39f, 0.03f), normMax = new Vector2(0.62f, 0.30f) },
-            new EquipSlotDef { label = "Anel Direito", emptyDesc = "Anel de Fogo (Equipado)", normMin = new Vector2(0.63f, 0.13f), normMax = new Vector2(0.74f, 0.29f) },
-            new EquipSlotDef { label = "Botas", emptyDesc = "Botas do Andarilho (Equipado)", normMin = new Vector2(0.75f, 0.03f), normMax = new Vector2(0.97f, 0.30f) },
+            // Row 3 (Bottom)
+            new EquipSlotDef { label = "Luvas", shortTitle = "LUVAS", emptyDesc = "Manoplas de Ferro Sombrio (Equipado)", anchoredPos = new Vector2(-158f, -102f), size = new Vector2(92f, 78f) },
+            new EquipSlotDef { label = "Anel Esquerdo", shortTitle = "ANEL", emptyDesc = "Anel de Veneno (Equipado)", anchoredPos = new Vector2(-80f, -86f), size = new Vector2(48f, 48f) },
+            new EquipSlotDef { label = "Calça", shortTitle = "CALÇA", emptyDesc = "Grevas Sombrias (Equipado)", anchoredPos = new Vector2(0f, -102f), size = new Vector2(96f, 78f) },
+            new EquipSlotDef { label = "Anel Direito", shortTitle = "ANEL", emptyDesc = "Anel de Fogo (Equipado)", anchoredPos = new Vector2(80f, -86f), size = new Vector2(48f, 48f) },
+            new EquipSlotDef { label = "Botas", shortTitle = "BOTAS", emptyDesc = "Botas do Andarilho (Equipado)", anchoredPos = new Vector2(158f, -102f), size = new Vector2(92f, 78f) },
         };
 
         private static readonly BagItem[] StarterItems =
@@ -424,27 +428,21 @@ namespace Survival2D.UI
             var closeTxt = CreateText("X", closeGo.transform, "X", 18, FontStyle.Bold, Color.white);
             StretchFull(closeTxt.rectTransform);
 
-            // 1. Equipment Slots Section
+            // 1. Clean Procedural Equipment Slots Section (no screenshot background)
             var equipContainer = new GameObject("EquipmentSlots");
             equipContainer.transform.SetParent(right.transform, false);
             var equipRect = equipContainer.AddComponent<RectTransform>();
             equipRect.anchorMin = new Vector2(0.5f, 1f);
             equipRect.anchorMax = new Vector2(0.5f, 1f);
             equipRect.pivot = new Vector2(0.5f, 1f);
-            equipRect.anchoredPosition = new Vector2(0f, -58f);
-            equipRect.sizeDelta = new Vector2(330f, 300f);
+            equipRect.anchoredPosition = new Vector2(0f, -60f);
+            equipRect.sizeDelta = new Vector2(464f, 304f);
 
             var equipBg = equipContainer.AddComponent<Image>();
-            Texture2D eqTex = Resources.Load<Texture2D>("UI/ArkonEquipSlots");
-            if (eqTex != null)
-            {
-                equipBg.sprite = Sprite.Create(eqTex, new Rect(0, 0, eqTex.width, eqTex.height), new Vector2(0.5f, 0.5f));
-                equipBg.preserveAspect = true;
-            }
-            else
-            {
-                equipBg.color = new Color(0.12f, 0.12f, 0.14f, 1f);
-            }
+            equipBg.color = new Color(0.05f, 0.055f, 0.075f, 0.96f);
+            var eqOutline = equipContainer.AddComponent<Outline>();
+            eqOutline.effectColor = new Color(0.26f, 0.28f, 0.34f, 0.85f);
+            eqOutline.effectDistance = new Vector2(1.5f, -1.5f);
 
             for (int i = 0; i < EquipSlots.Length; i++)
             {
@@ -452,11 +450,32 @@ namespace Survival2D.UI
                 var slotGo = new GameObject($"Equip_{def.label}");
                 slotGo.transform.SetParent(equipRect, false);
                 var sImg = slotGo.AddComponent<Image>();
-                sImg.color = new Color(0f, 0f, 0f, 0.01f);
-                sImg.rectTransform.anchorMin = def.normMin;
-                sImg.rectTransform.anchorMax = def.normMax;
-                sImg.rectTransform.offsetMin = Vector2.zero;
-                sImg.rectTransform.offsetMax = Vector2.zero;
+                sImg.color = new Color(0.10f, 0.11f, 0.15f, 0.98f);
+                sImg.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+                sImg.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                sImg.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                sImg.rectTransform.anchoredPosition = def.anchoredPos;
+                sImg.rectTransform.sizeDelta = def.size;
+
+                var slotOutline = slotGo.AddComponent<Outline>();
+                slotOutline.effectColor = def.isWeaponSlot
+                    ? new Color(0.62f, 0.50f, 0.26f, 0.92f)
+                    : new Color(0.28f, 0.30f, 0.38f, 0.90f);
+                slotOutline.effectDistance = new Vector2(1.5f, -1.5f);
+
+                var slotLabel = CreateText(
+                    "SlotLabel",
+                    slotGo.transform,
+                    def.shortTitle,
+                    def.size.x < 60f ? 10 : 12,
+                    FontStyle.Bold,
+                    new Color(0.52f, 0.56f, 0.64f, 0.72f)
+                );
+                slotLabel.rectTransform.anchorMin = new Vector2(0f, 0f);
+                slotLabel.rectTransform.anchorMax = new Vector2(1f, 0f);
+                slotLabel.rectTransform.pivot = new Vector2(0.5f, 0f);
+                slotLabel.rectTransform.anchoredPosition = new Vector2(0f, 4f);
+                slotLabel.rectTransform.sizeDelta = new Vector2(-4f, 16f);
 
                 var btn = slotGo.AddComponent<Button>();
                 if (def.isWeaponSlot)
