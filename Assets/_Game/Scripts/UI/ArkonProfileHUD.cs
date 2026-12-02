@@ -104,8 +104,8 @@ namespace Survival2D.UI
             // Live level directly inside the crimson shield
             levelText = CreateText("LiveLevelText", hudRoot.transform, "Nv.\n1", 15, FontStyle.Bold, new Color(0.98f, 0.90f, 0.62f, 1f));
             levelText.lineSpacing = 0.85f;
-            levelText.rectTransform.anchorMin = new Vector2(0.292f, 0.335f);
-            levelText.rectTransform.anchorMax = new Vector2(0.392f, 0.660f);
+            levelText.rectTransform.anchorMin = new Vector2(0.300f, 0.365f);
+            levelText.rectTransform.anchorMax = new Vector2(0.388f, 0.640f);
             levelText.rectTransform.offsetMin = Vector2.zero;
             levelText.rectTransform.offsetMax = Vector2.zero;
             var lvlShadow = levelText.gameObject.AddComponent<Shadow>();
@@ -114,8 +114,8 @@ namespace Survival2D.UI
 
             // Live hero name directly inside the ornate nameplate
             nameText = CreateText("LiveNameText", hudRoot.transform, "ARKON01", 20, FontStyle.Bold, new Color(0.98f, 0.86f, 0.44f, 1f));
-            nameText.rectTransform.anchorMin = new Vector2(0.405f, 0.365f);
-            nameText.rectTransform.anchorMax = new Vector2(0.875f, 0.645f);
+            nameText.rectTransform.anchorMin = new Vector2(0.415f, 0.405f);
+            nameText.rectTransform.anchorMax = new Vector2(0.865f, 0.610f);
             nameText.rectTransform.offsetMin = Vector2.zero;
             nameText.rectTransform.offsetMax = Vector2.zero;
             var nameShadow = nameText.gameObject.AddComponent<Shadow>();
