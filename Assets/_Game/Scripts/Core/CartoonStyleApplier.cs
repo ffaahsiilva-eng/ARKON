@@ -79,7 +79,12 @@ namespace Survival2D.Core
             if (playerTransform != null && playerShadow != null)
             {
                 Vector3 pos = playerTransform.position;
-                playerShadow.position = new Vector3(pos.x, 0.042f, pos.z);
+                float groundY = pos.y;
+                if (Physics.Raycast(pos + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 2.5f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    if (!hit.collider.CompareTag("Player")) groundY = hit.point.y;
+                }
+                playerShadow.position = new Vector3(pos.x, groundY + 0.035f, pos.z);
             }
         }
 
@@ -101,9 +106,9 @@ namespace Survival2D.Core
             // 2. All Monsters
             ApplyToEnemies();
 
-            // 3. Unify outer ground with the stone tile texture, then apply custom texture to Safe Plaza & Walls
+            // 3. Unify outer ground with the stone tile texture, build elevated 3D plaza + 4 stairs, walls, and grass
             UnifyGroundToStoneTiles();
-            ApplySafePlazaFloorTexture();
+            BuildElevatedPlazaAndStairs();
             ApplyWallTexture();
             EnsureRuntimeGrassNearTrees();
             ShrinkAmbientParticles();
@@ -163,6 +168,152 @@ namespace Survival2D.Core
 
                 rend.sharedMaterial = newMat;
             }
+        }
+
+        private void BuildElevatedPlazaAndStairs()
+        {
+            const float plazaHeight = 0.65f;
+            if (GameObject.Find("ElevatedPlazaRoot") != null) return;
+
+            GameObject floorPrefab = Resources.Load<GameObject>("Models/PlazaFloor_Tripo");
+            GameObject stairsPrefab = Resources.Load<GameObject>("Models/PlazaStairs_Tripo");
+            if (floorPrefab == null) return;
+
+            var root = new GameObject("ElevatedPlazaRoot");
+
+            // 1. Hide old flat CentralPlazaFloor quad
+            var oldFloor = GameObject.Find("CentralPlazaFloor");
+            if (oldFloor != null) oldFloor.SetActive(false);
+
+            // 2. Measure and spawn elevated 20.6x20.6 plaza floor with top at y = plazaHeight
+            Bounds fb = MeasureBounds(floorPrefab);
+            GameObject floorInst = Instantiate(floorPrefab, root.transform);
+            floorInst.name = "ElevatedPlazaFloor_3D";
+            float sx = 20.6f / Mathf.Max(0.1f, fb.size.x);
+            float sz = 20.6f / Mathf.Max(0.1f, fb.size.z);
+            float sy = plazaHeight / Mathf.Max(0.1f, fb.size.y);
+            floorInst.transform.localScale = new Vector3(sx, sy, sz);
+            floorInst.transform.position = new Vector3(
+                -fb.center.x * sx,
+                plazaHeight - fb.max.y * sy,
+                -fb.center.z * sz
+            );
+            foreach (var col in floorInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
+            var floorCol = floorInst.AddComponent<BoxCollider>();
+            floorCol.center = new Vector3(fb.center.x, fb.max.y - (plazaHeight * 0.5f) / sy, fb.center.z);
+            floorCol.size = new Vector3(fb.size.x, plazaHeight / sy, fb.size.z);
+            StylizeHierarchy(floorInst, Color.white, 1.35f, 0.012f, 0.05f);
+
+            // 3. Elevate all CentralPlaza props (walls, braziers, crates, benches, magic circle)
+            var plazaObj = GameObject.Find("CentralPlaza");
+            if (plazaObj != null)
+            {
+                Vector3 p = plazaObj.transform.position;
+                plazaObj.transform.position = new Vector3(p.x, plazaHeight, p.z);
+            }
+
+            // 4. Elevate Player if starting inside the safe plaza
+            if (playerTransform != null && SafeZone.IsInsideSafePlaza(playerTransform.position, 0.2f))
+            {
+                playerTransform.position = new Vector3(playerTransform.position.x, plazaHeight + 0.08f, playerTransform.position.z);
+            }
+
+            // 5. Spawn 4 walkable stairs at North, South, East, West gateways
+            if (stairsPrefab != null)
+            {
+                Bounds sb = MeasureBounds(stairsPrefab);
+                float stairWidth = 7.4f;
+                float stairDepth = 2.6f;
+
+                // Determine which local axis is the climb direction (usually Z, or X if rotated)
+                bool climbAlongX = sb.size.x > sb.size.z * 1.1f && sb.size.z > 0.1f;
+                float modelWidth = climbAlongX ? sb.size.z : sb.size.x;
+                float modelDepth = climbAlongX ? sb.size.x : sb.size.z;
+                float stScaleW = stairWidth / Mathf.Max(0.1f, modelWidth);
+                float stScaleD = stairDepth / Mathf.Max(0.1f, modelDepth);
+                float stScaleH = plazaHeight / Mathf.Max(0.1f, sb.size.y);
+
+                // Detect whether high end is +Z or -Z (or +X/-X)
+                bool highAtPositive = DetectHighEndPositive(stairsPrefab, climbAlongX);
+
+                (string name, Vector3 pos, float yaw)[] gateways =
+                {
+                    ("PlazaStairs_North", new Vector3(  0f, 0f,  11.55f), 180f),
+                    ("PlazaStairs_South", new Vector3(  0f, 0f, -11.55f),   0f),
+                    ("PlazaStairs_East",  new Vector3( 11.55f, 0f,   0f), -90f),
+                    ("PlazaStairs_West",  new Vector3(-11.55f, 0f,   0f),  90f),
+                };
+
+                for (int i = 0; i < gateways.Length; i++)
+                {
+                    var gw = gateways[i];
+                    var stairHolder = new GameObject(gw.name);
+                    stairHolder.transform.SetParent(root.transform, false);
+                    stairHolder.transform.position = gw.pos;
+                    stairHolder.transform.rotation = Quaternion.Euler(0f, gw.yaw, 0f);
+
+                    GameObject st = Instantiate(stairsPrefab, stairHolder.transform);
+                    float baseYaw = climbAlongX ? 90f : 0f;
+                    if (!highAtPositive) baseYaw += 180f;
+                    st.transform.localRotation = Quaternion.Euler(0f, baseYaw, 0f);
+                    st.transform.localScale = climbAlongX
+                        ? new Vector3(stScaleD, stScaleH, stScaleW)
+                        : new Vector3(stScaleW, stScaleH, stScaleD);
+                    st.transform.localPosition = new Vector3(0f, -sb.min.y * stScaleH, 0f);
+
+                    foreach (var col in st.GetComponentsInChildren<Collider>(true)) Destroy(col);
+                    StylizeHierarchy(st, Color.white, 1.35f, 0.015f, 0.05f);
+
+                    // Smooth walkable ramp collider (high at +Z local = toward plaza, low at -Z local = outward)
+                    var rampGo = new GameObject("WalkRampCollider");
+                    rampGo.transform.SetParent(stairHolder.transform, false);
+                    float slopeDeg = Mathf.Atan2(plazaHeight, stairDepth) * Mathf.Rad2Deg;
+                    float rampLen = Mathf.Sqrt(stairDepth * stairDepth + plazaHeight * plazaHeight) + 0.35f;
+                    rampGo.transform.localPosition = new Vector3(0f, plazaHeight * 0.5f - 0.08f, 0f);
+                    rampGo.transform.localRotation = Quaternion.Euler(-slopeDeg, 0f, 0f);
+                    var rampCol = rampGo.AddComponent<BoxCollider>();
+                    rampCol.size = new Vector3(stairWidth, 0.18f, rampLen);
+                }
+            }
+        }
+
+        private static Bounds MeasureBounds(GameObject prefab)
+        {
+            var probe = Instantiate(prefab);
+            probe.transform.position = Vector3.zero;
+            probe.transform.rotation = Quaternion.identity;
+            probe.transform.localScale = Vector3.one;
+            Bounds b = new Bounds(Vector3.zero, Vector3.one);
+            bool hasB = false;
+            foreach (var r in probe.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                if (!hasB) { b = r.bounds; hasB = true; }
+                else b.Encapsulate(r.bounds);
+            }
+            Destroy(probe);
+            return b;
+        }
+
+        private static bool DetectHighEndPositive(GameObject prefab, bool alongX)
+        {
+            var mfs = prefab.GetComponentsInChildren<MeshFilter>(true);
+            float posSumY = 0f, negSumY = 0f;
+            int posC = 0, negC = 0;
+            for (int i = 0; i < mfs.Length; i++)
+            {
+                if (mfs[i] == null || mfs[i].sharedMesh == null) continue;
+                Vector3[] verts = mfs[i].sharedMesh.vertices;
+                for (int v = 0; v < verts.Length; v += 4)
+                {
+                    float axis = alongX ? verts[v].x : verts[v].z;
+                    if (axis > 0.05f) { posSumY += verts[v].y; posC++; }
+                    else if (axis < -0.05f) { negSumY += verts[v].y; negC++; }
+                }
+            }
+            float posAvg = posC > 0 ? posSumY / posC : 0f;
+            float negAvg = negC > 0 ? negSumY / negC : 0f;
+            return posAvg >= negAvg;
         }
 
         private void ApplySafePlazaFloorTexture()
