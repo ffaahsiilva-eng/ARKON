@@ -171,7 +171,7 @@ namespace Survival2D.Core
             Texture stoneTex = plazaMat.HasProperty(BaseMapId) ? plazaMat.GetTexture(BaseMapId) : plazaMat.mainTexture;
             if (stoneTex == null) return;
 
-            string[] groundNames = { "VillageMeadow", "DungeonFloor", "ArenaFloor", "Ground" };
+            string[] groundNames = { "DungeonFloor", "ArenaFloor", "Ground" };
             for (int i = 0; i < groundNames.Length; i++)
             {
                 var groundObj = GameObject.Find(groundNames[i]);
@@ -603,49 +603,67 @@ namespace Survival2D.Core
             var grassRoot = new GameObject("CartoonGrassClusters");
             var rng = new System.Random(20261202);
 
-            // Measure prefab bounds once
-            var probe = Instantiate(grassPrefab);
-            probe.transform.position = Vector3.zero;
-            probe.transform.rotation = Quaternion.identity;
-            probe.transform.localScale = Vector3.one;
-            Bounds b = new Bounds(Vector3.zero, Vector3.one);
-            bool hasB = false;
-            foreach (var r in probe.GetComponentsInChildren<Renderer>(true))
-            {
-                if (r == null) continue;
-                if (!hasB) { b = r.bounds; hasB = true; }
-                else b.Encapsulate(r.bounds);
-            }
-            Destroy(probe);
-
+            Bounds b = MeasureBounds(grassPrefab);
             float baseWidth = Mathf.Max(0.1f, Mathf.Max(b.size.x, b.size.z));
-            float baseScale = 1.15f / baseWidth;
+            float patchScale = 3.2f / baseWidth;
 
+            // Collect houses, lamp posts, and trees so grass fills all green areas without clipping into props
+            var housePositions = new List<Vector3>();
+            var postPositions = new List<Vector3>();
+            var treePositions = new List<Vector3>();
             var allTransforms = FindObjectsByType<Transform>();
             for (int i = 0; i < allTransforms.Length; i++)
             {
                 Transform t = allTransforms[i];
-                if (t == null || !t.name.StartsWith("MedievalTree_")) continue;
+                if (t == null) continue;
+                if (t.name.StartsWith("MedievalHouse_")) housePositions.Add(t.position);
+                else if (t.name == "Brazier") postPositions.Add(t.position);
+                else if (t.name.StartsWith("MedievalTree_")) treePositions.Add(t.position);
+            }
 
-                Vector3 treePos = t.position;
-                const int tufts = 5;
-                for (int k = 0; k < tufts; k++)
+            const float step = 3.4f;
+            int idx = 0;
+            for (float gx = -26.5f; gx <= 26.5f; gx += step)
+            {
+                for (float gz = -26.5f; gz <= 26.5f; gz += step)
                 {
-                    float angle = (k * (360f / tufts) + (float)rng.NextDouble() * 40f) * Mathf.Deg2Rad;
-                    float dist = 1.45f + (float)rng.NextDouble() * 2.15f;
-                    Vector3 pos = new Vector3(
-                        treePos.x + Mathf.Cos(angle) * dist,
-                        0.014f,
-                        treePos.z + Mathf.Sin(angle) * dist
-                    );
-                    if (SafeZone.IsInsideSafePlaza(pos, 0.9f)) continue;
+                    float px = gx + ((float)rng.NextDouble() - 0.5f) * 0.7f;
+                    float pz = gz + ((float)rng.NextDouble() - 0.5f) * 0.7f;
+                    Vector3 pos = new Vector3(px, 0.012f, pz);
+
+                    // Keep 4 cobblestone paths, central plaza + stairs, and outer border walls clear
+                    if (Mathf.Abs(pos.x) < 4.3f || Mathf.Abs(pos.z) < 4.3f) continue;
+                    if (SafeZone.IsInsideSafePlaza(pos, 1.5f)) continue;
+                    if (Mathf.Abs(pos.x) > 27.3f || Mathf.Abs(pos.z) > 27.3f) continue;
+
+                    bool blocked = false;
+                    for (int h = 0; h < housePositions.Count; h++)
+                    {
+                        Vector3 d = pos - housePositions[h];
+                        if (d.x * d.x + d.z * d.z < 14.5f) { blocked = true; break; }
+                    }
+                    if (blocked) continue;
+
+                    for (int p = 0; p < postPositions.Count; p++)
+                    {
+                        Vector3 d = pos - postPositions[p];
+                        if (d.x * d.x + d.z * d.z < 2.25f) { blocked = true; break; }
+                    }
+                    if (blocked) continue;
+
+                    for (int tr = 0; tr < treePositions.Count; tr++)
+                    {
+                        Vector3 d = pos - treePositions[tr];
+                        if (d.x * d.x + d.z * d.z < 1.3f) { blocked = true; break; }
+                    }
+                    if (blocked) continue;
 
                     GameObject inst = Instantiate(grassPrefab, grassRoot.transform);
-                    inst.name = $"CartoonGrass_{i}_{k}";
-                    float s = baseScale * (0.80f + (float)rng.NextDouble() * 0.45f);
+                    inst.name = $"CartoonGrass_{idx++}";
+                    float s = patchScale * (0.90f + (float)rng.NextDouble() * 0.25f);
                     inst.transform.localScale = Vector3.one * s;
                     inst.transform.rotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
-                    inst.transform.position = new Vector3(pos.x, 0.014f - b.min.y * s, pos.z);
+                    inst.transform.position = new Vector3(pos.x, 0.012f - b.min.y * s, pos.z);
 
                     foreach (var col in inst.GetComponentsInChildren<Collider>(true))
                     {
