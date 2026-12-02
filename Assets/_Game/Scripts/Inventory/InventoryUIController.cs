@@ -49,6 +49,8 @@ namespace Survival2D.Inventory
         private float openAnimT;
 
         private readonly Dictionary<BagFilter, Outline> filterOutlines = new Dictionary<BagFilter, Outline>();
+        private readonly Dictionary<BagFilter, Image> filterFills = new Dictionary<BagFilter, Image>();
+        private readonly Dictionary<BagFilter, Image> filterFrames = new Dictionary<BagFilter, Image>();
         private BagFilter activeFilter = BagFilter.Todos;
         private readonly List<InventorySlot> bagSlots = new List<InventorySlot>();
         private readonly Dictionary<EquipSlotType, EquipmentSlot> equipSlots = new Dictionary<EquipSlotType, EquipmentSlot>();
@@ -264,6 +266,8 @@ namespace Survival2D.Inventory
 
         private void BuildFilterTabs(Transform parent)
         {
+            Sprite glowSprite = CreateTabGlowSprite();
+
             (BagFilter f, Vector2 min, Vector2 max)[] tabs =
             {
                 (BagFilter.Todos,       new Vector2(0.492f, 0.768f), new Vector2(0.625f, 0.832f)),
@@ -276,20 +280,41 @@ namespace Survival2D.Inventory
                 var tGo = new GameObject($"Filter_{tabs[i].f}");
                 tGo.transform.SetParent(parent, false);
                 var img = tGo.AddComponent<Image>();
-                img.color = new Color(0f, 0f, 0f, 0.001f);
+                img.color = Color.clear;
                 img.rectTransform.anchorMin = tabs[i].min;
                 img.rectTransform.anchorMax = tabs[i].max;
                 img.rectTransform.offsetMin = Vector2.zero;
                 img.rectTransform.offsetMax = Vector2.zero;
+                filterFills[tabs[i].f] = img;
 
-                var outl = tGo.AddComponent<Outline>();
+                // Crisp golden-yellow border + inner glow overlay (matching the selected "Itens" style)
+                var frameGo = new GameObject("GlowFrame");
+                frameGo.transform.SetParent(tGo.transform, false);
+                var frameImg = frameGo.AddComponent<Image>();
+                frameImg.sprite = glowSprite;
+                frameImg.type = Image.Type.Sliced;
+                frameImg.color = Color.clear;
+                frameImg.raycastTarget = false;
+                StretchFull(frameImg.rectTransform);
+                filterFrames[tabs[i].f] = frameImg;
+
+                var outl = frameGo.AddComponent<Outline>();
                 outl.effectColor = Color.clear;
-                outl.effectDistance = new Vector2(2f, -2f);
+                outl.effectDistance = new Vector2(2.2f, -2.2f);
                 filterOutlines[tabs[i].f] = outl;
+
+                // Invisible raycast target on root so clicks always register even when fill is Color.clear
+                var hitGo = new GameObject("HitArea");
+                hitGo.transform.SetParent(tGo.transform, false);
+                var hitImg = hitGo.AddComponent<Image>();
+                hitImg.color = new Color(0f, 0f, 0f, 0.001f);
+                StretchFull(hitImg.rectTransform);
 
                 var captured = tabs[i].f;
                 int tabIndex = i;
-                tGo.AddComponent<Button>().onClick.AddListener(() =>
+                var btn = hitGo.AddComponent<Button>();
+                btn.targetGraphic = hitImg;
+                btn.onClick.AddListener(() =>
                 {
                     activeFilter = captured;
                     selectedBagIndex = -1;
@@ -297,6 +322,41 @@ namespace Survival2D.Inventory
                     RefreshAllUI();
                 });
             }
+        }
+
+        private static Sprite CreateTabGlowSprite()
+        {
+            const int size = 32;
+            const int border = 3;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    int dx = Mathf.Min(x, size - 1 - x);
+                    int dy = Mathf.Min(y, size - 1 - y);
+                    int d = Mathf.Min(dx, dy);
+
+                    if (d < border)
+                    {
+                        // Bright golden-yellow outer rim
+                        tex.SetPixel(x, y, new Color(1f, 0.88f, 0.28f, 1f));
+                    }
+                    else
+                    {
+                        // Soft amber inner glow fading toward center
+                        float t = Mathf.Clamp01((d - border) / 7f);
+                        float a = Mathf.Lerp(0.42f, 0.08f, t);
+                        tex.SetPixel(x, y, new Color(1f, 0.65f, 0.08f, a));
+                    }
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(8, 8, 8, 8));
         }
 
         private void BuildBagGrid(Transform parent)
@@ -379,9 +439,30 @@ namespace Survival2D.Inventory
         {
             foreach (var kvp in filterOutlines)
             {
-                kvp.Value.effectColor = kvp.Key == activeFilter
-                    ? new Color(0.98f, 0.76f, 0.24f, 0.70f)
+                bool active = kvp.Key == activeFilter;
+                kvp.Value.effectColor = active
+                    ? new Color(1.0f, 0.72f, 0.12f, 0.65f)
                     : Color.clear;
+
+                if (filterFrames.TryGetValue(kvp.Key, out var frameImg))
+                {
+                    frameImg.color = active
+                        ? new Color(1.0f, 0.86f, 0.25f, 0.96f)
+                        : Color.clear;
+                }
+
+                if (filterFills.TryGetValue(kvp.Key, out var fillImg))
+                {
+                    if (kvp.Key == BagFilter.Todos)
+                    {
+                        // Dim the baked yellow glow on "Itens" when another tab is selected
+                        fillImg.color = active ? Color.clear : new Color(0.05f, 0.05f, 0.07f, 0.56f);
+                    }
+                    else
+                    {
+                        fillImg.color = active ? new Color(1.0f, 0.66f, 0.08f, 0.20f) : Color.clear;
+                    }
+                }
             }
 
             Texture swordTex = studio != null ? studio.SwordTexture : null;
