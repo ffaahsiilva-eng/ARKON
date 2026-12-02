@@ -466,10 +466,7 @@ namespace Survival2D.UI
                     swGo.transform.SetParent(slotGo.transform, false);
                     equippedSwordIcon = swGo.AddComponent<RawImage>();
                     equippedSwordIcon.raycastTarget = false;
-                    StretchFull(equippedSwordIcon.rectTransform, 2f);
-                    var fitter = swGo.AddComponent<AspectRatioFitter>();
-                    fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-                    fitter.aspectRatio = 1f;
+                    StretchFull(equippedSwordIcon.rectTransform, -8f);
 
                     var drag = slotGo.AddComponent<SwordDragHandler>();
                     drag.Init(this, -1);
@@ -721,7 +718,12 @@ namespace Survival2D.UI
             RefreshSwordVisuals();
         }
 
-        private class SwordDragHandler : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+        internal void SetSwordHover(bool hovering)
+        {
+            if (studio != null) studio.SetSwordHoverSpin(hovering);
+        }
+
+        private class SwordDragHandler : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerEnterHandler, IPointerExitHandler
         {
             private ArkonInventoryWindow owner;
             private int slotIdx;
@@ -733,10 +735,24 @@ namespace Survival2D.UI
                 slotIdx = idx;
             }
 
+            public void OnPointerEnter(PointerEventData eventData)
+            {
+                if (owner != null && owner.CanDragFromSlot(slotIdx))
+                {
+                    owner.SetSwordHover(true);
+                }
+            }
+
+            public void OnPointerExit(PointerEventData eventData)
+            {
+                if (owner != null) owner.SetSwordHover(false);
+            }
+
             public void OnBeginDrag(PointerEventData eventData)
             {
                 if (owner == null || !owner.CanDragFromSlot(slotIdx)) return;
                 activeDrag = true;
+                owner.SetSwordHover(false);
                 owner.BeginSwordDrag(eventData.position);
             }
 

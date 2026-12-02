@@ -19,6 +19,10 @@ namespace Survival2D.UI
         private Camera heroCam;
         private Camera swordCam;
         private Transform swordShowcase;
+        private GameObject swordIconClone;
+        private Quaternion swordBaseLocalRot;
+        private Vector3 swordCenterWorld;
+        private bool isSwordHoverSpinning;
 
         public static HeroPreviewStudio Create(Vector3 stageOffset, int heroWidth = 512, int heroHeight = 768)
         {
@@ -140,26 +144,50 @@ namespace Survival2D.UI
 
             var swordMesh = heroSwordPivot.Find("HeroSwordMesh");
             GameObject src = swordMesh != null ? swordMesh.gameObject : heroSwordPivot.gameObject;
-            var iconClone = Instantiate(src, swordShowcase);
-            iconClone.SetActive(true);
-            iconClone.transform.localPosition = Vector3.zero;
-            iconClone.transform.localRotation = Quaternion.Euler(0f, 0f, 170f);
-            iconClone.transform.localScale = Vector3.one;
+            swordIconClone = Instantiate(src, swordShowcase);
+            swordIconClone.SetActive(true);
+            swordIconClone.transform.localPosition = Vector3.zero;
+            swordBaseLocalRot = Quaternion.Euler(0f, 0f, 170f);
+            swordIconClone.transform.localRotation = swordBaseLocalRot;
+            swordIconClone.transform.localScale = Vector3.one;
 
             // Ensure the broadest face of the blade faces the camera (+Z)
-            Bounds testB = CalculateBounds(iconClone);
+            Bounds testB = CalculateBounds(swordIconClone);
             if (testB.size.x < testB.size.z)
             {
-                iconClone.transform.localRotation = Quaternion.Euler(0f, 90f, 170f);
+                swordBaseLocalRot = Quaternion.Euler(0f, 90f, 170f);
+                swordIconClone.transform.localRotation = swordBaseLocalRot;
             }
 
-            Bounds sb = CalculateBounds(iconClone);
-            float halfSize = Mathf.Max(0.25f, Mathf.Max(sb.extents.x, sb.extents.y));
-            float dist = (halfSize * 1.08f) / Mathf.Tan(swordCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            Bounds sb = CalculateBounds(swordIconClone);
+            swordCenterWorld = sb.center;
+            float halfHeight = Mathf.Max(0.22f, sb.extents.y);
+            float dist = (halfHeight * 0.80f) / Mathf.Tan(swordCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
 
             swordCam.transform.position = sb.center + new Vector3(0f, 0f, dist);
             swordCam.transform.LookAt(sb.center);
             swordCam.Render();
+        }
+
+        public void SetSwordHoverSpin(bool hovering)
+        {
+            if (isSwordHoverSpinning == hovering) return;
+            isSwordHoverSpinning = hovering;
+            if (!hovering && swordIconClone != null && swordCam != null)
+            {
+                swordIconClone.transform.localPosition = Vector3.zero;
+                swordIconClone.transform.localRotation = swordBaseLocalRot;
+                swordCam.Render();
+            }
+        }
+
+        private void Update()
+        {
+            if (isSwordHoverSpinning && swordIconClone != null && swordCam != null)
+            {
+                swordIconClone.transform.RotateAround(swordCenterWorld, Vector3.up, Time.unscaledDeltaTime * 55f);
+                swordCam.Render();
+            }
         }
 
         public void SetSwordEquipped(bool equipped)
