@@ -163,24 +163,6 @@ namespace Survival2D.Weapons
             {
                 IsometricCameraController.Instance.Shake(0.08f, 0.08f);
             }
-
-            Material slashMat = slashFlipbookMat != null ? slashFlipbookMat : Resources.Load<Material>("VFX/Mat_VFX_CortePersonagem");
-            if (slashMat != null)
-            {
-                float yaw = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
-                Quaternion slashRot = Quaternion.Euler(45f, yaw, swingFlip ? 180f : 0f);
-                FlipbookVfxInstance.Spawn(
-                    slashMat,
-                    origin + forward * 1.35f,
-                    slashRot,
-                    new Vector2(3.2f, 3.2f),
-                    duration: 0.22f,
-                    billboard: false
-                );
-            }
-
-            if (vfxRoutine != null) StopCoroutine(vfxRoutine);
-            vfxRoutine = StartCoroutine(DrawSlashArc(forward, origin));
         }
 
         private void PerformThrust()
