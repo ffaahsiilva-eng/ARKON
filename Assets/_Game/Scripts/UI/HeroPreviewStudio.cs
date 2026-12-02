@@ -67,6 +67,8 @@ namespace Survival2D.UI
             heroCam = hCamGo.AddComponent<Camera>();
             heroCam.clearFlags = CameraClearFlags.SolidColor;
             heroCam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            heroCam.allowHDR = false;
+            heroCam.allowMSAA = false;
             heroCam.nearClipPlane = 0.1f;
             heroCam.farClipPlane = 18f;
             heroCam.fieldOfView = 30f;
@@ -108,6 +110,35 @@ namespace Survival2D.UI
             foreach (var col in heroClone.GetComponentsInChildren<Collider>(true)) Destroy(col);
             foreach (var rb in heroClone.GetComponentsInChildren<Rigidbody>(true)) Destroy(rb);
             foreach (var occ in heroClone.GetComponentsInChildren<Survival2D.Core.CharacterOcclusionSilhouette>(true)) Destroy(occ);
+
+            // Force opaque ComicToonURP (Cull Off, alpha 1.0) on all preview renderers so cloak never turns transparent
+            Shader toonShader = Shader.Find("Survival2D/ComicToonURP");
+            if (toonShader != null)
+            {
+                foreach (var rend in heroClone.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (rend == null) continue;
+                    Material[] mats = rend.sharedMaterials;
+                    for (int m = 0; m < mats.Length; m++)
+                    {
+                        if (mats[m] == null) continue;
+                        var mat = new Material(toonShader);
+                        Texture tex = mats[m].HasProperty("_BaseMap") ? mats[m].GetTexture("_BaseMap")
+                                    : (mats[m].HasProperty("_MainTex") ? mats[m].GetTexture("_MainTex") : mats[m].mainTexture);
+                        if (tex != null) mat.SetTexture("_BaseMap", tex);
+                        Color col = mats[m].HasProperty("_BaseColor") ? mats[m].GetColor("_BaseColor") : Color.white;
+                        col.a = 1f;
+                        mat.SetColor("_BaseColor", col);
+                        if (mats[m].HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", mats[m].GetColor("_EmissionColor"));
+                        mat.SetFloat("_ColorLift", 0f);
+                        mat.SetFloat("_Saturation", 1.55f);
+                        mat.SetFloat("_OutlineWidth", 0.028f);
+                        mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry;
+                        mats[m] = mat;
+                    }
+                    rend.sharedMaterials = mats;
+                }
+            }
 
             cloneAnim = heroClone.GetComponent<Animator>();
             if (cloneAnim != null)

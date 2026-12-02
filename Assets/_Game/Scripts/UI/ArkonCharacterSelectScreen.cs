@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -7,34 +8,51 @@ using UnityEngine.UI;
 namespace Survival2D.UI
 {
     /// <summary>
-    /// MU-Online inspired character selection screen showing only the player's actual 3D character
-    /// rendered live in front of the gothic castle gate.
+    /// Character selection screen showing only owned account characters standing on the bottom-left
+    /// cobblestone floor (expanding rightward as new characters are unlocked/purchased).
     /// </summary>
     public class ArkonCharacterSelectScreen : MonoBehaviour
     {
+        public struct AccountCharacterInfo
+        {
+            public string id;
+            public string name;
+            public string className;
+        }
+
+        private static readonly List<AccountCharacterInfo> AccountCharacters = new List<AccountCharacterInfo>
+        {
+            new AccountCharacterInfo { id = "arkon_pumpkin", name = "ARKON01", className = "Cavaleiro Abóbora" }
+        };
+
         public static int SelectedSlotIndex { get; private set; } = 0;
         public static string SelectedCharacterName { get; private set; } = "ARKON01";
         public static string SelectedCharacterClass { get; private set; } = "Cavaleiro Abóbora";
 
+        public static void AddAccountCharacter(string id, string charName, string className)
+        {
+            for (int i = 0; i < AccountCharacters.Count; i++)
+            {
+                if (AccountCharacters[i].id == id) return;
+            }
+            AccountCharacters.Add(new AccountCharacterInfo { id = id, name = charName, className = className });
+        }
+
         private float prevTimeScale = 1f;
         private CanvasGroup rootGroup;
         private RectTransform bgRect;
-        private RectTransform slotRoot;
-        private Image pedestalGlow;
-        private Image infoBoxBg;
+        private readonly List<RectTransform> slotRoots = new List<RectTransform>();
         private Button startButton;
         private Image startButtonBg;
         private Text statusPrompt;
         private CanvasGroup startButtonGroup;
         private HeroPreviewStudio studio;
 
-        private bool isSelected;
+        private int selectedIndex = -1;
         private bool startingGame;
         private float fadeOutTimer;
         private float animTime;
         private const float FadeOutDuration = 0.42f;
-
-        private Sprite crestSprite;
 
         public static ArkonCharacterSelectScreen Show(float restoredTimeScale)
         {
@@ -49,7 +67,6 @@ namespace Survival2D.UI
         private void Awake()
         {
             EnsureEventSystem();
-            crestSprite = CreateCrestSprite();
             studio = HeroPreviewStudio.Create(new Vector3(450f, -200f, 450f), 640, 860, "CharSelectIdle");
             BuildUI();
         }
@@ -95,19 +112,12 @@ namespace Survival2D.UI
                 StretchFull(bgRect, -30f);
             }
 
-            var topShade = CreateImage("TopShade", transform, new Color(0f, 0f, 0f, 0.45f));
-            topShade.rectTransform.anchorMin = new Vector2(0f, 0.86f);
+            var topShade = CreateImage("TopShade", transform, new Color(0f, 0f, 0f, 0.42f));
+            topShade.rectTransform.anchorMin = new Vector2(0f, 0.88f);
             topShade.rectTransform.anchorMax = Vector2.one;
             topShade.rectTransform.offsetMin = Vector2.zero;
             topShade.rectTransform.offsetMax = Vector2.zero;
             topShade.raycastTarget = false;
-
-            var bottomShade = CreateImage("BottomShade", transform, new Color(0f, 0f, 0f, 0.72f));
-            bottomShade.rectTransform.anchorMin = Vector2.zero;
-            bottomShade.rectTransform.anchorMax = new Vector2(1f, 0.16f);
-            bottomShade.rectTransform.offsetMin = Vector2.zero;
-            bottomShade.rectTransform.offsetMax = Vector2.zero;
-            bottomShade.raycastTarget = false;
 
             var title = CreateText("HeaderTitle", transform, "SELECIONE SEU PERSONAGEM", 30, FontStyle.Bold, new Color(0.96f, 0.84f, 0.52f, 1f));
             title.rectTransform.anchorMin = new Vector2(0.5f, 1f);
@@ -119,8 +129,11 @@ namespace Survival2D.UI
             titleShadow.effectColor = new Color(0f, 0f, 0f, 0.95f);
             titleShadow.effectDistance = new Vector2(2f, -2f);
 
-            // Single centered character slot (exact 3D in-game character)
-            BuildSingleCharacterSlot();
+            // Spawn owned account characters on bottom-left floor, expanding to the right
+            for (int i = 0; i < AccountCharacters.Count; i++)
+            {
+                BuildCharacterFloorSlot(i);
+            }
 
             statusPrompt = CreateText(
                 "SelectionPrompt",
@@ -167,108 +180,46 @@ namespace Survival2D.UI
             lblShadow.effectDistance = new Vector2(2f, -2f);
         }
 
-        private void BuildSingleCharacterSlot()
+        private void BuildCharacterFloorSlot(int index)
         {
-            var slotGo = new GameObject("CharSlot_1");
+            var slotGo = new GameObject($"CharSlot_{index + 1}");
             slotGo.transform.SetParent(transform, false);
-            slotRoot = slotGo.AddComponent<RectTransform>();
-            slotRoot.anchorMin = new Vector2(0.5f, 0.5f);
-            slotRoot.anchorMax = new Vector2(0.5f, 0.5f);
-            slotRoot.pivot = new Vector2(0.5f, 0.5f);
-            slotRoot.anchoredPosition = new Vector2(0f, 22f);
-            slotRoot.sizeDelta = new Vector2(380f, 720f);
+            var slotRect = slotGo.AddComponent<RectTransform>();
+            slotRect.anchorMin = new Vector2(0f, 0f);
+            slotRect.anchorMax = new Vector2(0f, 0f);
+            slotRect.pivot = new Vector2(0.5f, 0f);
+            // Bottom-left cobblestone floor for first character, additional characters placed to the right
+            slotRect.anchoredPosition = new Vector2(340f + index * 270f, 118f);
+            slotRect.sizeDelta = new Vector2(330f, 440f);
 
             var hitImg = slotGo.AddComponent<Image>();
             hitImg.color = new Color(0f, 0f, 0f, 0.001f);
             var btn = slotGo.AddComponent<Button>();
             btn.transition = Selectable.Transition.None;
-            btn.onClick.AddListener(SelectCharacter);
+            int captured = index;
+            btn.onClick.AddListener(() => SelectCharacter(captured));
 
-            // 1. Red "Noob" top rank banner
-            var rankBg = CreateImage("RankBanner", slotRoot, new Color(0.58f, 0.08f, 0.08f, 0.92f));
-            rankBg.rectTransform.anchorMin = new Vector2(0.5f, 1f);
-            rankBg.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            rankBg.rectTransform.pivot = new Vector2(0.5f, 1f);
-            rankBg.rectTransform.anchoredPosition = new Vector2(0f, -4f);
-            rankBg.rectTransform.sizeDelta = new Vector2(246f, 24f);
-            rankBg.raycastTarget = false;
-            var rankTxt = CreateText("RankText", rankBg.transform, "Noob", 15, FontStyle.Bold, new Color(1f, 0.88f, 0.72f, 1f));
-            StretchFull(rankTxt.rectTransform);
-
-            // 2. Blue & silver crest shield
-            var crestGo = new GameObject("GuildCrest");
-            crestGo.transform.SetParent(slotRoot, false);
-            var crestImg = crestGo.AddComponent<Image>();
-            crestImg.sprite = crestSprite;
-            crestImg.raycastTarget = false;
-            crestImg.rectTransform.anchorMin = new Vector2(0.5f, 1f);
-            crestImg.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            crestImg.rectTransform.pivot = new Vector2(0.5f, 1f);
-            crestImg.rectTransform.anchoredPosition = new Vector2(0f, -34f);
-            crestImg.rectTransform.sizeDelta = new Vector2(56f, 60f);
-
-            // 3. MU Online dark translucent stat box
-            infoBoxBg = CreateImage("InfoBox", slotRoot, new Color(0.03f, 0.04f, 0.06f, 0.86f));
-            infoBoxBg.rectTransform.anchorMin = new Vector2(0.5f, 1f);
-            infoBoxBg.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            infoBoxBg.rectTransform.pivot = new Vector2(0.5f, 1f);
-            infoBoxBg.rectTransform.anchoredPosition = new Vector2(0f, -104f);
-            infoBoxBg.rectTransform.sizeDelta = new Vector2(236f, 146f);
-            infoBoxBg.raycastTarget = false;
-
-            var infoOutline = infoBoxBg.gameObject.AddComponent<Outline>();
-            infoOutline.effectColor = new Color(0.52f, 0.56f, 0.64f, 0.85f);
-            infoOutline.effectDistance = new Vector2(1.5f, -1.5f);
-
-            string infoString =
-                "<color=#FFFFFF><b>ARKON01</b></color>\n" +
-                "<color=#B8C0CC>(Cidadão)</color>\n" +
-                "<color=#F2B438><b>Cavaleiro Abóbora</b></color>\n" +
-                "<color=#E0E4EC>Nivel: 1\n" +
-                "Reset(s): 0\n" +
-                "MReset(s): 0</color>";
-
-            var infoText = CreateText("InfoText", infoBoxBg.transform, infoString, 15, FontStyle.Normal, Color.white);
-            infoText.supportRichText = true;
-            infoText.lineSpacing = 1.05f;
-            StretchFull(infoText.rectTransform, 6f);
-
-            // 4. Ground glow ring under character
-            pedestalGlow = CreateImage("PedestalGlow", slotRoot, new Color(1f, 0.55f, 0.15f, 0.15f));
-            pedestalGlow.rectTransform.anchorMin = new Vector2(0.5f, 0f);
-            pedestalGlow.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            pedestalGlow.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            pedestalGlow.rectTransform.anchoredPosition = new Vector2(0f, 34f);
-            pedestalGlow.rectTransform.sizeDelta = new Vector2(240f, 28f);
-            pedestalGlow.raycastTarget = false;
-
-            // 5. Live 3D Character RawImage (transparent background!)
             var heroGo = new GameObject("Live3DCharacter");
-            heroGo.transform.SetParent(slotRoot, false);
+            heroGo.transform.SetParent(slotRect, false);
             var heroRaw = heroGo.AddComponent<RawImage>();
             heroRaw.texture = studio != null ? studio.HeroTexture : null;
             heroRaw.raycastTarget = false;
-            heroRaw.rectTransform.anchorMin = new Vector2(0.5f, 0f);
-            heroRaw.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            heroRaw.rectTransform.pivot = new Vector2(0.5f, 0f);
-            heroRaw.rectTransform.anchoredPosition = new Vector2(0f, 18f);
-            heroRaw.rectTransform.sizeDelta = new Vector2(360f, 465f);
+            StretchFull(heroRaw.rectTransform);
+
+            slotRoots.Add(slotRect);
         }
 
-        private void SelectCharacter()
+        private void SelectCharacter(int index)
         {
-            if (startingGame) return;
-            isSelected = true;
-            SelectedSlotIndex = 0;
-            SelectedCharacterName = "ARKON01";
-            SelectedCharacterClass = "Cavaleiro Abóbora";
-
-            if (infoBoxBg != null) infoBoxBg.color = new Color(0.06f, 0.08f, 0.12f, 0.94f);
-            if (pedestalGlow != null) pedestalGlow.color = new Color(1f, 0.62f, 0.18f, 0.52f);
+            if (startingGame || index < 0 || index >= AccountCharacters.Count) return;
+            selectedIndex = index;
+            SelectedSlotIndex = index;
+            SelectedCharacterName = AccountCharacters[index].name;
+            SelectedCharacterClass = AccountCharacters[index].className;
 
             if (statusPrompt != null)
             {
-                statusPrompt.text = "Selecionado: ARKON01 (Cavaleiro Abóbora)";
+                statusPrompt.text = $"Selecionado: {SelectedCharacterName} ({SelectedCharacterClass})";
                 statusPrompt.color = new Color(0.98f, 0.88f, 0.52f, 1f);
             }
 
@@ -282,7 +233,7 @@ namespace Survival2D.UI
 
         private void OnStartGameClicked()
         {
-            if (startingGame || !isSelected) return;
+            if (startingGame || selectedIndex < 0) return;
             startingGame = true;
             fadeOutTimer = 0f;
             rootGroup.blocksRaycasts = false;
@@ -299,11 +250,12 @@ namespace Survival2D.UI
                 bgRect.localScale = new Vector3(zoom, zoom, 1f);
             }
 
-            if (slotRoot != null)
+            for (int i = 0; i < slotRoots.Count; i++)
             {
-                float targetScale = isSelected ? 1.06f : 1f;
-                float next = Mathf.Lerp(slotRoot.localScale.x, targetScale, dt * 10f);
-                slotRoot.localScale = new Vector3(next, next, 1f);
+                if (slotRoots[i] == null) continue;
+                float targetScale = (selectedIndex == i) ? 1.07f : 1f;
+                float next = Mathf.Lerp(slotRoots[i].localScale.x, targetScale, dt * 10f);
+                slotRoots[i].localScale = new Vector3(next, next, 1f);
             }
 
             if (startingGame)
@@ -320,7 +272,7 @@ namespace Survival2D.UI
 
             rootGroup.alpha = Mathf.MoveTowards(rootGroup.alpha, 1f, dt * 3.5f);
 
-            if (isSelected && startButton != null)
+            if (selectedIndex >= 0 && startButton != null)
             {
                 float pulse = 1f + Mathf.Sin(animTime * 4f) * 0.03f;
                 startButton.transform.localScale = Vector3.one * pulse;
@@ -336,44 +288,6 @@ namespace Survival2D.UI
         private void OnDestroy()
         {
             if (studio != null) Destroy(studio.gameObject);
-        }
-
-        private static Sprite CreateCrestSprite()
-        {
-            const int w = 48;
-            const int h = 52;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
-
-            Color clear = new Color(0f, 0f, 0f, 0f);
-            Color silver = new Color(0.86f, 0.90f, 0.96f, 1f);
-            Color blue = new Color(0.10f, 0.34f, 0.72f, 1f);
-            Color white = new Color(0.95f, 0.98f, 1f, 1f);
-
-            for (int y = 0; y < h; y++)
-            {
-                float ny = y / (float)(h - 1);
-                float halfWidth = ny < 0.45f
-                    ? Mathf.Lerp(0.06f, 0.44f, ny / 0.45f)
-                    : Mathf.Lerp(0.44f, 0.40f, (ny - 0.45f) / 0.55f);
-
-                for (int x = 0; x < w; x++)
-                {
-                    float nx = Mathf.Abs(x / (float)(w - 1) - 0.5f);
-                    if (nx > halfWidth || ny > 0.94f || ny < 0.06f)
-                        tex.SetPixel(x, y, clear);
-                    else if (nx > halfWidth - 0.07f || ny > 0.87f)
-                        tex.SetPixel(x, y, silver);
-                    else
-                    {
-                        bool emblem = (nx < 0.06f && ny > 0.25f && ny < 0.75f) ||
-                                      (Mathf.Abs(nx - (ny - 0.30f) * 0.55f) < 0.07f && ny > 0.35f && ny < 0.78f);
-                        tex.SetPixel(x, y, emblem ? white : blue);
-                    }
-                }
-            }
-
-            tex.Apply();
-            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
         }
 
         private static Image CreateImage(string name, Transform parent, Color color)
