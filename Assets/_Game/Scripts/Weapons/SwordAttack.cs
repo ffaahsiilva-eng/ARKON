@@ -46,6 +46,7 @@ namespace Survival2D.Weapons
         private static readonly int AttackHash = Animator.StringToHash("Attack");
         private static readonly int SlashHash  = Animator.StringToHash("Slash");
         private static readonly int ThrustHash = Animator.StringToHash("Thrust");
+        private static readonly int UnarmedAttackHash = Animator.StringToHash("UnarmedAttack");
 
         private void Awake()
         {
@@ -102,7 +103,6 @@ namespace Survival2D.Weapons
 
             if (Time.timeScale <= 0f) return;
             if (SafeZone.IsInsideSafePlaza(transform.position, -0.15f)) return;
-            if (!ArkonInventoryWindow.IsSwordEquipped) return;
 
             bool leftPressed = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
             if (!leftPressed && Keyboard.current != null)
@@ -116,6 +116,15 @@ namespace Survival2D.Weapons
                 rightPressed = Keyboard.current.kKey.wasPressedThisFrame || Keyboard.current.xKey.wasPressedThisFrame || Keyboard.current.qKey.wasPressedThisFrame;
             }
 
+            if (!ArkonInventoryWindow.IsSwordEquipped)
+            {
+                if (leftPressed && slashCooldownTimer <= 0f)
+                {
+                    PerformUnarmedAttack();
+                }
+                return;
+            }
+
             if (leftPressed && slashCooldownTimer <= 0f)
             {
                 PerformSlash();
@@ -123,6 +132,48 @@ namespace Survival2D.Weapons
             else if (rightPressed && thrustCooldownTimer <= 0f)
             {
                 PerformThrust();
+            }
+        }
+
+        private void PerformUnarmedAttack()
+        {
+            slashCooldownTimer = 0.45f;
+            Vector3 forward = ResolveAttackForward();
+
+            if (TryGetComponent<Survival2D.Player.IsometricPlayerController>(out var ctrl))
+            {
+                ctrl.LockMovementForAttack(0.42f);
+            }
+
+            if (heroAnimator == null) heroAnimator = GetComponentInChildren<Animator>();
+            if (heroAnimator != null)
+            {
+                heroAnimator.SetTrigger(UnarmedAttackHash);
+            }
+
+            Vector3 origin = transform.position + Vector3.up * 1.15f;
+            Collider[] hits = Physics.OverlapSphere(origin, 2.0f);
+            bool hitAny = false;
+            foreach (Collider col in hits)
+            {
+                if (!col.CompareTag(targetTag)) continue;
+                Vector3 toTarget = col.transform.position - origin;
+                toTarget.y = 0f;
+                if (toTarget.sqrMagnitude < 0.001f || Vector3.Angle(forward, toTarget.normalized) <= 110f)
+                {
+                    if (col.TryGetComponent<Health>(out var h))
+                    {
+                        int dmg = Mathf.Max(8, Mathf.RoundToInt(slashDamage * 0.55f) + Random.Range(-2, 4));
+                        h.TakeDamage(dmg);
+                        FloatingDamageNumber.Spawn(col.transform.position, dmg, false);
+                        hitAny = true;
+                    }
+                }
+            }
+
+            if (hitAny && IsometricCameraController.Instance != null)
+            {
+                IsometricCameraController.Instance.Shake(0.06f, 0.06f);
             }
         }
 

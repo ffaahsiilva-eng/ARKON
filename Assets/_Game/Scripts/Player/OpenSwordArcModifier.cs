@@ -132,6 +132,7 @@ namespace Survival2D.Player
 
         private void LateUpdate()
         {
+            if (!Survival2D.UI.ArkonInventoryWindow.IsSwordEquipped) return;
             if (anim == null || playerRoot == null) CacheBones();
             if (playerRoot == null) return;
 

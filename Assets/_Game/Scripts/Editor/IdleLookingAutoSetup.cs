@@ -6,17 +6,18 @@ using UnityEngine;
 namespace Survival2D.Editor
 {
     /// <summary>
-    /// Automatically imports Anim_IdleLooking.fbx (in-game & inventory Idle) and Anim_ArmStretching.fbx
-    /// (Character Select screen Idle) as looping Humanoid clips and wires them into HeroAnimator.controller.
+    /// Automatically imports Anim_IdleLooking.fbx, Anim_ArmStretching.fbx (CharSelectIdle),
+    /// and Anim_UnarmedCombo.fbx (UnarmedAttack) as Humanoid clips and wires them into HeroAnimator.controller.
     /// </summary>
     [InitializeOnLoad]
     public static class IdleLookingAutoSetup
     {
         private const string IdleFbxPath = "Assets/_Game/Models/HeroFBX/Anim_IdleLooking.fbx";
         private const string CharSelectFbxPath = "Assets/_Game/Models/HeroFBX/Anim_ArmStretching.fbx";
+        private const string UnarmedFbxPath = "Assets/_Game/Models/HeroFBX/Anim_UnarmedCombo.fbx";
         private const string HeroFbxPath = "Assets/_Game/Models/HeroFBX/Hero_Paladin_Rigged.fbx";
         private const string HeroCtrlPath = "Assets/_Game/Animations/HeroAnimator.controller";
-        private const string PrefKey = "Survival2D_IdleLookingSetup_v2";
+        private const string PrefKey = "Survival2D_IdleLookingSetup_v3";
 
         static IdleLookingAutoSetup()
         {
@@ -32,13 +33,14 @@ namespace Survival2D.Editor
             ApplyIdleClip();
         }
 
-        [MenuItem("Survival Game/14. Aplicar Animacao Idle Looking e CharSelect no Heroi")]
+        [MenuItem("Survival Game/14. Aplicar Animacoes Idle, CharSelect e Unarmed no Heroi")]
         public static void ApplyIdleClip()
         {
             if (!File.Exists(HeroCtrlPath)) return;
 
-            AnimationClip idleClip = ImportAndExtractClip(IdleFbxPath);
-            AnimationClip charSelectClip = ImportAndExtractClip(CharSelectFbxPath);
+            AnimationClip idleClip = ImportAndExtractClip(IdleFbxPath, loop: true);
+            AnimationClip charSelectClip = ImportAndExtractClip(CharSelectFbxPath, loop: true);
+            AnimationClip unarmedClip = ImportAndExtractClip(UnarmedFbxPath, loop: false);
 
             var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(HeroCtrlPath);
             if (ctrl == null || ctrl.layers.Length == 0) return;
@@ -56,15 +58,57 @@ namespace Survival2D.Editor
                 dirty |= SetOrAddStateMotion(sm, "CharSelectIdle", charSelectClip, new Vector3(260f, -60f, 0f));
             }
 
+            if (unarmedClip != null)
+            {
+                EnsureTriggerParameter(ctrl, "UnarmedAttack");
+                AnimatorState unarmedState = GetOrCreateState(sm, "UnarmedAttack", new Vector3(520f, -60f, 0f));
+                unarmedState.motion = unarmedClip;
+
+                // Ensure AnyState -> UnarmedAttack trigger transition
+                bool hasAnyTrans = false;
+                foreach (var t in sm.anyStateTransitions)
+                {
+                    if (t.destinationState == unarmedState) { hasAnyTrans = true; break; }
+                }
+                if (!hasAnyTrans)
+                {
+                    var t = sm.AddAnyStateTransition(unarmedState);
+                    t.hasExitTime = false;
+                    t.duration = 0.08f;
+                    t.canTransitionToSelf = false;
+                    t.AddCondition(AnimatorConditionMode.If, 0f, "UnarmedAttack");
+                }
+
+                // Ensure UnarmedAttack -> Idle exit transition
+                AnimatorState idleState = FindState(sm, "Idle");
+                if (idleState != null)
+                {
+                    bool hasExit = false;
+                    foreach (var t in unarmedState.transitions)
+                    {
+                        if (t.destinationState == idleState) { hasExit = true; break; }
+                    }
+                    if (!hasExit)
+                    {
+                        var exitT = unarmedState.AddTransition(idleState);
+                        exitT.hasExitTime = true;
+                        exitT.exitTime = 0.88f;
+                        exitT.duration = 0.12f;
+                    }
+                }
+
+                dirty = true;
+            }
+
             if (dirty)
             {
                 EditorUtility.SetDirty(ctrl);
                 AssetDatabase.SaveAssets();
-                Debug.Log("[IdleLookingAutoSetup] Animacoes Idle e CharSelectIdle atualizadas no HeroAnimator.controller!");
+                Debug.Log("[IdleLookingAutoSetup] Animacoes Idle, CharSelectIdle e UnarmedAttack atualizadas no HeroAnimator.controller!");
             }
         }
 
-        private static AnimationClip ImportAndExtractClip(string fbxPath)
+        private static AnimationClip ImportAndExtractClip(string fbxPath, bool loop)
         {
             if (!File.Exists(fbxPath)) return null;
 
@@ -86,7 +130,7 @@ namespace Survival2D.Editor
                 {
                     for (int i = 0; i < clips.Length; i++)
                     {
-                        clips[i].loopTime = true;
+                        clips[i].loopTime = loop;
                         clips[i].lockRootRotation = true;
                         clips[i].lockRootHeightY = true;
                         clips[i].keepOriginalOrientation = true;
@@ -110,19 +154,34 @@ namespace Survival2D.Editor
             return null;
         }
 
-        private static bool SetOrAddStateMotion(AnimatorStateMachine sm, string stateName, AnimationClip clip, Vector3 pos)
+        private static void EnsureTriggerParameter(AnimatorController ctrl, string paramName)
+        {
+            foreach (var p in ctrl.parameters)
+            {
+                if (p.name == paramName) return;
+            }
+            ctrl.AddParameter(paramName, AnimatorControllerParameterType.Trigger);
+        }
+
+        private static AnimatorState FindState(AnimatorStateMachine sm, string stateName)
         {
             foreach (var child in sm.states)
             {
-                if (child.state != null && child.state.name == stateName)
-                {
-                    child.state.motion = clip;
-                    return true;
-                }
+                if (child.state != null && child.state.name == stateName) return child.state;
             }
+            return null;
+        }
 
-            AnimatorState newState = sm.AddState(stateName, pos);
-            newState.motion = clip;
+        private static AnimatorState GetOrCreateState(AnimatorStateMachine sm, string stateName, Vector3 pos)
+        {
+            var existing = FindState(sm, stateName);
+            return existing != null ? existing : sm.AddState(stateName, pos);
+        }
+
+        private static bool SetOrAddStateMotion(AnimatorStateMachine sm, string stateName, AnimationClip clip, Vector3 pos)
+        {
+            AnimatorState s = GetOrCreateState(sm, stateName, pos);
+            s.motion = clip;
             return true;
         }
     }
