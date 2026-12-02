@@ -8,7 +8,7 @@ namespace Survival2D.UI
     /// </summary>
     public class ArkonInventoryWindow : MonoBehaviour
     {
-        public static bool IsSwordEquipped { get; private set; } = true;
+        public static bool IsSwordEquipped { get; private set; } = false;
 
         public static void SetSwordEquippedState(bool equipped)
         {

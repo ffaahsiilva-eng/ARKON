@@ -91,6 +91,10 @@ namespace Survival2D.Core
             {
                 playerTransform = player.transform;
                 EnsureRoundShadow(playerTransform, "PlayerRoundShadow", 1.65f, ref playerShadow);
+                foreach (Transform pt in player.GetComponentsInChildren<Transform>(true))
+                {
+                    if (pt.name == "SwordAttachPivot") pt.gameObject.SetActive(false);
+                }
                 StylizeHierarchy(player, colorTint: Color.white, saturation: 1.65f, outlineWidth: 0.032f, rampSmooth: 0.030f);
             }
 

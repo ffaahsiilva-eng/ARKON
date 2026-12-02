@@ -120,10 +120,8 @@ namespace Survival2D.UI
             }
 
             heroSwordPivot = FindSwordPivot(heroClone.transform);
-            if (playerSwordPivot != null && heroSwordPivot != null)
-            {
-                heroSwordPivot.gameObject.SetActive(playerSwordPivot.gameObject.activeSelf);
-            }
+            if (playerSwordPivot != null) playerSwordPivot.gameObject.SetActive(false);
+            if (heroSwordPivot != null) heroSwordPivot.gameObject.SetActive(false);
 
             FrameHeroCamera();
             BuildSwordIconSnapshot();

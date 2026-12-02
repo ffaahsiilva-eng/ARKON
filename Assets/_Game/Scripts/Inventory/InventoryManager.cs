@@ -251,7 +251,7 @@ namespace Survival2D.Inventory
                 for (int i = 0; i < data.bagItems.Count; i++)
                 {
                     var entry = data.bagItems[i];
-                    if (entry.index >= 0 && entry.index < slots.Count && entry.item != null && entry.item.IsValid)
+                    if (entry.index >= 0 && entry.index < slots.Count && entry.item != null && entry.item.IsValid && entry.item.itemId != ItemDatabase.MainSwordId)
                     {
                         slots[entry.index] = entry.item;
                     }
@@ -264,7 +264,16 @@ namespace Survival2D.Inventory
 
                 if (equipMgr != null)
                 {
-                    equipMgr.LoadFromSave(data.equippedItems.ConvertAll(e => ((EquipSlotType)e.slotType, e.item)));
+                    var filtered = new List<(EquipSlotType slot, InventoryItem item)>();
+                    for (int i = 0; i < data.equippedItems.Count; i++)
+                    {
+                        var e = data.equippedItems[i];
+                        if (e.item != null && e.item.itemId != ItemDatabase.MainSwordId)
+                        {
+                            filtered.Add(((EquipSlotType)e.slotType, e.item));
+                        }
+                    }
+                    equipMgr.LoadFromSave(filtered);
                 }
 
                 OnInventoryChanged?.Invoke();
