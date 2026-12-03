@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using Survival2D.Core;
+using Survival2D.Inventory;
 using Survival2D.Player;
 
 namespace Survival2D.UI
@@ -31,6 +32,8 @@ namespace Survival2D.UI
         private Text hpOrbText;
         private Image staminaOrbFill;
         private Text staminaOrbText;
+        private long lastDisplayedBetaCoin = -1L;
+        private bool subscribedCurrency;
 
         private void Start()
         {
@@ -45,15 +48,36 @@ namespace Survival2D.UI
                 GameManager.Instance.onScoreChanged.AddListener(UpdateScore);
                 GameManager.Instance.onTimerUpdated.AddListener(UpdateTimer);
                 GameManager.Instance.onGameOver.AddListener(ShowGameOver);
-                UpdateScore(GameManager.Instance.Score);
             }
 
+            TrySubscribeCurrency();
+            UpdateBetaCoinDisplay();
             HookPlayer();
+        }
+
+        private void OnDestroy()
+        {
+            if (subscribedCurrency && CurrencyManager.Instance != null)
+            {
+                CurrencyManager.Instance.OnCurrenciesChanged -= UpdateBetaCoinDisplay;
+            }
+        }
+
+        private void TrySubscribeCurrency()
+        {
+            if (subscribedCurrency || CurrencyManager.Instance == null) return;
+            CurrencyManager.Instance.OnCurrenciesChanged += UpdateBetaCoinDisplay;
+            subscribedCurrency = true;
         }
 
         private void Update()
         {
             if (playerHealth == null) HookPlayer();
+            if (!subscribedCurrency) TrySubscribeCurrency();
+            if (CurrencyManager.Instance != null && CurrencyManager.Instance.Zen != lastDisplayedBetaCoin)
+            {
+                UpdateBetaCoinDisplay();
+            }
 
             if (isoPlayer != null)
             {
@@ -126,7 +150,14 @@ namespace Survival2D.UI
 
         private void UpdateScore(int score)
         {
-            if (scoreText != null) scoreText.text = $"Pontos: {score}";
+            UpdateBetaCoinDisplay();
+        }
+
+        private void UpdateBetaCoinDisplay()
+        {
+            long bc = CurrencyManager.Instance != null ? CurrencyManager.Instance.Zen : 0L;
+            lastDisplayedBetaCoin = bc;
+            if (scoreText != null) scoreText.text = $"BetaCoin: {bc:N0}";
         }
 
         private void UpdateTimer(float time)

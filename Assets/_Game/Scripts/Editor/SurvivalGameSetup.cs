@@ -345,7 +345,7 @@ namespace Survival2D.Editor
             scoreText.font = defaultFont;
             scoreText.fontSize = 24;
             scoreText.color = Color.yellow;
-            scoreText.text = "Pontos: 0";
+            scoreText.text = "BetaCoin: 0";
             RectTransform scoreRect = scoreTextObj.GetComponent<RectTransform>();
             scoreRect.anchorMin = new Vector2(1, 1);
             scoreRect.anchorMax = new Vector2(1, 1);

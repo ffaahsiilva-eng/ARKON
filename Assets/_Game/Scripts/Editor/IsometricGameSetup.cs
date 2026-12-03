@@ -1031,7 +1031,7 @@ namespace Survival2D.Editor
             txt.fontSize = fontSize;
             txt.fontStyle = FontStyle.Bold;
             txt.color = color;
-            txt.text = goName == "Score" ? "Pontos: 0" : "00:00";
+            txt.text = goName == "Score" ? "BetaCoin: 0" : "00:00";
             var rt = obj.GetComponent<RectTransform>();
             rt.anchorMin = anchorMin; rt.anchorMax = anchorMax; rt.pivot = pivot;
             rt.anchoredPosition = anchoredPos; rt.sizeDelta = size;
