@@ -191,17 +191,18 @@ namespace Survival2D.Player
             Vector3 pUp = playerRoot.up;
             Vector3 pFwd = playerRoot.forward;
 
-            PositionShieldOnLeftArm(pRight, pUp, pFwd);
-
-            if (!Survival2D.UI.ArkonInventoryWindow.IsSwordEquipped) return;
-
             if (Survival2D.Core.SafeZone.IsInsideSafePlaza(playerRoot.position, -0.15f))
             {
                 slashTimer = 0f;
                 thrustTimer = 0f;
-                SheatheSwordOnBack(pRight, pUp, pFwd);
+                if (Survival2D.UI.ArkonInventoryWindow.IsSwordEquipped) SheatheSwordOnBack(pRight, pUp, pFwd);
+                SheatheShieldOnBack(pRight, pUp, pFwd);
                 return;
             }
+
+            PositionShieldOnLeftArm(pRight, pUp, pFwd);
+
+            if (!Survival2D.UI.ArkonInventoryWindow.IsSwordEquipped) return;
 
             bool inSlashState = anim != null &&
                 (anim.GetCurrentAnimatorStateInfo(0).IsName("SlashAttack") ||
@@ -388,6 +389,26 @@ namespace Survival2D.Player
                     break;
                 }
             }
+        }
+
+        private void SheatheShieldOnBack(Vector3 pRight, Vector3 pUp, Vector3 pFwd)
+        {
+            if (shieldPivot == null) return;
+            bool shieldOn = Survival2D.UI.ArkonInventoryWindow.IsShieldEquipped;
+            if (shieldPivot.gameObject.activeSelf != shieldOn)
+            {
+                shieldPivot.gameObject.SetActive(shieldOn);
+            }
+            if (!shieldOn) return;
+
+            Transform backAnchor = chest != null ? chest : spine;
+            if (backAnchor == null) return;
+
+            Vector3 backNormal = (-pFwd * 0.96f + pUp * 0.14f).normalized;
+            Quaternion localFrame = Quaternion.LookRotation(localShieldNormal, localShieldUp);
+            Quaternion worldFrame = Quaternion.LookRotation(backNormal, pUp);
+            shieldPivot.rotation = worldFrame * Quaternion.Inverse(localFrame);
+            shieldPivot.position = backAnchor.position - pFwd * 0.28f + pUp * 0.04f;
         }
 
         private void PositionShieldOnLeftArm(Vector3 pRight, Vector3 pUp, Vector3 pFwd)
