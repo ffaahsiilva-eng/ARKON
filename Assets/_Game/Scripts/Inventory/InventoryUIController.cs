@@ -465,13 +465,14 @@ namespace Survival2D.Inventory
             }
 
             Texture swordTex = studio != null ? studio.SwordTexture : null;
+            Texture shieldTex = studio != null ? studio.ShieldTexture : null;
             if (studio != null) studio.SetSwordEquipped(equipMgr.HasWeaponEquipped());
 
             foreach (var kvp in equipSlots)
             {
                 bool sel = selectedEquipType == kvp.Key;
                 bool hideDrag = isDragging && dragFromEquip && dragEquipType == kvp.Key;
-                kvp.Value.Refresh(equipMgr.GetEquipped(kvp.Key), swordTex, sel, hideDrag);
+                kvp.Value.Refresh(equipMgr.GetEquipped(kvp.Key), swordTex, shieldTex, sel, hideDrag);
             }
 
             for (int i = 0; i < bagSlots.Count; i++)
@@ -479,7 +480,7 @@ namespace Survival2D.Inventory
                 InventoryItem item = invMgr.GetSlot(i);
                 bool sel = selectedBagIndex == i;
                 bool hideDrag = isDragging && !dragFromEquip && dragBagIndex == i;
-                bagSlots[i].Refresh(item, swordTex, sel, false, hideDrag);
+                bagSlots[i].Refresh(item, swordTex, shieldTex, sel, false, hideDrag);
             }
         }
 

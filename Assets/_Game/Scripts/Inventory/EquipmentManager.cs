@@ -41,13 +41,21 @@ namespace Survival2D.Inventory
             return w != null && w.IsValid;
         }
 
+        public bool HasShieldEquipped()
+        {
+            var s = GetEquipped(EquipSlotType.Escudo);
+            return s != null && s.IsValid;
+        }
+
         public void InitializeDefaults()
         {
             equipped.Clear();
             EnsureStarterSwordEquipped();
+            EnsureStarterShieldEquipped();
             SyncPlayerAppearance();
             CharacterStats.Instance?.Recalculate(this);
             OnEquipmentChanged?.Invoke(EquipSlotType.Arma);
+            OnEquipmentChanged?.Invoke(EquipSlotType.Escudo);
         }
 
         public void LoadFromSave(List<(EquipSlotType slot, InventoryItem item)> entries)
@@ -61,6 +69,7 @@ namespace Survival2D.Inventory
                 }
             }
             EnsureStarterSwordEquipped();
+            EnsureStarterShieldEquipped();
             SyncPlayerAppearance();
             CharacterStats.Instance?.Recalculate(this);
             OnEquipmentChanged?.Invoke(EquipSlotType.None);
@@ -73,6 +82,16 @@ namespace Survival2D.Inventory
             if (ItemDatabase.Get(ItemDatabase.MainSwordId) != null)
             {
                 equipped[EquipSlotType.Arma] = new InventoryItem(ItemDatabase.MainSwordId, 1);
+            }
+        }
+
+        private void EnsureStarterShieldEquipped()
+        {
+            if (HasShieldEquipped()) return;
+            ItemDatabase.EnsureInitialized();
+            if (ItemDatabase.Get(ItemDatabase.MainShieldId) != null)
+            {
+                equipped[EquipSlotType.Escudo] = new InventoryItem(ItemDatabase.MainShieldId, 1);
             }
         }
 
@@ -173,7 +192,9 @@ namespace Survival2D.Inventory
         public void SyncPlayerAppearance()
         {
             bool weaponOn = HasWeaponEquipped();
+            bool shieldOn = HasShieldEquipped();
             ArkonInventoryWindow.SetSwordEquippedState(weaponOn);
+            ArkonInventoryWindow.SetShieldEquippedState(shieldOn);
 
             var player = GameObject.FindGameObjectWithTag("Player");
             if (player != null)
@@ -183,7 +204,10 @@ namespace Survival2D.Inventory
                     if (t.name == "SwordAttachPivot")
                     {
                         t.gameObject.SetActive(weaponOn);
-                        break;
+                    }
+                    else if (t.name == "ShieldAttachPivot")
+                    {
+                        t.gameObject.SetActive(shieldOn);
                     }
                 }
             }

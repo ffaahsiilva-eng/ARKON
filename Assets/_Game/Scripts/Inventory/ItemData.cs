@@ -74,6 +74,7 @@ namespace Survival2D.Inventory
         public string typeLabel = "Item";
         public string shortCode = "ITM";
         public bool usesLiveSword3DIcon;
+        public bool usesLiveShield3DIcon;
 
         public bool IsEquippable => equipSlot != EquipSlotType.None;
 
@@ -161,6 +162,7 @@ namespace Survival2D.Inventory
         private static Dictionary<string, ItemData> catalog;
 
         public const string MainSwordId = "arkon_frost_sword";
+        public const string MainShieldId = "arkon_aegis_shield";
 
         public static void EnsureInitialized()
         {
@@ -199,6 +201,33 @@ namespace Survival2D.Inventory
                     crit: 15f,
                     liveSwordIcon: true
                 );
+            }
+
+            if (!catalog.ContainsKey(MainShieldId))
+            {
+                var shieldData = ItemData.CreateRuntime(
+                    id: MainShieldId,
+                    name: "Escudo Égide de Arkon",
+                    desc: "Um escudo lendário forjado para suportar golpes brutais de monstros.",
+                    rarity: ItemRarity.Lendario,
+                    category: ItemCategory.Escudo,
+                    slot: EquipSlotType.Escudo,
+                    typeLabel: "Escudo Pesado",
+                    shortCode: "ESC",
+                    reqLevel: 350,
+                    maxStack: 1,
+                    tradeable: false,
+                    atk: 0,
+                    def: 120,
+                    str: 10,
+                    agi: 0,
+                    hp: 180,
+                    mana: 0,
+                    crit: 0f,
+                    liveSwordIcon: false
+                );
+                shieldData.usesLiveShield3DIcon = true;
+                catalog[MainShieldId] = shieldData;
             }
         }
 

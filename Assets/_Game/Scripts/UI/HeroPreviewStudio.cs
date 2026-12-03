@@ -11,6 +11,7 @@ namespace Survival2D.UI
     {
         public RenderTexture HeroTexture { get; private set; }
         public RenderTexture SwordTexture { get; private set; }
+        public RenderTexture ShieldTexture { get; private set; }
 
         private GameObject stageRoot;
         private GameObject heroClone;
@@ -28,6 +29,10 @@ namespace Survival2D.UI
         private Quaternion swordBaseLocalRot;
         private Vector3 swordCenterWorld;
         private bool isSwordHoverSpinning;
+
+        private Camera shieldCam;
+        private Transform shieldShowcase;
+        private GameObject shieldIconClone;
 
         private string initialAnimState = "Idle";
 
@@ -51,6 +56,9 @@ namespace Survival2D.UI
 
             SwordTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
             SwordTexture.Create();
+
+            ShieldTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
+            ShieldTexture.Create();
 
             // Studio lighting
             var keyLightGo = new GameObject("StudioKeyLight");
@@ -85,6 +93,18 @@ namespace Survival2D.UI
             swordCam.fieldOfView = 28f;
             swordCam.targetTexture = SwordTexture;
             swordCam.enabled = false; // Rendered on demand / once
+
+            // Shield Icon Camera
+            var shCamGo = new GameObject("ShieldPreviewCam");
+            shCamGo.transform.SetParent(stageRoot.transform, false);
+            shieldCam = shCamGo.AddComponent<Camera>();
+            shieldCam.clearFlags = CameraClearFlags.SolidColor;
+            shieldCam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            shieldCam.nearClipPlane = 0.05f;
+            shieldCam.farClipPlane = 12f;
+            shieldCam.fieldOfView = 28f;
+            shieldCam.targetTexture = ShieldTexture;
+            shieldCam.enabled = false;
 
             CloneFromPlayer();
         }
@@ -165,6 +185,7 @@ namespace Survival2D.UI
             GroundCloneFeet();
             FrameHeroCamera();
             BuildSwordIconSnapshot();
+            BuildShieldIconSnapshot();
         }
 
         private void GroundCloneFeet()
@@ -272,6 +293,41 @@ namespace Survival2D.UI
             swordCam.Render();
         }
 
+        private void BuildShieldIconSnapshot()
+        {
+            if (shieldCam == null) return;
+
+            GameObject shieldPrefab = Resources.Load<GameObject>("Models/HeroShield_Tripo");
+            if (shieldPrefab == null) return;
+
+            if (shieldShowcase != null) Destroy(shieldShowcase.gameObject);
+
+            var holder = new GameObject("ShieldShowcase");
+            holder.transform.SetParent(stageRoot.transform, false);
+            holder.transform.localPosition = new Vector3(48f, 0f, 0f);
+            shieldShowcase = holder.transform;
+
+            shieldIconClone = Instantiate(shieldPrefab, shieldShowcase);
+            shieldIconClone.SetActive(true);
+            shieldIconClone.transform.localPosition = Vector3.zero;
+            shieldIconClone.transform.localRotation = Quaternion.Euler(0f, 18f, 0f);
+            shieldIconClone.transform.localScale = Vector3.one;
+
+            Bounds testB = CalculateBounds(shieldIconClone);
+            if (testB.size.x < testB.size.z)
+            {
+                shieldIconClone.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            }
+
+            Bounds sb = CalculateBounds(shieldIconClone);
+            float halfExtent = Mathf.Max(0.22f, Mathf.Max(sb.extents.x, sb.extents.y));
+            float dist = (halfExtent * 1.15f) / Mathf.Tan(shieldCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+
+            shieldCam.transform.position = sb.center + new Vector3(0f, 0f, dist);
+            shieldCam.transform.LookAt(sb.center);
+            shieldCam.Render();
+        }
+
         public void SetSwordHoverSpin(bool hovering)
         {
             if (isSwordHoverSpinning == hovering) return;
@@ -373,6 +429,11 @@ namespace Survival2D.UI
             {
                 SwordTexture.Release();
                 Destroy(SwordTexture);
+            }
+            if (ShieldTexture != null)
+            {
+                ShieldTexture.Release();
+                Destroy(ShieldTexture);
             }
         }
     }
