@@ -202,7 +202,13 @@ namespace Survival2D.Core
                 {
                     StylizeHierarchy(t.gameObject, colorTint: new Color(1.16f, 1.10f, 1.06f, 1f), saturation: 1.58f, outlineWidth: 0.020f, rampSmooth: 0.022f);
                 }
-                else if (n.StartsWith("StonePath_") || n == "VillageMeadow" || n == "BackdropBase" || n == "DungeonFloor" || n == "ArenaFloor")
+                else if (n == "VillageMeadow" || n == "BackdropBase")
+                {
+                    StylizeHierarchy(t.gameObject, colorTint: new Color(1.35f, 1.22f, 0.85f, 1f), saturation: 1.15f, outlineWidth: 0f, rampSmooth: 0.025f);
+                    var r = t.GetComponent<Renderer>();
+                    if (r != null) r.shadowCastingMode = ShadowCastingMode.Off;
+                }
+                else if (n.StartsWith("StonePath_") || n == "DungeonFloor" || n == "ArenaFloor")
                 {
                     StylizeHierarchy(t.gameObject, colorTint: new Color(1.12f, 1.12f, 1.08f, 1f), saturation: 1.55f, outlineWidth: 0f, rampSmooth: 0.025f);
                     var r = t.GetComponent<Renderer>();
@@ -756,18 +762,6 @@ namespace Survival2D.Core
             Bounds b = MeasureBounds(grassPrefab);
             float baseWidth = Mathf.Max(0.1f, Mathf.Max(b.size.x, b.size.z));
 
-            var housePositions = new List<Vector3>();
-            var allTransforms = FindObjectsByType<Transform>();
-            for (int i = 0; i < allTransforms.Length; i++)
-            {
-                Transform t = allTransforms[i];
-                if (t == null) continue;
-                if (t.name.StartsWith("MedievalHouse_") || t.name.StartsWith("OuterHouse_"))
-                {
-                    housePositions.Add(t.position);
-                }
-            }
-
             Material[] sharedGrassMats = null;
             int idx = 0;
 
@@ -788,7 +782,7 @@ namespace Survival2D.Core
 
                 if (sharedGrassMats == null)
                 {
-                    StylizeHierarchy(inst, colorTint: new Color(1.68f, 1.72f, 0.88f, 1f), saturation: 1.75f, outlineWidth: 0.020f, rampSmooth: 0.020f);
+                    StylizeHierarchy(inst, colorTint: new Color(2.35f, 1.88f, 1.15f, 1f), saturation: 1.18f, outlineWidth: 0.020f, rampSmooth: 0.020f);
                     var firstRend = inst.GetComponentInChildren<Renderer>();
                     if (firstRend != null)
                     {
@@ -798,10 +792,10 @@ namespace Survival2D.Core
                             Material gm = sharedGrassMats[m];
                             if (gm == null) continue;
                             gm.enableInstancing = true;
-                            if (gm.HasProperty(ColorLiftId)) gm.SetFloat(ColorLiftId, 0.10f);
-                            if (gm.HasProperty(ShadowColorId)) gm.SetColor(ShadowColorId, new Color(0.42f, 0.64f, 0.24f, 1f));
+                            if (gm.HasProperty(ColorLiftId)) gm.SetFloat(ColorLiftId, 0.14f);
+                            if (gm.HasProperty(ShadowColorId)) gm.SetColor(ShadowColorId, new Color(0.68f, 0.58f, 0.34f, 1f));
                             if (gm.HasProperty(RampThresholdId)) gm.SetFloat(RampThresholdId, 0.36f);
-                            if (gm.HasProperty(SpecStrengthId)) gm.SetFloat(SpecStrengthId, 0.12f);
+                            if (gm.HasProperty(SpecStrengthId)) gm.SetFloat(SpecStrengthId, 0.10f);
                             if (gm.HasProperty("_WindStrength")) gm.SetFloat("_WindStrength", 0.085f);
                             if (gm.HasProperty("_WindSpeed")) gm.SetFloat("_WindSpeed", 2.1f);
                         }
@@ -817,30 +811,22 @@ namespace Survival2D.Core
                 }
             }
 
-            // 1. Fill all 4 inner green quadrants (VillageMeadow) edge-to-edge
-            const float innerStep = 3.55f;
+            // 1. Fill all 4 inner green quadrants (including under all houses) right up to road & plaza edges
+            const float innerStep = 3.50f;
             const float innerTileWidth = 3.68f;
-            for (float gx = -26.8f; gx <= 26.8f; gx += innerStep)
+            for (float ax = 4.90f; ax <= 26.8f; ax += innerStep)
             {
-                for (float gz = -26.8f; gz <= 26.8f; gz += innerStep)
+                for (float az = 4.90f; az <= 26.8f; az += innerStep)
                 {
-                    Vector3 pos = new Vector3(gx, 0.010f, gz);
-                    if (Mathf.Abs(pos.x) < 4.6f || Mathf.Abs(pos.z) < 4.6f) continue;
-                    if (SafeZone.IsInsideSafePlaza(pos, 1.4f)) continue;
-
-                    bool blocked = false;
-                    for (int h = 0; h < housePositions.Count; h++)
-                    {
-                        Vector3 d = pos - housePositions[h];
-                        if (d.x * d.x + d.z * d.z < 8.5f) { blocked = true; break; }
-                    }
-                    if (blocked) continue;
-
-                    SpawnGrassTile(gx, gz, innerTileWidth, 0.010f);
+                    if (ax < 10.1f && az < 10.1f) continue;
+                    SpawnGrassTile( ax,  az, innerTileWidth, 0.010f);
+                    SpawnGrassTile(-ax,  az, innerTileWidth, 0.010f);
+                    SpawnGrassTile( ax, -az, innerTileWidth, 0.010f);
+                    SpawnGrassTile(-ax, -az, innerTileWidth, 0.010f);
                 }
             }
 
-            // 2. Fill outer green backdrop around the perimeter walls
+            // 2. Fill outer green backdrop around the perimeter walls (including under outer houses)
             const float outerStep = 5.4f;
             const float outerTileWidth = 5.6f;
             for (float gx = -43.5f; gx <= 43.5f; gx += outerStep)
@@ -848,16 +834,6 @@ namespace Survival2D.Core
                 for (float gz = -43.5f; gz <= 43.5f; gz += outerStep)
                 {
                     if (Mathf.Abs(gx) < 30.8f && Mathf.Abs(gz) < 30.8f) continue;
-                    Vector3 pos = new Vector3(gx, 0.005f, gz);
-
-                    bool blocked = false;
-                    for (int h = 0; h < housePositions.Count; h++)
-                    {
-                        Vector3 d = pos - housePositions[h];
-                        if (d.x * d.x + d.z * d.z < 10.5f) { blocked = true; break; }
-                    }
-                    if (blocked) continue;
-
                     SpawnGrassTile(gx, gz, outerTileWidth, 0.005f);
                 }
             }
