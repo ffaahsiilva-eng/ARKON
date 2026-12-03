@@ -15,7 +15,9 @@ namespace Survival2D.UI
         public RenderTexture ShieldTexture { get; private set; }
         public RenderTexture ShieldStaticTexture { get; private set; }
         public RenderTexture ElixirTexture { get; private set; }
+        public RenderTexture ElixirStaticTexture { get; private set; }
         public RenderTexture HealthPotionTexture { get; private set; }
+        public RenderTexture HealthPotionStaticTexture { get; private set; }
 
         private GameObject stageRoot;
         private GameObject heroClone;
@@ -44,10 +46,16 @@ namespace Survival2D.UI
         private Camera elixirCam;
         private Transform elixirShowcase;
         private GameObject elixirIconClone;
+        private Quaternion elixirBaseLocalRot;
+        private Vector3 elixirCenterWorld;
+        private bool isElixirHoverSpinning;
 
         private Camera healthPotionCam;
         private Transform healthPotionShowcase;
         private GameObject healthPotionIconClone;
+        private Quaternion healthPotionBaseLocalRot;
+        private Vector3 healthPotionCenterWorld;
+        private bool isHealthPotionHoverSpinning;
 
         private string initialAnimState = "Idle";
 
@@ -84,8 +92,14 @@ namespace Survival2D.UI
             ElixirTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
             ElixirTexture.Create();
 
+            ElixirStaticTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
+            ElixirStaticTexture.Create();
+
             HealthPotionTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
             HealthPotionTexture.Create();
+
+            HealthPotionStaticTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
+            HealthPotionStaticTexture.Create();
 
             // Local studio Point light (never affects the main arena lighting like a Directional light)
             var keyLightGo = new GameObject("StudioKeyLight");
@@ -431,7 +445,8 @@ namespace Survival2D.UI
             elixirIconClone = Instantiate(elixirPrefab, elixirShowcase);
             elixirIconClone.SetActive(true);
             elixirIconClone.transform.localPosition = Vector3.zero;
-            elixirIconClone.transform.localRotation = Quaternion.Euler(12f, -24f, 0f);
+            elixirBaseLocalRot = Quaternion.Euler(12f, -24f, 0f);
+            elixirIconClone.transform.localRotation = elixirBaseLocalRot;
             elixirIconClone.transform.localScale = Vector3.one;
 
             foreach (var r in elixirIconClone.GetComponentsInChildren<Renderer>(true))
@@ -448,12 +463,14 @@ namespace Survival2D.UI
             }
 
             Bounds eb = CalculateBounds(elixirIconClone);
+            elixirCenterWorld = eb.center;
             float halfExtent = Mathf.Max(0.02f, Mathf.Max(eb.extents.x, eb.extents.y));
             float dist = (halfExtent * 1.25f) / Mathf.Tan(elixirCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
 
             elixirCam.transform.position = eb.center + new Vector3(0f, 0f, dist);
             elixirCam.transform.LookAt(eb.center);
             elixirCam.Render();
+            if (ElixirStaticTexture != null) Graphics.CopyTexture(ElixirTexture, ElixirStaticTexture);
         }
 
         private void BuildHealthPotionIconSnapshot()
@@ -482,7 +499,8 @@ namespace Survival2D.UI
             healthPotionIconClone = Instantiate(potPrefab, healthPotionShowcase);
             healthPotionIconClone.SetActive(true);
             healthPotionIconClone.transform.localPosition = Vector3.zero;
-            healthPotionIconClone.transform.localRotation = Quaternion.Euler(12f, -24f, 0f);
+            healthPotionBaseLocalRot = Quaternion.Euler(12f, -24f, 0f);
+            healthPotionIconClone.transform.localRotation = healthPotionBaseLocalRot;
             healthPotionIconClone.transform.localScale = Vector3.one;
 
             foreach (var r in healthPotionIconClone.GetComponentsInChildren<Renderer>(true))
@@ -499,12 +517,14 @@ namespace Survival2D.UI
             }
 
             Bounds hb = CalculateBounds(healthPotionIconClone);
+            healthPotionCenterWorld = hb.center;
             float halfExtent = Mathf.Max(0.02f, Mathf.Max(hb.extents.x, hb.extents.y));
             float dist = (halfExtent * 1.25f) / Mathf.Tan(healthPotionCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
 
             healthPotionCam.transform.position = hb.center + new Vector3(0f, 0f, dist);
             healthPotionCam.transform.LookAt(hb.center);
             healthPotionCam.Render();
+            if (HealthPotionStaticTexture != null) Graphics.CopyTexture(HealthPotionTexture, HealthPotionStaticTexture);
         }
 
         public void SetSwordHoverSpin(bool hovering)
@@ -531,6 +551,30 @@ namespace Survival2D.UI
             }
         }
 
+        public void SetElixirHoverSpin(bool hovering)
+        {
+            if (isElixirHoverSpinning == hovering) return;
+            isElixirHoverSpinning = hovering;
+            if (!hovering && elixirIconClone != null && elixirCam != null)
+            {
+                elixirIconClone.transform.localPosition = Vector3.zero;
+                elixirIconClone.transform.localRotation = elixirBaseLocalRot;
+                elixirCam.Render();
+            }
+        }
+
+        public void SetHealthPotionHoverSpin(bool hovering)
+        {
+            if (isHealthPotionHoverSpinning == hovering) return;
+            isHealthPotionHoverSpinning = hovering;
+            if (!hovering && healthPotionIconClone != null && healthPotionCam != null)
+            {
+                healthPotionIconClone.transform.localPosition = Vector3.zero;
+                healthPotionIconClone.transform.localRotation = healthPotionBaseLocalRot;
+                healthPotionCam.Render();
+            }
+        }
+
         private void Update()
         {
             if (isSwordHoverSpinning && swordIconClone != null && swordCam != null)
@@ -542,6 +586,16 @@ namespace Survival2D.UI
             {
                 shieldIconClone.transform.RotateAround(shieldCenterWorld, Vector3.up, Time.unscaledDeltaTime * 55f);
                 shieldCam.Render();
+            }
+            if (isElixirHoverSpinning && elixirIconClone != null && elixirCam != null)
+            {
+                elixirIconClone.transform.RotateAround(elixirCenterWorld, Vector3.up, Time.unscaledDeltaTime * 55f);
+                elixirCam.Render();
+            }
+            if (isHealthPotionHoverSpinning && healthPotionIconClone != null && healthPotionCam != null)
+            {
+                healthPotionIconClone.transform.RotateAround(healthPotionCenterWorld, Vector3.up, Time.unscaledDeltaTime * 55f);
+                healthPotionCam.Render();
             }
         }
 

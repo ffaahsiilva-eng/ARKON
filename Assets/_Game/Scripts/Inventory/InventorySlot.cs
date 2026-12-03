@@ -70,8 +70,11 @@ namespace Survival2D.Inventory
             handler.InitBagSlot(ctrl, index);
         }
 
-        public void Refresh(InventoryItem item, Texture swordTex, Texture shieldTex, bool selected, bool dimmedByFilter, bool hideWhileDragging, Texture elixirTex = null, Texture healthPotTex = null)
+        private bool isHovered;
+
+        public void Refresh(InventoryItem item, Texture swordTex, Texture shieldTex, bool selected, bool dimmedByFilter, bool hideWhileDragging, Texture elixirTex = null, Texture healthPotTex = null, bool hovered = false)
         {
+            isHovered = hovered;
             isSelected = selected;
             hasItem = item != null && item.IsValid && !hideWhileDragging;
 
@@ -129,6 +132,11 @@ namespace Survival2D.Inventory
                 fallbackBadge.gameObject.SetActive(true);
             }
 
+            if (!isHovered && fallbackBadge != null)
+            {
+                fallbackBadge.rectTransform.localRotation = Quaternion.identity;
+            }
+
             topRightTag.text = item.upgradeLevel > 0 ? $"+{item.upgradeLevel}" : "";
             bottomRightQty.text = item.quantity > 1 ? item.quantity.ToString() : "";
         }
@@ -138,6 +146,10 @@ namespace Survival2D.Inventory
             if (glowOverlay != null && glowOverlay.color.a > 0f)
             {
                 glowOverlay.color = Color.clear;
+            }
+            if (isHovered && hasItem && fallbackBadge != null && fallbackBadge.gameObject.activeSelf)
+            {
+                fallbackBadge.rectTransform.Rotate(0f, Time.unscaledDeltaTime * 95f, 0f, Space.Self);
             }
         }
 

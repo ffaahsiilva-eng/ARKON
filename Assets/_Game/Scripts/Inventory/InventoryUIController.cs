@@ -474,8 +474,10 @@ namespace Survival2D.Inventory
             Texture swordStaticTex = studio != null ? studio.SwordStaticTexture : null;
             Texture shieldLiveTex = studio != null ? studio.ShieldTexture : null;
             Texture shieldStaticTex = studio != null ? studio.ShieldStaticTexture : null;
-            Texture elixirTex = studio != null ? studio.ElixirTexture : null;
-            Texture healthPotTex = studio != null ? studio.HealthPotionTexture : null;
+            Texture elixirLiveTex = studio != null ? studio.ElixirTexture : null;
+            Texture elixirStaticTex = studio != null ? studio.ElixirStaticTexture : null;
+            Texture healthPotLiveTex = studio != null ? studio.HealthPotionTexture : null;
+            Texture healthPotStaticTex = studio != null ? studio.HealthPotionStaticTexture : null;
             if (studio != null) studio.SetSwordEquipped(equipMgr.HasWeaponEquipped());
 
             foreach (var kvp in equipSlots)
@@ -504,8 +506,9 @@ namespace Survival2D.Inventory
                     sel,
                     false,
                     hideDrag,
-                    elixirTex,
-                    healthPotTex);
+                    hov ? elixirLiveTex : elixirStaticTex,
+                    hov ? healthPotLiveTex : healthPotStaticTex,
+                    hov);
             }
         }
 
@@ -573,12 +576,16 @@ namespace Survival2D.Inventory
             {
                 studio?.SetSwordHoverSpin(false);
                 studio?.SetShieldHoverSpin(false);
+                studio?.SetElixirHoverSpin(false);
+                studio?.SetHealthPotionHoverSpin(false);
                 tooltip.Hide();
                 RefreshAllUI();
                 return;
             }
             studio?.SetSwordHoverSpin(item.Data.usesLiveSword3DIcon);
             studio?.SetShieldHoverSpin(item.Data.usesLiveShield3DIcon);
+            studio?.SetElixirHoverSpin(item.Data.usesLiveElixir3DIcon);
+            studio?.SetHealthPotionHoverSpin(item.Data.usesLiveHealthPotion3DIcon);
             RefreshAllUI();
             InventoryItem equippedCompare = item.Data.IsEquippable ? equipMgr.GetEquipped(item.Data.equipSlot) : null;
             tooltip.Show(item, equippedCompare);
@@ -593,12 +600,16 @@ namespace Survival2D.Inventory
             {
                 studio?.SetSwordHoverSpin(false);
                 studio?.SetShieldHoverSpin(false);
+                studio?.SetElixirHoverSpin(false);
+                studio?.SetHealthPotionHoverSpin(false);
                 tooltip.Hide();
                 RefreshAllUI();
                 return;
             }
             studio?.SetSwordHoverSpin(item.Data.usesLiveSword3DIcon);
             studio?.SetShieldHoverSpin(item.Data.usesLiveShield3DIcon);
+            studio?.SetElixirHoverSpin(item.Data.usesLiveElixir3DIcon);
+            studio?.SetHealthPotionHoverSpin(item.Data.usesLiveHealthPotion3DIcon);
             RefreshAllUI();
             tooltip.Show(item, null);
         }
@@ -609,6 +620,8 @@ namespace Survival2D.Inventory
             hoveredEquipType = EquipSlotType.None;
             studio?.SetSwordHoverSpin(false);
             studio?.SetShieldHoverSpin(false);
+            studio?.SetElixirHoverSpin(false);
+            studio?.SetHealthPotionHoverSpin(false);
             RefreshAllUI();
             tooltip?.Hide();
         }
@@ -665,6 +678,8 @@ namespace Survival2D.Inventory
             tooltip.Hide();
             studio?.SetSwordHoverSpin(false);
             studio?.SetShieldHoverSpin(false);
+            studio?.SetElixirHoverSpin(false);
+            studio?.SetHealthPotionHoverSpin(false);
 
             dragGhost.texture = studio != null
                 ? (item.Data.usesLiveShield3DIcon ? (Texture)studio.ShieldTexture : studio.SwordTexture)
