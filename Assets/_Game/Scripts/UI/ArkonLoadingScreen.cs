@@ -230,13 +230,7 @@ namespace Survival2D.UI
             float dt = Time.unscaledDeltaTime;
             float t = Time.unscaledTime;
 
-            // Smooth Ken Burns slow zoom & breathing
-            if (bgRect != null)
-            {
-                float zoom = 1.03f + Mathf.Sin(t * 0.35f) * 0.03f;
-                bgRect.localScale = Vector3.one * zoom;
-                bgRect.anchoredPosition = new Vector2(Mathf.Sin(t * 0.22f) * 14f, Mathf.Cos(t * 0.18f) * 8f);
-            }
+            // Keep background static (no Ken Burns zoom or pan) while keeping rising embers below
 
             // Animate rising fire embers
             for (int i = 0; i < embers.Count; i++)
