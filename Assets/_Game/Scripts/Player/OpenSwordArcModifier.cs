@@ -27,6 +27,8 @@ namespace Survival2D.Player
         private Transform rightUpperArm;
         private Transform rightLowerArm;
         private Transform rightHand;
+        private Transform leftLowerArm;
+        private Transform leftHand;
         private Transform leftFoot;
         private Transform rightFoot;
         private Vector3 visualBaseLocalPos;
@@ -36,6 +38,9 @@ namespace Survival2D.Player
         private Vector3 localFlatNormal = Vector3.right;
         private Vector3 localGripInPivot = Vector3.zero;
         private Vector3 localTipInPivot = Vector3.down * 1.15f;
+        private Transform shieldPivot;
+        private Vector3 localShieldNormal = Vector3.forward;
+        private Vector3 localShieldUp = Vector3.up;
 
         private float slashTimer;
         private bool slashFlip;
@@ -62,11 +67,14 @@ namespace Survival2D.Player
                 rightUpperArm = anim.GetBoneTransform(HumanBodyBones.RightUpperArm);
                 rightLowerArm = anim.GetBoneTransform(HumanBodyBones.RightLowerArm);
                 rightHand = anim.GetBoneTransform(HumanBodyBones.RightHand);
+                leftLowerArm = anim.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+                leftHand = anim.GetBoneTransform(HumanBodyBones.LeftHand);
                 leftFoot = anim.GetBoneTransform(HumanBodyBones.LeftFoot);
                 rightFoot = anim.GetBoneTransform(HumanBodyBones.RightFoot);
             }
 
             CacheSwordPivot();
+            CacheShieldPivot();
         }
 
         private void CacheSwordPivot()
@@ -179,11 +187,13 @@ namespace Survival2D.Player
 
             KeepFeetAboveFloor();
 
-            if (!Survival2D.UI.ArkonInventoryWindow.IsSwordEquipped) return;
-
             Vector3 pRight = playerRoot.right;
             Vector3 pUp = playerRoot.up;
             Vector3 pFwd = playerRoot.forward;
+
+            PositionShieldOnLeftArm(pRight, pUp, pFwd);
+
+            if (!Survival2D.UI.ArkonInventoryWindow.IsSwordEquipped) return;
 
             if (Survival2D.Core.SafeZone.IsInsideSafePlaza(playerRoot.position, -0.15f))
             {
@@ -358,6 +368,55 @@ namespace Survival2D.Player
                 return swordPivot.TransformPoint(localTipInPivot);
             }
             return fallbackPos;
+        }
+
+        public void SetCustomShieldAxis(Transform customPivot, Vector3 shieldNormalLocal, Vector3 shieldUpLocal)
+        {
+            shieldPivot = customPivot;
+            localShieldNormal = shieldNormalLocal.sqrMagnitude > 0.001f ? shieldNormalLocal.normalized : Vector3.forward;
+            localShieldUp = shieldUpLocal.sqrMagnitude > 0.001f ? shieldUpLocal.normalized : Vector3.up;
+        }
+
+        private void CacheShieldPivot()
+        {
+            shieldPivot = null;
+            foreach (Transform t in GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "ShieldAttachPivot")
+                {
+                    shieldPivot = t;
+                    break;
+                }
+            }
+        }
+
+        private void PositionShieldOnLeftArm(Vector3 pRight, Vector3 pUp, Vector3 pFwd)
+        {
+            if (shieldPivot == null) return;
+            bool shieldOn = Survival2D.UI.ArkonInventoryWindow.IsShieldEquipped;
+            if (shieldPivot.gameObject.activeSelf != shieldOn)
+            {
+                shieldPivot.gameObject.SetActive(shieldOn);
+            }
+            if (!shieldOn) return;
+
+            Transform anchor = leftLowerArm != null ? leftLowerArm : leftHand;
+            if (anchor == null) return;
+
+            Vector3 armMid = (leftLowerArm != null && leftHand != null)
+                ? Vector3.Lerp(leftLowerArm.position, leftHand.position, 0.58f)
+                : anchor.position;
+
+            Transform bodyOrigin = chest != null ? chest : playerRoot;
+            Vector3 radialOut = armMid - bodyOrigin.position;
+            radialOut.y = 0f;
+            Vector3 outDir = radialOut.sqrMagnitude > 0.001f ? radialOut.normalized : -pRight;
+            Vector3 shieldOutNormal = (outDir * 0.78f + pFwd * 0.22f).normalized;
+
+            Quaternion localFrame = Quaternion.LookRotation(localShieldNormal, localShieldUp);
+            Quaternion worldFrame = Quaternion.LookRotation(shieldOutNormal, pUp);
+            shieldPivot.rotation = worldFrame * Quaternion.Inverse(localFrame);
+            shieldPivot.position = armMid + shieldOutNormal * 0.08f;
         }
 
         public void SetCustomSwordAxis(Transform customPivot, Vector3 gripLocalInPivot, Vector3 bladeDirLocalInPivot)

@@ -176,6 +176,7 @@ namespace Survival2D.Core
                     Destroy(occ);
                 }
                 AttachHeroSword(player);
+                AttachHeroShield(player);
                 RestoreOriginalOpaqueLit(player);
                 StylizeHierarchy(player, colorTint: new Color(1.38f, 1.24f, 1.12f, 1f), saturation: 1.85f, outlineWidth: 0.024f, rampSmooth: 0.015f);
                 ApplyVibrantPlayerCartoonParams(player);
@@ -1388,6 +1389,96 @@ namespace Survival2D.Core
 
             Survival2D.UI.ArkonInventoryWindow.SetSwordEquippedState(true);
             Survival2D.Inventory.EquipmentManager.Instance?.SyncPlayerAppearance();
+        }
+
+        private void AttachHeroShield(GameObject player)
+        {
+            if (player == null) return;
+            GameObject shieldPrefab = Resources.Load<GameObject>("Models/HeroShield_Tripo");
+            if (shieldPrefab == null) return;
+
+            Animator anim = player.GetComponentInChildren<Animator>();
+            Transform leftLowerArm = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.LeftLowerArm) : null;
+            Transform leftHand = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.LeftHand) : null;
+            Transform shieldPivot = null;
+            foreach (Transform t in player.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "ShieldAttachPivot") { shieldPivot = t; }
+                else if (leftLowerArm == null && (t.name.Contains("LeftForeArm") || t.name.Contains("LeftLowerArm"))) { leftLowerArm = t; }
+                else if (leftHand == null && t.name.Contains("LeftHand")) { leftHand = t; }
+            }
+
+            Transform anchor = leftLowerArm != null ? leftLowerArm : leftHand;
+            if (anchor == null && shieldPivot != null) anchor = shieldPivot.parent;
+            if (anchor == null) return;
+
+            if (shieldPivot == null)
+            {
+                var pGo = new GameObject("ShieldAttachPivot");
+                shieldPivot = pGo.transform;
+                shieldPivot.SetParent(anchor, false);
+            }
+            else if (shieldPivot.parent != anchor)
+            {
+                shieldPivot.SetParent(anchor, false);
+            }
+
+            shieldPivot.gameObject.layer = player.layer;
+            shieldPivot.gameObject.SetActive(true);
+            for (int c = shieldPivot.childCount - 1; c >= 0; c--)
+            {
+                GameObject oldChild = shieldPivot.GetChild(c).gameObject;
+                oldChild.SetActive(false);
+                Destroy(oldChild);
+            }
+
+            float parentScale = Mathf.Max(0.001f, anchor.lossyScale.x);
+            Bounds sb = MeasureBounds(shieldPrefab);
+            float maxDim = Mathf.Max(sb.size.x, Mathf.Max(sb.size.y, sb.size.z));
+            float worldScale = 0.72f / Mathf.Max(0.1f, maxDim);
+
+            shieldPivot.localScale = Vector3.one * (worldScale / parentScale);
+            shieldPivot.localRotation = Quaternion.identity;
+            shieldPivot.localPosition = Vector3.zero;
+
+            GameObject shieldInst = Instantiate(shieldPrefab, shieldPivot, false);
+            shieldInst.name = "HeroShieldMesh";
+            shieldInst.transform.localScale = Vector3.one;
+            shieldInst.transform.localRotation = Quaternion.identity;
+            shieldInst.transform.localPosition = -sb.center;
+
+            foreach (var col in shieldInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
+            foreach (var r in shieldInst.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r != null) r.gameObject.layer = player.layer;
+            }
+
+            // Determine thinnest axis (shield face normal) and tallest axis (shield up)
+            Vector3 localNormal = Vector3.forward;
+            if (sb.size.x <= sb.size.y && sb.size.x <= sb.size.z) localNormal = Vector3.right;
+            else if (sb.size.y <= sb.size.x && sb.size.y <= sb.size.z) localNormal = Vector3.up;
+
+            Vector3 localUp = Vector3.up;
+            if (localNormal == Vector3.up)
+            {
+                localUp = sb.size.z >= sb.size.x ? Vector3.forward : Vector3.right;
+            }
+            else if (sb.size.z > sb.size.y && localNormal != Vector3.forward)
+            {
+                localUp = Vector3.forward;
+            }
+            else if (sb.size.x > sb.size.y && localNormal != Vector3.right)
+            {
+                localUp = Vector3.right;
+            }
+
+            var arcMod = player.GetComponentInChildren<Survival2D.Player.OpenSwordArcModifier>(true);
+            if (arcMod != null)
+            {
+                arcMod.SetCustomShieldAxis(shieldPivot, localNormal, localUp);
+            }
+
+            Survival2D.UI.ArkonInventoryWindow.SetShieldEquippedState(true);
         }
 
         private void ApplyVibrantPlayerCartoonParams(GameObject player)
