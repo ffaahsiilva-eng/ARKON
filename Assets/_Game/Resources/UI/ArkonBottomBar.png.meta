@@ -1,0 +1,626 @@
+fileFormatVersion: 2
+guid: 863ffe1eb15bcde45b3655f6f64ddd13
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -4818890822089572802
+    second: ArkonBottomBar_0
+  - first:
+      213: 5056697304047497914
+    second: ArkonBottomBar_1
+  - first:
+      213: 6575025160325516244
+    second: ArkonBottomBar_2
+  - first:
+      213: -8231051808837490221
+    second: ArkonBottomBar_3
+  - first:
+      213: 2961374115038909069
+    second: ArkonBottomBar_4
+  - first:
+      213: 5773945296568982686
+    second: ArkonBottomBar_5
+  - first:
+      213: 1266828205524984540
+    second: ArkonBottomBar_6
+  - first:
+      213: 14307918997290618
+    second: ArkonBottomBar_7
+  - first:
+      213: -6870569875428880977
+    second: ArkonBottomBar_8
+  - first:
+      213: 1536527939657197115
+    second: ArkonBottomBar_9
+  - first:
+      213: -7334894081157735450
+    second: ArkonBottomBar_10
+  - first:
+      213: -6367651597302886378
+    second: ArkonBottomBar_11
+  - first:
+      213: -5673467768295948648
+    second: ArkonBottomBar_12
+  - first:
+      213: 1659584391078208750
+    second: ArkonBottomBar_13
+  - first:
+      213: 8755656857494505728
+    second: ArkonBottomBar_14
+  - first:
+      213: 847562202671260872
+    second: ArkonBottomBar_15
+  - first:
+      213: 6038178065316925721
+    second: ArkonBottomBar_16
+  - first:
+      213: 236764750383811193
+    second: ArkonBottomBar_17
+  - first:
+      213: 8208079051574343330
+    second: ArkonBottomBar_18
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationMethod: 0
+  spriteTessellationDetail: -1
+  spriteGeometrySubdivision: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: ArkonBottomBar_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 10
+        width: 1024
+        height: 289
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e3ef5f1345cdf1db0800000000000000
+      internalID: -4818890822089572802
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_1
+      rect:
+        serializedVersion: 2
+        x: 203
+        y: 31
+        width: 7
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ab23d60186ffc2640800000000000000
+      internalID: 5056697304047497914
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_2
+      rect:
+        serializedVersion: 2
+        x: 291
+        y: 60
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4db457e1c8e2f3b50800000000000000
+      internalID: 6575025160325516244
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_3
+      rect:
+        serializedVersion: 2
+        x: 316
+        y: 61
+        width: 12
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3d9a7666dfd65cd80800000000000000
+      internalID: -8231051808837490221
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_4
+      rect:
+        serializedVersion: 2
+        x: 321
+        y: 75
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d825eed411ae81920800000000000000
+      internalID: 2961374115038909069
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_5
+      rect:
+        serializedVersion: 2
+        x: 340
+        y: 71
+        width: 8
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e9c1882d7ac212050800000000000000
+      internalID: 5773945296568982686
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_6
+      rect:
+        serializedVersion: 2
+        x: 461
+        y: 38
+        width: 20
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cd223cd7a8da49110800000000000000
+      internalID: 1266828205524984540
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_7
+      rect:
+        serializedVersion: 2
+        x: 537
+        y: 30
+        width: 10
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a7efe4df9f4d23000800000000000000
+      internalID: 14307918997290618
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_8
+      rect:
+        serializedVersion: 2
+        x: 572
+        y: 74
+        width: 9
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fadcf82a915d6a0a0800000000000000
+      internalID: -6870569875428880977
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_9
+      rect:
+        serializedVersion: 2
+        x: 572
+        y: 54
+        width: 12
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b36eabe2508d25510800000000000000
+      internalID: 1536527939657197115
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_10
+      rect:
+        serializedVersion: 2
+        x: 583
+        y: 59
+        width: 15
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6eb5a73f1b8353a90800000000000000
+      internalID: -7334894081157735450
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_11
+      rect:
+        serializedVersion: 2
+        x: 618
+        y: 66
+        width: 18
+        height: 17
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 61010590c9e81a7a0800000000000000
+      internalID: -6367651597302886378
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_12
+      rect:
+        serializedVersion: 2
+        x: 632
+        y: 59
+        width: 8
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 89e7712cf1bc341b0800000000000000
+      internalID: -5673467768295948648
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_13
+      rect:
+        serializedVersion: 2
+        x: 696
+        y: 59
+        width: 7
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ee4eff8f537080710800000000000000
+      internalID: 1659584391078208750
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_14
+      rect:
+        serializedVersion: 2
+        x: 696
+        y: 46
+        width: 18
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0094c2eb587528970800000000000000
+      internalID: 8755656857494505728
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_15
+      rect:
+        serializedVersion: 2
+        x: 697
+        y: 68
+        width: 11
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8c4a44f255523cb00800000000000000
+      internalID: 847562202671260872
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_16
+      rect:
+        serializedVersion: 2
+        x: 711
+        y: 37
+        width: 21
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 91155c175faebc350800000000000000
+      internalID: 6038178065316925721
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_17
+      rect:
+        serializedVersion: 2
+        x: 766
+        y: 22
+        width: 15
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 97a06f93948294300800000000000000
+      internalID: 236764750383811193
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ArkonBottomBar_18
+      rect:
+        serializedVersion: 2
+        x: 830
+        y: 47
+        width: 7
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2a6f96db864f8e170800000000000000
+      internalID: 8208079051574343330
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      ArkonBottomBar_0: -4818890822089572802
+      ArkonBottomBar_1: 5056697304047497914
+      ArkonBottomBar_10: -7334894081157735450
+      ArkonBottomBar_11: -6367651597302886378
+      ArkonBottomBar_12: -5673467768295948648
+      ArkonBottomBar_13: 1659584391078208750
+      ArkonBottomBar_14: 8755656857494505728
+      ArkonBottomBar_15: 847562202671260872
+      ArkonBottomBar_16: 6038178065316925721
+      ArkonBottomBar_17: 236764750383811193
+      ArkonBottomBar_18: 8208079051574343330
+      ArkonBottomBar_2: 6575025160325516244
+      ArkonBottomBar_3: -8231051808837490221
+      ArkonBottomBar_4: 2961374115038909069
+      ArkonBottomBar_5: 5773945296568982686
+      ArkonBottomBar_6: 1266828205524984540
+      ArkonBottomBar_7: 14307918997290618
+      ArkonBottomBar_8: -6870569875428880977
+      ArkonBottomBar_9: 1536527939657197115
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

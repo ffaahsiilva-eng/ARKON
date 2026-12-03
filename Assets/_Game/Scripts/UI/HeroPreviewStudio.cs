@@ -577,6 +577,18 @@ namespace Survival2D.UI
 
         private void Update()
         {
+            bool invOpen = Survival2D.Inventory.InventoryUIController.Instance != null &&
+                           Survival2D.Inventory.InventoryUIController.Instance.IsOpen;
+            if (heroCam != null && heroCam.enabled != invOpen)
+            {
+                heroCam.enabled = invOpen;
+            }
+            if (cloneAnim != null && cloneAnim.enabled != invOpen)
+            {
+                cloneAnim.enabled = invOpen;
+            }
+            if (!invOpen) return;
+
             if (isSwordHoverSpinning && swordIconClone != null && swordCam != null)
             {
                 swordIconClone.transform.RotateAround(swordCenterWorld, Vector3.up, Time.unscaledDeltaTime * 55f);
@@ -601,6 +613,11 @@ namespace Survival2D.UI
 
         private void LateUpdate()
         {
+            if (Survival2D.Inventory.InventoryUIController.Instance == null ||
+                !Survival2D.Inventory.InventoryUIController.Instance.IsOpen)
+            {
+                return;
+            }
             GroundCloneFeet();
         }
 

@@ -89,19 +89,19 @@ namespace Survival2D.Core
         private static void OptimizeForHighFps()
         {
             QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = 240;
+            Application.targetFrameRate = 120;
             QualitySettings.antiAliasing = 2;
             QualitySettings.shadows = UnityEngine.ShadowQuality.All;
             QualitySettings.shadowResolution = UnityEngine.ShadowResolution.High;
             QualitySettings.shadowCascades = 1;
-            QualitySettings.shadowDistance = 34f;
-            QualitySettings.pixelLightCount = 4;
+            QualitySettings.shadowDistance = 28f;
+            QualitySettings.pixelLightCount = 2;
 
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {
                 urp.msaaSampleCount = 2;
                 urp.shadowCascadeCount = 1;
-                urp.shadowDistance = 34f;
+                urp.shadowDistance = 28f;
             }
         }
 
@@ -110,7 +110,7 @@ namespace Survival2D.Core
             rescanTimer -= Time.deltaTime;
             if (rescanTimer <= 0f)
             {
-                rescanTimer = 2.0f;
+                rescanTimer = 3.5f;
                 ApplyToEnemies();
                 if (playerTransform != null)
                 {
