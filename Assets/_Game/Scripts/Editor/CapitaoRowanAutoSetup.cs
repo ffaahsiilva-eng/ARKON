@@ -16,7 +16,7 @@ namespace Survival2D.Editor
         private const string RowanIdleFbxPath = "Assets/_Game/Models/HeroFBX/Anim_CapitaoRowan_Idle.fbx";
         private const string RowanCtrlPath = "Assets/_Game/Resources/NPCs/CapitaoRowanAnimator.controller";
 
-        private const string ElaraFbxPath = "Assets/_Game/Resources/NPCs/Npc_MercadoraElara.fbx";
+        private const string ElaraFbxPath = "Assets/_Game/Resources/NPCs/Npc_MercadoraElara.glb";
         private const string ElaraIdleFbxPath = "Assets/_Game/Models/HeroFBX/Anim_MercadoraElara_Idle.fbx";
         private const string ElaraCtrlPath = "Assets/_Game/Resources/NPCs/MercadoraElaraAnimator.controller";
 

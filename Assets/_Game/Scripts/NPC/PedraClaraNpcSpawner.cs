@@ -172,7 +172,12 @@ namespace Survival2D.NPC
             }
             else if (root.name == "NPC_CapitaoRowan")
             {
-                AlignTripoFrontToCamera(root.transform, model.transform);
+                AlignTripoFrontToCamera(root.transform, model.transform, 205f);
+                ApplyCartoonStyle(model);
+            }
+            else if (root.name == "NPC_MercadoraElara")
+            {
+                AlignTripoFrontToCamera(root.transform, model.transform, 225f);
                 ApplyCartoonStyle(model);
             }
 
@@ -187,7 +192,7 @@ namespace Survival2D.NPC
             return true;
         }
 
-        private static void AlignTripoFrontToCamera(Transform root, Transform model)
+        private static void AlignTripoFrontToCamera(Transform root, Transform model, float targetYawDeg)
         {
             Transform lArm = FindChildRecursive(model, "L_Upperarm");
             Transform rArm = FindChildRecursive(model, "R_Upperarm");
@@ -199,8 +204,8 @@ namespace Survival2D.NPC
             rightDir.Normalize();
 
             Vector3 actualForward = Vector3.Cross(rightDir, Vector3.up).normalized;
-            // Camera looks along Yaw = 45 deg (front = 225 deg); 205 deg turns him slightly toward his left
-            Vector3 desiredForward = Quaternion.Euler(0f, 205f, 0f) * Vector3.forward;
+            // Camera looks along Yaw = 45 deg (front = 225 deg)
+            Vector3 desiredForward = Quaternion.Euler(0f, targetYawDeg, 0f) * Vector3.forward;
             Quaternion delta = Quaternion.FromToRotation(actualForward, desiredForward);
             root.rotation = delta * root.rotation;
         }
