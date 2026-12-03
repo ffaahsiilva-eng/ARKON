@@ -212,7 +212,22 @@ namespace Survival2D.Player
             }
             if (dashTrail != null) dashTrail.emitting = false;
 
+            PlayGameOverAudio();
             StartCoroutine(DeathGameOverRoutine());
+        }
+
+        private static void PlayGameOverAudio()
+        {
+            AudioClip clip = Resources.Load<AudioClip>("Audio/GameOver");
+            if (clip == null) return;
+
+            var audioGo = new GameObject("PlayerGameOverAudio");
+            var src = audioGo.AddComponent<AudioSource>();
+            src.clip = clip;
+            src.spatialBlend = 0f;
+            src.volume = 1f;
+            src.Play();
+            Destroy(audioGo, clip.length + 0.1f);
         }
 
         private System.Collections.IEnumerator DeathGameOverRoutine()
