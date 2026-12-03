@@ -173,6 +173,7 @@ namespace Survival2D.Core
                 }
                 RestoreOriginalOpaqueLit(player);
                 StylizeHierarchy(player, colorTint: new Color(1.26f, 1.16f, 1.06f, 1f), saturation: 1.72f, outlineWidth: 0.024f, rampSmooth: 0.020f);
+                EnableCharacterOcclusionStencil(player);
             }
 
             // 2. All Monsters
@@ -1061,10 +1062,32 @@ namespace Survival2D.Core
                 if (stylizedObjects.Contains(e.gameObject)) continue;
 
                 StylizeHierarchy(e.gameObject, colorTint: new Color(1.14f, 1.04f, 1.08f, 1f), saturation: 1.62f, outlineWidth: 0.032f, rampSmooth: 0.030f);
+                EnableCharacterOcclusionStencil(e.gameObject);
                 Transform dummy = null;
                 if (e.transform.Find("EnemyRoundShadow") == null)
                 {
                     EnsureRoundShadow(e.transform, "EnemyRoundShadow", 1.35f, ref dummy, parentToTarget: true);
+                }
+            }
+        }
+
+        private void EnableCharacterOcclusionStencil(GameObject root)
+        {
+            if (root == null) return;
+            var renderers = root.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null) continue;
+                var mats = r.sharedMaterials;
+                for (int m = 0; m < mats.Length; m++)
+                {
+                    Material mat = mats[m];
+                    if (mat == null || mat.shader != comicToonShader) continue;
+                    mat.SetFloat("_StencilRef", 1f);
+                    mat.SetFloat("_StencilWriteMask", 1f);
+                    mat.SetFloat("_StencilComp", (float)CompareFunction.Always);
+                    mat.SetFloat("_StencilPass", (float)StencilOp.Replace);
                 }
             }
         }
