@@ -183,7 +183,7 @@ namespace Survival2D.Core
             EnsureRuntimeGrassNearTrees();
             ShrinkAmbientParticles();
 
-            // 4. All Houses & Trees
+            // 4. All Houses, Trees, Walls & Grounds (Unified colorful hand-drawn cartoon look)
             var allTransforms = FindObjectsByType<Transform>();
             for (int i = 0; i < allTransforms.Length; i++)
             {
@@ -192,11 +192,21 @@ namespace Survival2D.Core
                 string n = t.name;
                 if (n.StartsWith("MedievalHouse") || n.StartsWith("BackdropHouse") || n.Contains("CartoonHouse"))
                 {
-                    StylizeHierarchy(t.gameObject, colorTint: new Color(1.18f, 1.04f, 0.88f, 1f), saturation: 1.55f, outlineWidth: 0.026f, rampSmooth: 0.035f);
+                    StylizeHierarchy(t.gameObject, colorTint: new Color(1.24f, 1.12f, 0.96f, 1f), saturation: 1.68f, outlineWidth: 0.028f, rampSmooth: 0.022f);
                 }
-                else if (n.StartsWith("MedievalTree") || n.StartsWith("OuterTree") || n.Contains("CartoonTree") || n.Contains("CartoonGrass"))
+                else if (n.StartsWith("MedievalTree") || n.StartsWith("OuterTree") || n.Contains("CartoonTree"))
                 {
-                    StylizeHierarchy(t.gameObject, colorTint: new Color(1.08f, 1.02f, 0.94f, 1f), saturation: 1.50f, outlineWidth: 0.026f, rampSmooth: 0.035f);
+                    StylizeHierarchy(t.gameObject, colorTint: new Color(1.18f, 1.16f, 0.96f, 1f), saturation: 1.65f, outlineWidth: 0.026f, rampSmooth: 0.022f);
+                }
+                else if (n.StartsWith("CourtyardWall_") || n.StartsWith("CastleWall_") || n.StartsWith("Wall_"))
+                {
+                    StylizeHierarchy(t.gameObject, colorTint: new Color(1.16f, 1.10f, 1.06f, 1f), saturation: 1.58f, outlineWidth: 0.020f, rampSmooth: 0.022f);
+                }
+                else if (n.StartsWith("StonePath_") || n == "VillageMeadow" || n == "BackdropBase" || n == "DungeonFloor" || n == "ArenaFloor")
+                {
+                    StylizeHierarchy(t.gameObject, colorTint: new Color(1.12f, 1.12f, 1.08f, 1f), saturation: 1.55f, outlineWidth: 0f, rampSmooth: 0.025f);
+                    var r = t.GetComponent<Renderer>();
+                    if (r != null) r.shadowCastingMode = ShadowCastingMode.Off;
                 }
             }
         }
@@ -998,7 +1008,14 @@ namespace Survival2D.Core
             if (src.HasProperty(BaseMapId)) tex = src.GetTexture(BaseMapId);
             if (tex == null && src.HasProperty(MainTexId)) tex = src.GetTexture(MainTexId);
             if (tex == null && src.HasProperty(GltfTexId)) tex = src.GetTexture(GltfTexId);
-            if (tex != null) mat.SetTexture(BaseMapId, tex);
+            if (tex != null)
+            {
+                mat.SetTexture(BaseMapId, tex);
+                Vector2 scale = src.HasProperty(BaseMapId) ? src.GetTextureScale(BaseMapId) : src.mainTextureScale;
+                Vector2 offset = src.HasProperty(BaseMapId) ? src.GetTextureOffset(BaseMapId) : src.mainTextureOffset;
+                mat.SetTextureScale(BaseMapId, scale);
+                mat.SetTextureOffset(BaseMapId, offset);
+            }
 
             Color col = Color.white;
             if (src.HasProperty(BaseColorId)) col = src.GetColor(BaseColorId);
@@ -1012,11 +1029,11 @@ namespace Survival2D.Core
             else if (src.HasProperty(GltfEmissiveId)) emis = src.GetColor(GltfEmissiveId);
             mat.SetColor(EmissionColorId, emis);
 
-            mat.SetColor(ShadowColorId, new Color(0.34f, 0.40f, 0.60f, 1f));
-            mat.SetFloat(RampThresholdId, 0.42f);
+            mat.SetColor(ShadowColorId, new Color(0.36f, 0.44f, 0.66f, 1f));
+            mat.SetFloat(RampThresholdId, 0.38f);
             mat.SetFloat(RampSmoothId, rampSmooth);
-            mat.SetFloat(SpecStrengthId, 0.30f);
-            mat.SetFloat(ColorLiftId, 0.02f);
+            mat.SetFloat(SpecStrengthId, 0.22f);
+            mat.SetFloat(ColorLiftId, 0.05f);
             mat.SetFloat(SaturationId, saturation);
             mat.SetFloat(OutlineWidthId, outlineWidth);
             mat.SetColor(OutlineColorId, new Color(0.03f, 0.03f, 0.05f, 1f));
