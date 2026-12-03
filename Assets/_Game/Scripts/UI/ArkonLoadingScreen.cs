@@ -57,6 +57,9 @@ namespace Survival2D.UI
 
         private void Awake()
         {
+#if !UNITY_EDITOR
+            Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
+#endif
             prevTimeScale = Time.timeScale > 0f ? Time.timeScale : 1f;
             Time.timeScale = 0f;
             IsShowing = true;

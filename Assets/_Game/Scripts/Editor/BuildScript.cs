@@ -24,6 +24,12 @@ namespace Survival2D.Editor
                 new EditorBuildSettingsScene(MainScenePath, true)
             };
 
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultIsNativeResolution = false;
+            PlayerSettings.defaultScreenWidth = 1280;
+            PlayerSettings.defaultScreenHeight = 720;
+            PlayerSettings.resizableWindow = true;
+
             string fullDir = Path.GetFullPath(Path.GetDirectoryName(OutputExePath) ?? "Builds/Win64");
             Directory.CreateDirectory(fullDir);
 
