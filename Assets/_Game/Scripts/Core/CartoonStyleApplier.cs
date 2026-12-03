@@ -88,18 +88,18 @@ namespace Survival2D.Core
         {
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = 240;
-            QualitySettings.antiAliasing = 0;
-            QualitySettings.shadows = UnityEngine.ShadowQuality.HardOnly;
-            QualitySettings.shadowResolution = UnityEngine.ShadowResolution.Medium;
+            QualitySettings.antiAliasing = 2;
+            QualitySettings.shadows = UnityEngine.ShadowQuality.All;
+            QualitySettings.shadowResolution = UnityEngine.ShadowResolution.High;
             QualitySettings.shadowCascades = 1;
-            QualitySettings.shadowDistance = 30f;
+            QualitySettings.shadowDistance = 34f;
             QualitySettings.pixelLightCount = 4;
 
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {
-                urp.msaaSampleCount = 1;
+                urp.msaaSampleCount = 2;
                 urp.shadowCascadeCount = 1;
-                urp.shadowDistance = 30f;
+                urp.shadowDistance = 34f;
             }
         }
 
@@ -198,12 +198,10 @@ namespace Survival2D.Core
                 string n = t.name;
                 if (n.StartsWith("MedievalHouse") || n.StartsWith("BackdropHouse") || n.Contains("CartoonHouse"))
                 {
-                    SimplifyHierarchyMeshes(t.gameObject, 44);
                     StylizeHierarchy(t.gameObject, colorTint: new Color(1.24f, 1.12f, 0.96f, 1f), saturation: 1.68f, outlineWidth: 0.028f, rampSmooth: 0.022f);
                 }
                 else if (n.StartsWith("MedievalTree") || n.StartsWith("OuterTree") || n.Contains("CartoonTree"))
                 {
-                    SimplifyHierarchyMeshes(t.gameObject, 44);
                     StylizeHierarchy(t.gameObject, colorTint: new Color(1.18f, 1.16f, 0.96f, 1f), saturation: 1.65f, outlineWidth: 0.026f, rampSmooth: 0.022f);
                 }
                 else if (n.StartsWith("CourtyardWall_") || n.StartsWith("CastleWall_") || n.StartsWith("Wall_"))
@@ -291,7 +289,6 @@ namespace Survival2D.Core
                 plazaHeight - fb.max.y * sy,
                 -fb.center.z * sz
             );
-            SimplifyHierarchyMeshes(floorInst, 54);
             StylizeHierarchy(floorInst, Color.white, 1.35f, 0.012f, 0.05f);
 
             float floorTopY = plazaHeight;
@@ -479,7 +476,6 @@ namespace Survival2D.Core
                 lampInst.transform.localScale = Vector3.one * scale;
                 lampInst.transform.localPosition = new Vector3(-lb.center.x * scale, -lb.min.y * scale, -lb.center.z * scale);
                 foreach (var col in lampInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
-                SimplifyHierarchyMeshes(lampInst, 40);
                 StylizeHierarchy(lampInst, Color.white, 1.25f, 0.015f, 0.05f);
 
                 // Clean trunk collider on brazier root
@@ -588,7 +584,6 @@ namespace Survival2D.Core
                 propInst.transform.localScale = Vector3.one * scale;
                 propInst.transform.localPosition = new Vector3(-cb.center.x * scale, -cb.min.y * scale, -cb.center.z * scale);
                 foreach (var col in propInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
-                SimplifyHierarchyMeshes(propInst, 36);
                 StylizeHierarchy(propInst, Color.white, 1.25f, 0.015f, 0.05f);
 
                 var box = crate.GetComponent<BoxCollider>();
@@ -641,7 +636,6 @@ namespace Survival2D.Core
                 Vector3 localOffset = benchInst.transform.localRotation * new Vector3(-bb.center.x * scale, 0f, -bb.center.z * scale);
                 benchInst.transform.localPosition = new Vector3(localOffset.x, -bb.min.y * scale, localOffset.z);
                 foreach (var col in benchInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
-                SimplifyHierarchyMeshes(benchInst, 38);
                 StylizeHierarchy(benchInst, Color.white, 1.25f, 0.015f, 0.05f);
 
                 var box = bench.GetComponent<BoxCollider>();
@@ -787,7 +781,6 @@ namespace Survival2D.Core
                     );
 
                     foreach (var col in seg.GetComponentsInChildren<Collider>(true)) Destroy(col);
-                    SimplifyHierarchyMeshes(seg, 40);
                     StylizeHierarchy(seg, colorTint: new Color(1.32f, 1.26f, 1.20f, 1f), saturation: 1.75f, outlineWidth: 0.024f, rampSmooth: 0.020f);
                     foreach (var r in seg.GetComponentsInChildren<Renderer>(true))
                     {
@@ -931,7 +924,7 @@ namespace Survival2D.Core
                     Destroy(col);
                 }
 
-                SimplifyHierarchyMeshes(inst, 26);
+                SimplifyHierarchyMeshes(inst, 48);
 
                 if (sharedGrassMats == null)
                 {
