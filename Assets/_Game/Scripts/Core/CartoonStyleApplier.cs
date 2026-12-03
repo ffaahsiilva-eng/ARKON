@@ -968,27 +968,6 @@ namespace Survival2D.Core
             SimplifyHierarchyMeshes(lakeInst, 90);
             StylizeHierarchy(lakeInst, colorTint: new Color(1.22f, 1.24f, 1.26f, 1f), saturation: 1.70f, outlineWidth: 0.022f, rampSmooth: 0.020f);
 
-            // Animated 100% cartoon water surface sitting cleanly inside the basin
-            Shader waterShader = Shader.Find("Survival2D/CartoonWaterURP");
-            if (waterShader != null)
-            {
-                var waterDisc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                waterDisc.name = "VillageLake_WaterSurface";
-                waterDisc.transform.SetParent(root.transform, false);
-                waterDisc.transform.localPosition = new Vector3(0f, 0.26f, 0f);
-                waterDisc.transform.localScale = new Vector3(6.4f, 0.02f, 5.6f);
-                var wCol = waterDisc.GetComponent<Collider>();
-                if (wCol != null) Destroy(wCol);
-                var wRend = waterDisc.GetComponent<Renderer>();
-                if (wRend != null)
-                {
-                    var wMat = new Material(waterShader) { name = "Mat_VillageCartoonWater" };
-                    wRend.sharedMaterial = wMat;
-                    wRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    wRend.receiveShadows = true;
-                }
-            }
-
             var lakeCol = root.AddComponent<BoxCollider>();
             lakeCol.center = new Vector3(0f, 0.75f, 0f);
             lakeCol.size = new Vector3(6.8f, 1.5f, 6.0f);
