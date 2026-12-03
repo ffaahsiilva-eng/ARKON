@@ -151,58 +151,11 @@ namespace Survival2D.Player
             if (slashTimer > 0f)
             {
                 slashTimer -= Time.deltaTime;
-                float p = Mathf.Clamp01(1f - (slashTimer / slashDuration));
-                float env = Mathf.Sin(p * Mathf.PI);
-                float dir = slashFlip ? -1f : 1f;
-
-                // Smooth ease across the horizontal arc
-                float smoothP = p * p * (3f - 2f * p);
-                float theta = Mathf.Lerp(slashStartAngle * dir, slashEndAngle * dir, smoothP);
-
-                // 1. Keep torso upright & twist slightly into the horizontal cleave
-                if (spine != null)
+                // Let Sword And Shield Slash Humanoid animation drive the upper body & arm, keeping sword gripped in hand
+                if (swordPivot != null && rightHand != null)
                 {
-                    spine.Rotate(pRight, -28f * env, Space.World);
-                    spine.Rotate(pUp, theta * 0.25f * env, Space.World);
+                    swordPivot.position = rightHand.position - swordPivot.TransformVector(localGripInPivot);
                 }
-                if (chest != null)
-                {
-                    chest.Rotate(pRight, -14f * env, Space.World);
-                    chest.Rotate(pUp, theta * 0.25f * env, Space.World);
-                }
-
-                // 2. Aim RightUpperArm & RightLowerArm horizontally at shoulder height (never downward!)
-                Vector3 desiredArmDir = (Quaternion.AngleAxis(theta, pUp) * pFwd + pUp * 0.14f).normalized;
-                if (rightUpperArm != null && rightLowerArm != null)
-                {
-                    Vector3 curUpperDir = (rightLowerArm.position - rightUpperArm.position).normalized;
-                    if (curUpperDir.sqrMagnitude > 0.001f)
-                    {
-                        Quaternion targetRot = Quaternion.FromToRotation(curUpperDir, desiredArmDir) * rightUpperArm.rotation;
-                        rightUpperArm.rotation = Quaternion.Slerp(rightUpperArm.rotation, targetRot, Mathf.Clamp01(env * 1.4f));
-                    }
-                }
-
-                Vector3 desiredForearmDir = (Quaternion.AngleAxis(theta - 12f * dir, pUp) * pFwd + pUp * 0.20f).normalized;
-                if (rightLowerArm != null && rightHand != null)
-                {
-                    Vector3 curLowerDir = (rightHand.position - rightLowerArm.position).normalized;
-                    if (curLowerDir.sqrMagnitude > 0.001f)
-                    {
-                        Quaternion targetRot = Quaternion.FromToRotation(curLowerDir, desiredForearmDir) * rightLowerArm.rotation;
-                        rightLowerArm.rotation = Quaternion.Slerp(rightLowerArm.rotation, targetRot, Mathf.Clamp01(env * 1.4f));
-                    }
-                }
-
-                // 3. Keep hand & sword lifted and aimed along the horizontal slash arc
-                if (rightHand != null)
-                {
-                    rightHand.Rotate(pRight, -52f * env, Space.World);
-                    rightHand.Rotate(pFwd, -24f * env, Space.World);
-                }
-
-                Vector3 slashBladeDir = (Quaternion.AngleAxis(theta, pUp) * pFwd + pUp * 0.10f).normalized;
-                AimSwordBlade(slashBladeDir);
             }
             else if (thrustTimer > 0f)
             {

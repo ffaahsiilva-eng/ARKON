@@ -17,9 +17,10 @@ namespace Survival2D.Editor
         private const string CharSelectFbxPath = "Assets/_Game/Models/HeroFBX/Anim_ArmStretching.fbx";
         private const string UnarmedFbxPath = "Assets/_Game/Models/HeroFBX/Anim_UnarmedCombo.fbx";
         private const string SafeWalkFbxPath = "Assets/_Game/Models/HeroFBX/Anim_SafeWalk.fbx";
+        private const string SwordSlashFbxPath = "Assets/_Game/Animations/Anim_SwordSlash.fbx";
         private const string HeroFbxPath = "Assets/_Game/Models/HeroFBX/Hero_Paladin_Rigged.fbx";
         private const string HeroCtrlPath = "Assets/_Game/Animations/HeroAnimator.controller";
-        private const string PrefKey = "Survival2D_IdleLookingSetup_v7";
+        private const string PrefKey = "Survival2D_IdleLookingSetup_v8";
 
         static IdleLookingAutoSetup()
         {
@@ -44,6 +45,7 @@ namespace Survival2D.Editor
             AnimationClip charSelectClip = ImportAndExtractClip(CharSelectFbxPath, loop: true);
             AnimationClip unarmedClip = ImportAndExtractClip(UnarmedFbxPath, loop: false);
             AnimationClip safeWalkClip = ImportAndExtractClip(SafeWalkFbxPath, loop: true);
+            AnimationClip swordSlashClip = ImportAndExtractClip(SwordSlashFbxPath, loop: false);
 
             var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(HeroCtrlPath);
             if (ctrl == null || ctrl.layers.Length == 0) return;
@@ -84,6 +86,33 @@ namespace Survival2D.Editor
                     exitT.hasExitTime = true;
                     exitT.exitTime = 0.88f;
                     exitT.duration = 0.12f;
+                }
+                dirty = true;
+            }
+
+            if (swordSlashClip != null)
+            {
+                EnsureParameter(ctrl, "Attack", AnimatorControllerParameterType.Trigger);
+                AnimatorState slashState = GetOrCreateState(sm, "SlashAttack", new Vector3(560f, 40f, 0f));
+                slashState.motion = swordSlashClip;
+                slashState.speed = 1.65f;
+
+                if (!HasAnyStateTransitionTo(sm, slashState))
+                {
+                    var t = sm.AddAnyStateTransition(slashState);
+                    t.hasExitTime = false;
+                    t.duration = 0.06f;
+                    t.canTransitionToSelf = true;
+                    t.AddCondition(AnimatorConditionMode.If, 0f, "Attack");
+                }
+
+                AnimatorState idleState = FindState(sm, "Idle");
+                if (idleState != null && !HasTransitionTo(slashState, idleState))
+                {
+                    var exitT = slashState.AddTransition(idleState);
+                    exitT.hasExitTime = true;
+                    exitT.exitTime = 0.88f;
+                    exitT.duration = 0.10f;
                 }
                 dirty = true;
             }
