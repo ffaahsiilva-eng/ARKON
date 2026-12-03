@@ -11,7 +11,7 @@ namespace Survival2D.Enemies
     public class IsometricEnemy : MonoBehaviour
     {
         [Header("Movement")]
-        [SerializeField] private float moveSpeed = 2.8f;
+        [SerializeField] private float moveSpeed = 1.55f;
         [SerializeField] private float stopDistance = 1.25f;
         [SerializeField] private float rotationSpeed = 12f;
 
@@ -87,6 +87,7 @@ namespace Survival2D.Enemies
 
         private void Awake()
         {
+            moveSpeed = Mathf.Min(moveSpeed, 1.55f);
             aggroRadius = Mathf.Min(aggroRadius, 6.5f);
             loseAggroDistance = Mathf.Min(loseAggroDistance > 0f ? loseAggroDistance : 6.5f, 6.5f);
             patrolSpeedMultiplier = 1.0f;
@@ -164,6 +165,7 @@ namespace Survival2D.Enemies
                 Vector3 v = rb.linearVelocity;
                 float horizSpeed = knockbackTimer > 0f ? 0f : new Vector2(v.x, v.z).magnitude;
                 enemyAnimator.SetFloat(SpeedHash, horizSpeed, 0.08f, Time.deltaTime);
+                enemyAnimator.speed = horizSpeed > 0.1f ? Mathf.Clamp(horizSpeed / 1.45f, 0.85f, 1.25f) : 1.0f;
             }
 
             if (flashTimer > 0f)
