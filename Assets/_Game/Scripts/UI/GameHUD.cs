@@ -202,13 +202,12 @@ namespace Survival2D.UI
             barRt.anchorMin = new Vector2(0.5f, 0f);
             barRt.anchorMax = new Vector2(0.5f, 0f);
             barRt.pivot = new Vector2(0.5f, 0f);
-            barRt.anchoredPosition = new Vector2(0f, -26f);
-
             float aspect = barTex.height > 0 ? (float)barTex.width / barTex.height : 3.0f;
             float hudWidth = hudRoot is RectTransform hudRt && hudRt.rect.width > 200f ? hudRt.rect.width : 1280f;
             float targetWidth = hudWidth * 0.94f;
             float targetHeight = targetWidth / aspect;
             barRt.sizeDelta = new Vector2(targetWidth, targetHeight);
+            barRt.anchoredPosition = new Vector2(0f, -targetHeight * 0.31f);
 
             var frameImg = barGo.AddComponent<RawImage>();
             frameImg.texture = barTex;
