@@ -587,7 +587,7 @@ namespace Survival2D.Enemies
             if (hpBar != null) hpBar.gameObject.SetActive(false);
 
             GameManager.Instance?.AddScore(scoreValue);
-            EnemyDeathDustPool.SpawnAt(transform.position);
+            EnemyDeathSkullPool.SpawnAt(transform.position);
             StartCoroutine(EnemyDeathRoutine());
         }
 
@@ -627,6 +627,7 @@ namespace Survival2D.Enemies
                 yield return null;
             }
 
+            EnemyDeathDustPool.SpawnAt(transform.position);
             Destroy(gameObject);
         }
 
