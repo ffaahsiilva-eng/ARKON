@@ -170,7 +170,7 @@ namespace Survival2D.Inventory
                 {
                     if (t.name == "SwordAttachPivot")
                     {
-                        t.gameObject.SetActive(weaponOn);
+                        t.gameObject.SetActive(true);
                         break;
                     }
                 }
