@@ -23,6 +23,7 @@ namespace Survival2D.NPC
 
         private Transform player;
         private Transform labelRoot;
+        private Canvas labelCanvas;
         private Text promptText;
         private Camera mainCam;
 
@@ -39,15 +40,19 @@ namespace Survival2D.NPC
 
         private void BuildNameplate()
         {
-            var go = new GameObject("NpcNameplate");
-            go.transform.SetParent(transform, false);
-            go.transform.localPosition = new Vector3(0f, 2.35f, 0f);
-            go.transform.localScale = Vector3.one * 0.0085f;
-            labelRoot = go.transform;
+            var anchor = new GameObject("NpcNameplateAnchor");
+            anchor.transform.SetParent(transform, false);
+            anchor.transform.localPosition = new Vector3(0f, 2.35f, 0f);
+            labelRoot = anchor.transform;
 
-            var canvas = go.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = 30;
+            var go = new GameObject("NpcNameplate");
+            go.transform.SetParent(anchor.transform, false);
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localScale = Vector3.one * 0.0085f;
+
+            labelCanvas = go.AddComponent<Canvas>();
+            labelCanvas.renderMode = RenderMode.WorldSpace;
+            labelCanvas.sortingOrder = 30;
 
             var rt = go.GetComponent<RectTransform>();
             rt.sizeDelta = new Vector2(420f, 110f);
@@ -59,13 +64,21 @@ namespace Survival2D.NPC
             promptText.gameObject.SetActive(false);
         }
 
-        private void Update()
+        private void LateUpdate()
         {
             if (mainCam == null) mainCam = Camera.main;
+            if (labelCanvas != null && labelCanvas.worldCamera == null && mainCam != null)
+            {
+                labelCanvas.worldCamera = mainCam;
+            }
             if (labelRoot != null && mainCam != null)
             {
                 labelRoot.rotation = mainCam.transform.rotation;
             }
+        }
+
+        private void Update()
+        {
 
             if (player == null)
             {

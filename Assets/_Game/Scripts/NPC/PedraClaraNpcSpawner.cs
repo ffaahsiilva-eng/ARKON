@@ -20,7 +20,7 @@ namespace Survival2D.NPC
         {
             SpawnNpcIfMissing(
                 "NPC_CapitaoRowan",
-                new Vector3(-6.5f, 0f, 6.5f),
+                new Vector3(-5.2f, 0f, 5.2f),
                 new Vector3(0f, 135f, 0f),
                 "Capitão Rowan",
                 "Missões",
@@ -31,7 +31,7 @@ namespace Survival2D.NPC
 
             SpawnNpcIfMissing(
                 "NPC_MercadoraElara",
-                new Vector3(6.5f, 0f, 6.5f),
+                new Vector3(5.2f, 0f, 5.2f),
                 new Vector3(0f, 225f, 0f),
                 "Mercadora Elara",
                 "Loja da Liga Dourada",
@@ -42,7 +42,7 @@ namespace Survival2D.NPC
 
             SpawnNpcIfMissing(
                 "NPC_FerreiroBorin",
-                new Vector3(6.5f, 0f, -6.5f),
+                new Vector3(5.2f, 0f, -5.2f),
                 new Vector3(0f, 315f, 0f),
                 "Ferreiro Borin",
                 "Forja de Kaldor",
@@ -120,18 +120,30 @@ namespace Survival2D.NPC
 
             GameObject model = Instantiate(prefab, root.transform, false);
             model.name = "NpcModel";
-
-            Bounds b = CalculateBounds(model);
-            float height = Mathf.Max(0.1f, b.size.y);
-            float scale = targetHeight / height;
-            model.transform.localScale = Vector3.one * scale;
-            model.transform.localPosition = new Vector3(-b.center.x * scale, -b.min.y * scale, -b.center.z * scale);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            model.transform.localScale = Vector3.one;
 
             var anim = model.GetComponentInChildren<Animator>();
             if (anim == null) anim = model.AddComponent<Animator>();
             var ctrl = Resources.Load<RuntimeAnimatorController>(animResource);
             if (ctrl != null) anim.runtimeAnimatorController = ctrl;
             anim.applyRootMotion = false;
+            anim.Update(0.02f);
+
+            foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                smr.updateWhenOffscreen = true;
+            }
+
+            Bounds b = CalculateBounds(model);
+            float height = Mathf.Max(0.1f, b.size.y);
+            float scale = targetHeight / height;
+            Vector3 localCenter = b.center - model.transform.position;
+            float localMinY = b.min.y - model.transform.position.y;
+
+            model.transform.localScale = Vector3.one * scale;
+            model.transform.localPosition = new Vector3(-localCenter.x * scale, -localMinY * scale, -localCenter.z * scale);
 
             var npcComp = root.AddComponent<NpcInteractable>();
             npcComp.Initialize(npcName, title, role, greeting);
