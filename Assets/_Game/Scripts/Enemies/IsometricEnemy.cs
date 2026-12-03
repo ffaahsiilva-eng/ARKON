@@ -207,7 +207,7 @@ namespace Survival2D.Enemies
         {
             if (isDead)
             {
-                rb.linearVelocity = Vector3.zero;
+                if (rb != null && !rb.isKinematic) rb.linearVelocity = Vector3.zero;
                 return;
             }
 

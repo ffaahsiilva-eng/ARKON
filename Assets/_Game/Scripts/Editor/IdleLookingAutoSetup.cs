@@ -24,7 +24,7 @@ namespace Survival2D.Editor
         private const string EnemyDeathFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_Death.fbx";
         private const string EnemyCtrlPath = "Assets/_Game/Animations/EnemyAnimator.controller";
         private const string WindSlashMatPath = "Assets/_Game/Resources/VFX/Mat_SwordWindSlash.mat";
-        private const string PrefKey = "Survival2D_IdleLookingSetup_v12";
+        private const string PrefKey = "Survival2D_IdleLookingSetup_v13";
 
         static IdleLookingAutoSetup()
         {
@@ -248,45 +248,41 @@ namespace Survival2D.Editor
             var imp = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
             if (imp != null)
             {
+                // Build Humanoid Avatar directly from this FBX's own mixamorig skeleton so root/eye hierarchy differences never cause Rig Errors
+                bool needsSkeletonReset = imp.avatarSetup != ModelImporterAvatarSetup.CreateFromThisModel || imp.sourceAvatar != null;
                 imp.animationType = ModelImporterAnimationType.Human;
                 imp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-
-                var avatarImp = AssetImporter.GetAtPath(avatarSourceFbxPath) as ModelImporter;
-                Avatar sourceAvatar = avatarImp != null ? avatarImp.sourceAvatar : null;
-                if (sourceAvatar == null)
+                imp.sourceAvatar = null;
+                imp.autoGenerateAvatarMappingIfUnspecified = true;
+                imp.importAnimation = true;
+                imp.materialImportMode = ModelImporterMaterialImportMode.None;
+                if (needsSkeletonReset)
                 {
-                    Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath(avatarSourceFbxPath);
-                    for (int i = 0; i < subAssets.Length; i++)
-                    {
-                        if (subAssets[i] is Avatar av)
-                        {
-                            sourceAvatar = av;
-                            break;
-                        }
-                    }
+                    var hd = imp.humanDescription;
+                    hd.human = new HumanBone[0];
+                    hd.skeleton = new SkeletonBone[0];
+                    imp.humanDescription = hd;
                 }
-                if (sourceAvatar != null)
-                {
-                    imp.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
-                    imp.sourceAvatar = sourceAvatar;
-                }
+                imp.SaveAndReimport();
 
                 var clips = imp.defaultClipAnimations;
+                if (clips == null || clips.Length == 0) clips = imp.clipAnimations;
                 if (clips != null && clips.Length > 0)
                 {
                     for (int i = 0; i < clips.Length; i++)
                     {
                         clips[i].loopTime = loop;
+                        clips[i].loopPose = loop;
                         clips[i].lockRootRotation = true;
                         clips[i].lockRootHeightY = true;
+                        clips[i].lockRootPositionXZ = false;
                         clips[i].keepOriginalOrientation = true;
                         clips[i].keepOriginalPositionY = keepOriginalY;
-                        clips[i].keepOriginalPositionXZ = true;
+                        clips[i].keepOriginalPositionXZ = false;
                     }
                     imp.clipAnimations = clips;
+                    imp.SaveAndReimport();
                 }
-
-                imp.SaveAndReimport();
             }
 
             Object[] assets = AssetDatabase.LoadAllAssetsAtPath(fbxPath);
