@@ -184,6 +184,7 @@ namespace Survival2D.Core
             ReplaceBraziersWithLampPosts();
             ReplacePlazaCratesWithTripoModel();
             ReplacePlazaBenchesWithTripoModel();
+            OrganizeVillageHouses();
             ApplyWallTexture();
             EnsureRuntimeGrassNearTrees();
             ShrinkAmbientParticles();
@@ -704,6 +705,51 @@ namespace Survival2D.Core
             mat.mainTexture = tex;
             mat.color = tint;
             return mat;
+        }
+
+        private void OrganizeVillageHouses()
+        {
+            (string name, Vector3 pos, float yaw)[] villageLayout =
+            {
+                ("MedievalHouse_NW_1", new Vector3(-10.5f, 0f,  17.5f),   0f),
+                ("MedievalHouse_NW_2", new Vector3(-18.5f, 0f,  17.5f),   0f),
+                ("MedievalHouse_NE_1", new Vector3( 10.5f, 0f,  17.5f),   0f),
+                ("MedievalHouse_SE_1", new Vector3( 10.5f, 0f, -17.5f), 180f),
+                ("MedievalHouse_SE_2", new Vector3( 18.5f, 0f, -17.5f), 180f),
+                ("MedievalHouse_SW_1", new Vector3(-10.5f, 0f, -17.5f), 180f),
+            };
+
+            var housePositions = new List<Vector3>(villageLayout.Length);
+            for (int i = 0; i < villageLayout.Length; i++)
+            {
+                var h = GameObject.Find(villageLayout[i].name);
+                if (h == null) continue;
+                h.transform.position = villageLayout[i].pos;
+                h.transform.rotation = Quaternion.Euler(0f, villageLayout[i].yaw, 0f);
+                housePositions.Add(villageLayout[i].pos);
+            }
+
+            // Nudge any tree that would clip into a relocated house
+            var allTransforms = FindObjectsByType<Transform>();
+            for (int i = 0; i < allTransforms.Length; i++)
+            {
+                Transform t = allTransforms[i];
+                if (t == null || !t.name.StartsWith("MedievalTree_")) continue;
+                Vector3 tp = t.position;
+                for (int h = 0; h < housePositions.Count; h++)
+                {
+                    Vector3 diff = tp - housePositions[h];
+                    diff.y = 0f;
+                    float dist = diff.magnitude;
+                    if (dist < 4.8f)
+                    {
+                        Vector3 pushDir = dist > 0.01f ? diff.normalized : Vector3.forward;
+                        tp = housePositions[h] + pushDir * 5.2f;
+                        tp.y = t.position.y;
+                        t.position = tp;
+                    }
+                }
+            }
         }
 
         private void ApplySafePlazaFloorTexture()

@@ -184,13 +184,13 @@ namespace Survival2D.Editor
             var root = new GameObject("MedievalVillage");
             root.transform.SetParent(parent, false);
 
-            // 6 Houses using ONLY the user's CartoonHouse_Tripo.glb around the 4 quadrants
-            factory.CreateTripoHouse(root.transform, "MedievalHouse_NW_1", new Vector3(-13.5f, 0f, 16.5f), 145f, 6.2f);
-            factory.CreateTripoHouse(root.transform, "MedievalHouse_NW_2", new Vector3(-22.5f, 0f, 11.5f), 90f, 6.4f);
-            factory.CreateTripoHouse(root.transform, "MedievalHouse_NE_1", new Vector3( 13.5f, 0f, 12.5f), -135f, 6.2f);
-            factory.CreateTripoHouse(root.transform, "MedievalHouse_SE_1", new Vector3( 14.5f, 0f, -14.5f), -45f, 6.4f);
-            factory.CreateTripoHouse(root.transform, "MedievalHouse_SE_2", new Vector3( 22.5f, 0f, -21.5f), 0f, 6.0f);
-            factory.CreateTripoHouse(root.transform, "MedievalHouse_SW_1", new Vector3(-15.5f, 0f, -15.5f), 45f, 6.4f);
+            // 6 Houses organized side-by-side in symmetrical village rows facing the central avenues
+            factory.CreateTripoHouse(root.transform, "MedievalHouse_NW_1", new Vector3(-10.5f, 0f,  17.5f),   0f, 6.2f);
+            factory.CreateTripoHouse(root.transform, "MedievalHouse_NW_2", new Vector3(-18.5f, 0f,  17.5f),   0f, 6.2f);
+            factory.CreateTripoHouse(root.transform, "MedievalHouse_NE_1", new Vector3( 10.5f, 0f,  17.5f),   0f, 6.2f);
+            factory.CreateTripoHouse(root.transform, "MedievalHouse_SE_1", new Vector3( 10.5f, 0f, -17.5f), 180f, 6.2f);
+            factory.CreateTripoHouse(root.transform, "MedievalHouse_SE_2", new Vector3( 18.5f, 0f, -17.5f), 180f, 6.2f);
+            factory.CreateTripoHouse(root.transform, "MedievalHouse_SW_1", new Vector3(-10.5f, 0f, -17.5f), 180f, 6.2f);
 
             // Medieval Wooden Crates & Braziers near houses
             factory.CreateWoodenCrate(root.transform, "VillageCrate_1", new Vector3(-10.2f, 0f, 14.5f), 1.0f, 12f);
