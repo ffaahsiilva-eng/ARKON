@@ -10,6 +10,7 @@ namespace Survival2D.World
     public class LootDropPickup : MonoBehaviour
     {
         private long zenAmount;
+        private string itemDropId;
         private Transform player;
         private float elapsed;
         private float startY;
@@ -51,6 +52,41 @@ namespace Survival2D.World
             pickup.startY = spawnPos.y;
         }
 
+        public static void SpawnElixir(Vector3 worldPos)
+        {
+            GameObject prefab = Resources.Load<GameObject>("Models/ElixirPower_Tripo");
+            GameObject go = prefab != null
+                ? Instantiate(prefab)
+                : GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            go.name = "BluePowerElixirDrop";
+            foreach (var c in go.GetComponentsInChildren<Collider>(true)) Destroy(c);
+
+            Vector3 spawnPos = new Vector3(
+                worldPos.x + Random.Range(-0.45f, 0.45f),
+                0.52f,
+                worldPos.z + Random.Range(-0.45f, 0.45f)
+            );
+            go.transform.position = spawnPos;
+            go.transform.localScale = prefab != null ? Vector3.one * 0.45f : new Vector3(0.28f, 0.36f, 0.28f);
+
+            // Tint slightly sapphire-blue so it clearly reads as a blue power elixir drop
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                foreach (var m in r.materials)
+                {
+                    if (m == null) continue;
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.35f, 0.72f, 1f, 1f));
+                    if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", new Color(0.12f, 0.42f, 0.95f, 1f));
+                }
+            }
+
+            var pickup = go.AddComponent<LootDropPickup>();
+            pickup.itemDropId = "elixir_strength";
+            pickup.startY = spawnPos.y;
+        }
+
         private static Material GetCoinMaterial()
         {
             if (sharedCoinMat != null) return sharedCoinMat;
@@ -86,7 +122,10 @@ namespace Survival2D.World
                 float dist = toPlayer.magnitude;
                 if (dist <= CollectRadius)
                 {
-                    CurrencyManager.Instance?.AddZen(zenAmount);
+                    if (!string.IsNullOrEmpty(itemDropId) && InventoryManager.Instance != null)
+                        InventoryManager.Instance.TryAddItem(new InventoryItem(itemDropId, 1), out _);
+                    else
+                        CurrencyManager.Instance?.AddZen(zenAmount);
                     Destroy(gameObject);
                     return;
                 }

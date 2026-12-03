@@ -413,7 +413,7 @@ namespace Survival2D.Inventory
             var eqBtn = CreateContextBtn(contextMenuRoot.transform, "Equipar / Desequipar", 0f, () =>
             {
                 if (contextEquipType != EquipSlotType.None) equipMgr.TryUnequipToBag(contextEquipType);
-                else if (contextBagIndex >= 0) equipMgr.TryEquipFromBag(contextBagIndex);
+                else if (contextBagIndex >= 0) UseOrEquipBagSlot(contextBagIndex);
                 HideContextMenu();
             });
             contextEquipBtnLabel = eqBtn.GetComponentInChildren<Text>();
@@ -474,6 +474,7 @@ namespace Survival2D.Inventory
             Texture swordStaticTex = studio != null ? studio.SwordStaticTexture : null;
             Texture shieldLiveTex = studio != null ? studio.ShieldTexture : null;
             Texture shieldStaticTex = studio != null ? studio.ShieldStaticTexture : null;
+            Texture elixirTex = studio != null ? studio.ElixirTexture : null;
             if (studio != null) studio.SetSwordEquipped(equipMgr.HasWeaponEquipped());
 
             foreach (var kvp in equipSlots)
@@ -501,7 +502,39 @@ namespace Survival2D.Inventory
                     hov ? shieldLiveTex : shieldStaticTex,
                     sel,
                     false,
-                    hideDrag);
+                    hideDrag,
+                    elixirTex);
+            }
+        }
+
+        private void UseOrEquipBagSlot(int bagIdx)
+        {
+            var item = invMgr.GetSlot(bagIdx);
+            if (item == null || !item.IsValid) return;
+
+            if (item.Data.IsEquippable)
+            {
+                equipMgr.TryEquipFromBag(bagIdx);
+                return;
+            }
+
+            if (item.Data.category == ItemCategory.Consumivel)
+            {
+                if (item.Data.hpBonus > 0)
+                {
+                    var player = GameObject.FindGameObjectWithTag("Player");
+                    if (player != null && player.TryGetComponent<Survival2D.Core.Health>(out var h))
+                        h.Heal(item.Data.hpBonus);
+                }
+                if (item.Data.attackBonus > 0 || item.Data.strengthBonus > 0)
+                {
+                    CharacterStats.Instance?.AddPermanentPower(item.Data.attackBonus, item.Data.strengthBonus);
+                }
+
+                item.quantity--;
+                if (item.quantity <= 0) invMgr.RemoveAt(bagIdx);
+                invMgr.SaveAll();
+                RefreshAllUI();
             }
         }
 

@@ -75,6 +75,7 @@ namespace Survival2D.Inventory
         public string shortCode = "ITM";
         public bool usesLiveSword3DIcon;
         public bool usesLiveShield3DIcon;
+        public bool usesLiveElixir3DIcon;
 
         public bool IsEquippable => equipSlot != EquipSlotType.None;
 
@@ -250,20 +251,22 @@ namespace Survival2D.Inventory
 
             if (!catalog.ContainsKey("elixir_strength"))
             {
-                catalog["elixir_strength"] = ItemData.CreateRuntime(
+                var elixirData = ItemData.CreateRuntime(
                     id: "elixir_strength",
-                    name: "Elixir de Força",
-                    desc: "Preparado alquímico da Liga Dourada que fortalece o guerreiro.",
+                    name: "Elixir de Poder",
+                    desc: "Pote alquímico azul que aumenta seu Poder (+8 ATQ e +5 FOR).",
                     rarity: ItemRarity.Raro,
                     category: ItemCategory.Consumivel,
                     slot: EquipSlotType.None,
                     typeLabel: "Consumível",
-                    shortCode: "FOR",
+                    shortCode: "POD",
                     reqLevel: 1,
                     maxStack: 99,
                     tradeable: true,
-                    atk: 0, def: 0, str: 5, agi: 0, hp: 0, mana: 0, crit: 0f
+                    atk: 8, def: 0, str: 5, agi: 0, hp: 0, mana: 0, crit: 0f
                 );
+                elixirData.usesLiveElixir3DIcon = true;
+                catalog["elixir_strength"] = elixirData;
             }
         }
 

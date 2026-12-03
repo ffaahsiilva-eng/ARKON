@@ -14,6 +14,7 @@ namespace Survival2D.UI
         public RenderTexture SwordStaticTexture { get; private set; }
         public RenderTexture ShieldTexture { get; private set; }
         public RenderTexture ShieldStaticTexture { get; private set; }
+        public RenderTexture ElixirTexture { get; private set; }
 
         private GameObject stageRoot;
         private GameObject heroClone;
@@ -38,6 +39,10 @@ namespace Survival2D.UI
         private Quaternion shieldBaseLocalRot;
         private Vector3 shieldCenterWorld;
         private bool isShieldHoverSpinning;
+
+        private Camera elixirCam;
+        private Transform elixirShowcase;
+        private GameObject elixirIconClone;
 
         private string initialAnimState = "Idle";
 
@@ -70,6 +75,9 @@ namespace Survival2D.UI
 
             ShieldStaticTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
             ShieldStaticTexture.Create();
+
+            ElixirTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
+            ElixirTexture.Create();
 
             // Local studio Point light (never affects the main arena lighting like a Directional light)
             var keyLightGo = new GameObject("StudioKeyLight");
@@ -117,6 +125,18 @@ namespace Survival2D.UI
             shieldCam.fieldOfView = 28f;
             shieldCam.targetTexture = ShieldTexture;
             shieldCam.enabled = false;
+
+            // Blue Power Elixir Icon Camera
+            var elCamGo = new GameObject("ElixirPreviewCam");
+            elCamGo.transform.SetParent(stageRoot.transform, false);
+            elixirCam = elCamGo.AddComponent<Camera>();
+            elixirCam.clearFlags = CameraClearFlags.SolidColor;
+            elixirCam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            elixirCam.nearClipPlane = 0.05f;
+            elixirCam.farClipPlane = 12f;
+            elixirCam.fieldOfView = 28f;
+            elixirCam.targetTexture = ElixirTexture;
+            elixirCam.enabled = false;
 
             CloneFromPlayer();
         }
@@ -198,6 +218,7 @@ namespace Survival2D.UI
             FrameHeroCamera();
             BuildSwordIconSnapshot();
             BuildShieldIconSnapshot();
+            BuildElixirIconSnapshot();
         }
 
         private void GroundCloneFeet()
@@ -361,6 +382,54 @@ namespace Survival2D.UI
             shieldCam.transform.LookAt(sb.center);
             shieldCam.Render();
             if (ShieldStaticTexture != null) Graphics.CopyTexture(ShieldTexture, ShieldStaticTexture);
+        }
+
+        private void BuildElixirIconSnapshot()
+        {
+            if (elixirCam == null) return;
+
+            GameObject elixirPrefab = Resources.Load<GameObject>("Models/ElixirPower_Tripo");
+            if (elixirPrefab == null) return;
+
+            if (elixirShowcase != null) Destroy(elixirShowcase.gameObject);
+
+            var holder = new GameObject("ElixirShowcase");
+            holder.transform.SetParent(stageRoot.transform, false);
+            holder.transform.localPosition = new Vector3(72f, 0f, 0f);
+            elixirShowcase = holder.transform;
+
+            var elLightGo = new GameObject("ElixirKeyLight");
+            elLightGo.transform.SetParent(elixirShowcase, false);
+            elLightGo.transform.localPosition = new Vector3(0.6f, 1.3f, 2.4f);
+            var elLight = elLightGo.AddComponent<Light>();
+            elLight.type = LightType.Point;
+            elLight.range = 10f;
+            elLight.intensity = 13f;
+            elLight.color = new Color(0.55f, 0.85f, 1f);
+
+            elixirIconClone = Instantiate(elixirPrefab, elixirShowcase);
+            elixirIconClone.SetActive(true);
+            elixirIconClone.transform.localPosition = Vector3.zero;
+            elixirIconClone.transform.localRotation = Quaternion.Euler(12f, -24f, 0f);
+            elixirIconClone.transform.localScale = Vector3.one;
+
+            foreach (var r in elixirIconClone.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                foreach (var m in r.materials)
+                {
+                    if (m == null) continue;
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.45f, 0.78f, 1f, 1f));
+                }
+            }
+
+            Bounds eb = CalculateBounds(elixirIconClone);
+            float halfExtent = Mathf.Max(0.22f, Mathf.Max(eb.extents.x, eb.extents.y));
+            float dist = (halfExtent * 1.18f) / Mathf.Tan(elixirCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+
+            elixirCam.transform.position = eb.center + new Vector3(0f, 0f, dist);
+            elixirCam.transform.LookAt(eb.center);
+            elixirCam.Render();
         }
 
         public void SetSwordHoverSpin(bool hovering)

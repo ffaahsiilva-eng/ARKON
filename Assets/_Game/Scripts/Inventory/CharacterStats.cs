@@ -94,6 +94,13 @@ namespace Survival2D.Inventory
             OnStatsUpdated?.Invoke();
         }
 
+        public void AddPermanentPower(int atkBonus, int strBonus)
+        {
+            baseAttack += Mathf.Max(0, atkBonus);
+            baseStrength += Mathf.Max(0, strBonus);
+            Recalculate(EquipmentManager.Instance);
+        }
+
         public void AddXP(int amount)
         {
             if (amount <= 0) return;
