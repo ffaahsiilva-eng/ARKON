@@ -958,14 +958,19 @@ namespace Survival2D.Core
                 }
             }
 
-            // 1. Fill all 4 inner green quadrants (including under all houses) right up to road & plaza edges
-            const float innerStep = 4.90f;
-            const float innerTileWidth = 5.60f;
-            for (float ax = 5.60f; ax <= 26.8f; ax += innerStep)
+            // 1. Fill all 4 inner green quadrants (including under all houses) right up to road & plaza edges without overlapping floors
+            const float innerTileWidth = 4.40f;
+            const float halfInner = innerTileWidth * 0.5f;
+            float[] innerCoords = { 5.45f, 8.95f, 12.55f, 16.05f, 19.55f, 23.05f, 26.55f };
+            for (int ix = 0; ix < innerCoords.Length; ix++)
             {
-                for (float az = 5.60f; az <= 26.8f; az += innerStep)
+                float ax = innerCoords[ix];
+                for (int iz = 0; iz < innerCoords.Length; iz++)
                 {
-                    if (ax < 10.1f && az < 10.1f) continue;
+                    float az = innerCoords[iz];
+                    // Skip any tile whose footprint would overlap the 20.6x20.6 plaza floor (+-10.30f)
+                    if (ax - halfInner < 10.32f && az - halfInner < 10.32f) continue;
+
                     SpawnGrassTile( ax,  az, innerTileWidth, 0.010f);
                     SpawnGrassTile(-ax,  az, innerTileWidth, 0.010f);
                     SpawnGrassTile( ax, -az, innerTileWidth, 0.010f);
