@@ -71,13 +71,14 @@ namespace Survival2D.UI
             ShieldStaticTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
             ShieldStaticTexture.Create();
 
-            // Studio lighting
+            // Local studio Point light (never affects the main arena lighting like a Directional light)
             var keyLightGo = new GameObject("StudioKeyLight");
             keyLightGo.transform.SetParent(stageRoot.transform, false);
-            keyLightGo.transform.rotation = Quaternion.Euler(28f, 155f, 0f);
+            keyLightGo.transform.localPosition = new Vector3(1.2f, 2.2f, 2.5f);
             var keyLight = keyLightGo.AddComponent<Light>();
-            keyLight.type = LightType.Directional;
-            keyLight.intensity = 1.15f;
+            keyLight.type = LightType.Point;
+            keyLight.range = 12f;
+            keyLight.intensity = 14f;
             keyLight.color = new Color(1f, 0.94f, 0.86f);
 
             // Hero Camera (isolated far from main arena)
@@ -277,6 +278,15 @@ namespace Survival2D.UI
             holder.transform.localPosition = new Vector3(32f, 0f, 0f);
             swordShowcase = holder.transform;
 
+            var sLightGo = new GameObject("SwordKeyLight");
+            sLightGo.transform.SetParent(swordShowcase, false);
+            sLightGo.transform.localPosition = new Vector3(0.6f, 1.2f, 2.4f);
+            var sLight = sLightGo.AddComponent<Light>();
+            sLight.type = LightType.Point;
+            sLight.range = 10f;
+            sLight.intensity = 12f;
+            sLight.color = new Color(1f, 0.95f, 0.88f);
+
             var swordMesh = heroSwordPivot.Find("HeroSwordMesh");
             GameObject src = swordMesh != null ? swordMesh.gameObject : heroSwordPivot.gameObject;
             swordIconClone = Instantiate(src, swordShowcase);
@@ -318,6 +328,15 @@ namespace Survival2D.UI
             holder.transform.SetParent(stageRoot.transform, false);
             holder.transform.localPosition = new Vector3(48f, 0f, 0f);
             shieldShowcase = holder.transform;
+
+            var shLightGo = new GameObject("ShieldKeyLight");
+            shLightGo.transform.SetParent(shieldShowcase, false);
+            shLightGo.transform.localPosition = new Vector3(0.6f, 1.2f, 2.4f);
+            var shLight = shLightGo.AddComponent<Light>();
+            shLight.type = LightType.Point;
+            shLight.range = 10f;
+            shLight.intensity = 12f;
+            shLight.color = new Color(1f, 0.95f, 0.88f);
 
             shieldIconClone = Instantiate(shieldPrefab, shieldShowcase);
             shieldIconClone.SetActive(true);
