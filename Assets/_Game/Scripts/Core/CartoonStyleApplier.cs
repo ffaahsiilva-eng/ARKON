@@ -194,7 +194,8 @@ namespace Survival2D.Core
             ReplaceWallsWithMuroBaixo();
             OrganizeVillageHouses();
             ApplyRoadBrickTextureAndHousePaths();
-            BuildVillageLake();
+            var oldLake = GameObject.Find("VillageLake_Root");
+            if (oldLake != null) Destroy(oldLake);
             EnsureRuntimeGrassNearTrees();
             ScatterCartoonRocksOnGrass();
             ShrinkAmbientParticles();
@@ -220,14 +221,18 @@ namespace Survival2D.Core
                 }
                 else if (n == "VillageMeadow" || n == "BackdropBase")
                 {
-                    StylizeHierarchy(t.gameObject, colorTint: new Color(1.65f, 1.48f, 0.42f, 1f), saturation: 1.25f, outlineWidth: 0f, rampSmooth: 0.025f);
+                    StylizeHierarchy(t.gameObject, colorTint: new Color(1.0f, 1.0f, 1.0f, 1f), saturation: 1.0f, outlineWidth: 0f, rampSmooth: 0.025f);
                     var r = t.GetComponent<Renderer>();
                     if (r != null)
                     {
                         r.shadowCastingMode = ShadowCastingMode.Off;
                         foreach (var gm in r.sharedMaterials)
                         {
-                            if (gm != null && gm.HasProperty(ColorLiftId)) gm.SetFloat(ColorLiftId, 0f);
+                            if (gm == null) continue;
+                            if (gm.HasProperty(BaseMapId)) gm.SetTexture(BaseMapId, Texture2D.whiteTexture);
+                            gm.mainTexture = Texture2D.whiteTexture;
+                            if (gm.HasProperty(BaseColorId)) gm.SetColor(BaseColorId, new Color(0.58f, 0.52f, 0.16f, 1f));
+                            if (gm.HasProperty(ColorLiftId)) gm.SetFloat(ColorLiftId, 0f);
                         }
                     }
                 }
@@ -1127,26 +1132,23 @@ namespace Survival2D.Core
                     // Skip any tile whose footprint would overlap the 20.6x20.6 plaza floor (+-10.30f)
                     if (ax - halfInner < 10.32f && az - halfInner < 10.32f) continue;
 
-                    // Keep the center of the NE lake water and connecting house paths clear of grass blades
-                    float dxLake = ax - VillageLakePos.x;
-                    float dzLake = az - VillageLakePos.z;
-                    if (dxLake * dxLake + dzLake * dzLake > 11.5f && !IsOverlappingHousePath(ax, az))
-                    {
-                        SpawnGrassTile(ax, az, innerTileWidth, 0.010f);
-                    }
+                    // Keep connecting house paths clear of grass blades
+                    if (!IsOverlappingHousePath(ax, az)) SpawnGrassTile(ax, az, innerTileWidth, 0.010f);
                     if (!IsOverlappingHousePath(-ax, az)) SpawnGrassTile(-ax, az, innerTileWidth, 0.010f);
                     if (!IsOverlappingHousePath(ax, -az)) SpawnGrassTile(ax, -az, innerTileWidth, 0.010f);
                     if (!IsOverlappingHousePath(-ax, -az)) SpawnGrassTile(-ax, -az, innerTileWidth, 0.010f);
                 }
             }
 
-            // Fill narrow green strips between plaza wall (+-10.30f) and HousePath streets (+-12.40f) & street ends
-            for (float bx = -19.5f; bx <= -4.1f; bx += 1.90f) SpawnGrassTile(bx,  11.35f, 2.15f, 0.010f);
-            for (float bx =   4.1f; bx <= 13.8f; bx += 1.90f) SpawnGrassTile(bx,  11.35f, 2.15f, 0.010f);
-            for (float bx = -13.8f; bx <= -4.1f; bx += 1.90f) SpawnGrassTile(bx, -11.35f, 2.15f, 0.010f);
-            for (float bx =   4.1f; bx <= 19.5f; bx += 1.90f) SpawnGrassTile(bx, -11.35f, 2.15f, 0.010f);
-            SpawnGrassTile( 13.65f,  13.60f, 2.35f, 0.010f);
-            SpawnGrassTile(-13.65f, -13.60f, 2.35f, 0.010f);
+            // Fill narrow strips between plaza wall (+-10.30f) and HousePath streets (+-12.40f) & street ends
+            for (float bx = -21.5f; bx <= -4.1f; bx += 1.90f) SpawnGrassTile(bx,  11.35f, 2.40f, 0.010f);
+            for (float bx =   4.1f; bx <= 14.2f; bx += 1.90f) SpawnGrassTile(bx,  11.35f, 2.40f, 0.010f);
+            for (float bx = -14.2f; bx <= -4.1f; bx += 1.90f) SpawnGrassTile(bx, -11.35f, 2.40f, 0.010f);
+            for (float bx =   4.1f; bx <= 21.5f; bx += 1.90f) SpawnGrassTile(bx, -11.35f, 2.40f, 0.010f);
+            SpawnGrassTile( 13.75f,  13.60f, 2.65f, 0.010f);
+            SpawnGrassTile(-13.75f, -13.60f, 2.65f, 0.010f);
+            SpawnGrassTile(-20.85f,  13.60f, 2.65f, 0.010f);
+            SpawnGrassTile( 20.85f, -13.60f, 2.65f, 0.010f);
 
             // 2. Fill outer green backdrop around the perimeter walls (including under outer houses)
             const float outerStep = 7.40f;
