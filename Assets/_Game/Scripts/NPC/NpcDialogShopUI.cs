@@ -82,7 +82,7 @@ namespace Survival2D.NPC
                 }
                 else if (q.state == QuestState.Available)
                 {
-                    bodyText.text = $"{currentNpc.greeting}\n\n<b>{q.title}</b>\n{q.description}\n\nRecompensa: +{q.rewardXp} XP  |  +{q.rewardZen} Zen";
+                    bodyText.text = $"{currentNpc.greeting}\n\n<b>{q.title}</b>\n{q.description}\n\nRecompensa: +{q.rewardXp} XP  |  +{q.rewardZen} BetaCoin";
                     AddActionButton($"Aceitar Missão: {q.title}", () =>
                     {
                         QuestManager.Instance.AcceptQuest(q.questId);
@@ -95,7 +95,7 @@ namespace Survival2D.NPC
                 }
                 else if (q.state == QuestState.ReadyToTurnIn)
                 {
-                    bodyText.text = $"Excelente trabalho, guerreiro!\n<b>{q.title}</b> concluída.\n\nReceba: +{q.rewardXp} XP  |  +{q.rewardZen} Zen";
+                    bodyText.text = $"Excelente trabalho, guerreiro!\n<b>{q.title}</b> concluída.\n\nReceba: +{q.rewardXp} XP  |  +{q.rewardZen} BetaCoin";
                     AddActionButton("Receber Recompensa", () =>
                     {
                         QuestManager.Instance.TurnInQuest(q.questId);
@@ -106,7 +106,7 @@ namespace Survival2D.NPC
             else if (currentNpc.role == NpcRole.Merchant)
             {
                 long zen = CurrencyManager.Instance != null ? CurrencyManager.Instance.Zen : 0;
-                bodyText.text = $"{currentNpc.greeting}\n\nSeu Zen atual: <b>{zen:N0} Zen</b>";
+                bodyText.text = $"{currentNpc.greeting}\n\nSeu BetaCoin atual: <b>{zen:N0} BetaCoin</b>";
 
                 AddShopItemButton("Poção de Vida (+35 HP)", "potion_health_small", 60);
                 AddShopItemButton("Elixir de Força (+5 FOR)", "elixir_strength", 120);
@@ -114,7 +114,7 @@ namespace Survival2D.NPC
             else if (currentNpc.role == NpcRole.Blacksmith)
             {
                 long zen = CurrencyManager.Instance != null ? CurrencyManager.Instance.Zen : 0;
-                bodyText.text = $"{currentNpc.greeting}\n\nSeu Zen atual: <b>{zen:N0} Zen</b>\nAprimore sua arma ou escudo equipado (+1 nível de forja):";
+                bodyText.text = $"{currentNpc.greeting}\n\nSeu BetaCoin atual: <b>{zen:N0} BetaCoin</b>\nAprimore sua arma ou escudo equipado (+1 nível de forja):";
 
                 AddUpgradeButton(EquipSlotType.Arma, "Aprimorar Espada Equipada", 200);
                 AddUpgradeButton(EquipSlotType.Escudo, "Aprimorar Escudo Equipado", 200);
@@ -123,12 +123,12 @@ namespace Survival2D.NPC
 
         private void AddShopItemButton(string label, string itemId, long price)
         {
-            AddActionButton($"{label} — {price} Zen", () =>
+            AddActionButton($"{label} — {price} BetaCoin", () =>
             {
                 if (CurrencyManager.Instance == null || InventoryManager.Instance == null) return;
                 if (!CurrencyManager.Instance.SpendZen(price))
                 {
-                    bodyText.text = "Zen insuficiente para comprar este item.";
+                    bodyText.text = "BetaCoin insuficiente para comprar este item.";
                     return;
                 }
                 InventoryManager.Instance.TryAddItem(new InventoryItem(itemId, 1), out _);
@@ -141,11 +141,11 @@ namespace Survival2D.NPC
             var item = EquipmentManager.Instance != null ? EquipmentManager.Instance.GetEquipped(slot) : null;
             if (item == null || !item.IsValid) return;
 
-            AddActionButton($"{label} (+{item.upgradeLevel} -> +{item.upgradeLevel + 1}) — {cost} Zen", () =>
+            AddActionButton($"{label} (+{item.upgradeLevel} -> +{item.upgradeLevel + 1}) — {cost} BetaCoin", () =>
             {
                 if (CurrencyManager.Instance == null || !CurrencyManager.Instance.SpendZen(cost))
                 {
-                    bodyText.text = "Zen insuficiente na forja.";
+                    bodyText.text = "BetaCoin insuficiente na forja.";
                     return;
                 }
                 item.upgradeLevel++;
