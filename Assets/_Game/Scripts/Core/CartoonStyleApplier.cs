@@ -843,35 +843,25 @@ namespace Survival2D.Core
 
         private void ApplyRoadBrickTextureAndHousePaths()
         {
-            Texture2D roadTex = Resources.Load<Texture2D>("Textures/RoadBrickReclaimed");
-            if (roadTex == null) return;
-            roadTex.wrapMode = TextureWrapMode.Repeat;
+            var plazaFloorObj = GameObject.Find("ElevatedPlazaFloor_3D");
+            Renderer plazaRend = plazaFloorObj != null ? plazaFloorObj.GetComponentInChildren<Renderer>() : null;
+            Material plazaMat = plazaRend != null ? plazaRend.sharedMaterial : null;
+            if (plazaMat == null) return;
+
+            Texture plazaTex = plazaMat.HasProperty(BaseMapId) ? plazaMat.GetTexture(BaseMapId) : plazaMat.mainTexture;
+            if (plazaTex != null) plazaTex.wrapMode = TextureWrapMode.Repeat;
 
             Material CreateRoadMat(string matName, float width, float length)
             {
-                Material mat = comicToonShader != null
-                    ? new Material(comicToonShader)
-                    : new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                mat.name = matName;
-                mat.SetTexture(BaseMapId, roadTex);
-                mat.mainTexture = roadTex;
-
+                Material mat = new Material(plazaMat) { name = matName };
                 Vector2 tile = new Vector2(
-                    Mathf.Max(1f, Mathf.Round(width * 0.45f)),
-                    Mathf.Max(1f, Mathf.Round(length * 0.45f))
+                    Mathf.Max(1f, Mathf.Round(width * 0.16f)),
+                    Mathf.Max(1f, Mathf.Round(length * 0.16f))
                 );
-                mat.SetTextureScale(BaseMapId, tile);
                 mat.mainTextureScale = tile;
-                mat.SetColor(BaseColorId, new Color(1.95f, 1.88f, 1.72f, 1f));
-
-                if (comicToonShader != null)
+                if (mat.HasProperty(BaseMapId)) mat.SetTextureScale(BaseMapId, tile);
+                if (comicToonShader != null && mat.shader == comicToonShader)
                 {
-                    mat.SetColor(ShadowColorId, new Color(0.52f, 0.54f, 0.62f, 1f));
-                    mat.SetFloat(RampThresholdId, 0.34f);
-                    mat.SetFloat(RampSmoothId, 0.025f);
-                    mat.SetFloat(SpecStrengthId, 0.14f);
-                    mat.SetFloat(ColorLiftId, 0.26f);
-                    mat.SetFloat(SaturationId, 0.22f);
                     mat.SetFloat(OutlineWidthId, 0f);
                     mat.SetShaderPassEnabled("SRPDefaultUnlit", false);
                 }
