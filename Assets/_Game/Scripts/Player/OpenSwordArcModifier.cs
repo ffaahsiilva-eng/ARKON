@@ -246,16 +246,29 @@ namespace Survival2D.Player
             }
             else
             {
-                // Upright Idle/Run guard posture with sword held forward & up
-                if (spine != null) spine.Rotate(pRight, -idleSpineLiftDegrees, Space.World);
-                if (rightHand != null)
+                bool isIdleState = anim != null && anim.GetCurrentAnimatorStateInfo(0).IsName("Idle") && !anim.IsInTransition(0);
+                if (isIdleState)
                 {
-                    rightHand.Rotate(pRight, -idleHandLiftDegrees, Space.World);
-                    rightHand.Rotate(pFwd, -16f, Space.World);
+                    // Let Anim_IdleLooking.fbx drive the character's idle pose naturally
+                    if (swordPivot != null && rightHand != null)
+                    {
+                        swordPivot.localRotation = Quaternion.identity;
+                        swordPivot.position = rightHand.position - swordPivot.TransformVector(localGripInPivot);
+                    }
                 }
+                else
+                {
+                    // Upright Run guard posture with sword held forward & up
+                    if (spine != null) spine.Rotate(pRight, -idleSpineLiftDegrees, Space.World);
+                    if (rightHand != null)
+                    {
+                        rightHand.Rotate(pRight, -idleHandLiftDegrees, Space.World);
+                        rightHand.Rotate(pFwd, -16f, Space.World);
+                    }
 
-                Vector3 guardBladeDir = (pFwd * 0.88f + pUp * 0.42f + pRight * 0.20f).normalized;
-                AimSwordBlade(guardBladeDir);
+                    Vector3 guardBladeDir = (pFwd * 0.88f + pUp * 0.42f + pRight * 0.20f).normalized;
+                    AimSwordBlade(guardBladeDir);
+                }
             }
         }
 
