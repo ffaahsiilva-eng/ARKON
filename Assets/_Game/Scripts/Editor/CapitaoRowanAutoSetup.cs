@@ -20,7 +20,7 @@ namespace Survival2D.Editor
         private const string ElaraIdleFbxPath = "Assets/_Game/Models/HeroFBX/Anim_MercadoraElara_Idle.fbx";
         private const string ElaraCtrlPath = "Assets/_Game/Resources/NPCs/MercadoraElaraAnimator.controller";
 
-        private const string PrefKey = "Survival2D_CapitaoRowanSetup_v2";
+        private const string PrefKey = "Survival2D_CapitaoRowanSetup_v3";
 
         static CapitaoRowanAutoSetup()
         {
@@ -51,14 +51,17 @@ namespace Survival2D.Editor
             var modelImp = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
             if (modelImp != null)
             {
-                bool needReimport = false;
-                if (modelImp.animationType != ModelImporterAnimationType.Human)
-                {
-                    modelImp.animationType = ModelImporterAnimationType.Human;
-                    modelImp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-                    needReimport = true;
-                }
-                if (needReimport) modelImp.SaveAndReimport();
+                const string texDir = "Assets/_Game/Textures/NPCs";
+                System.IO.Directory.CreateDirectory(texDir);
+
+                modelImp.animationType = ModelImporterAnimationType.Human;
+                modelImp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                modelImp.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+                modelImp.SaveAndReimport();
+
+                modelImp.ExtractTextures(texDir);
+                AssetDatabase.Refresh();
+                AssetDatabase.ImportAsset(fbxPath, ImportAssetOptions.ForceUpdate);
             }
 
             var animImp = AssetImporter.GetAtPath(idleFbxPath) as ModelImporter;

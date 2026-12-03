@@ -64,6 +64,9 @@ namespace Survival2D.NPC
         {
             if (GameObject.Find(objName) != null) return;
 
+            if (Physics.Raycast(pos + Vector3.up * 5f, Vector3.down, out RaycastHit hit, 15f, ~0, QueryTriggerInteraction.Ignore))
+                pos.y = hit.point.y;
+
             var root = new GameObject(objName);
             root.transform.position = pos;
             root.transform.rotation = Quaternion.Euler(euler);
@@ -144,6 +147,21 @@ namespace Survival2D.NPC
 
             model.transform.localScale = Vector3.one * scale;
             model.transform.localPosition = new Vector3(-localCenter.x * scale, -localMinY * scale, -localCenter.z * scale);
+
+            if (anim != null && anim.isHuman)
+            {
+                Transform lf = anim.GetBoneTransform(HumanBodyBones.LeftFoot);
+                Transform rf = anim.GetBoneTransform(HumanBodyBones.RightFoot);
+                float minFootY = float.MaxValue;
+                if (lf != null) minFootY = Mathf.Min(minFootY, lf.position.y);
+                if (rf != null) minFootY = Mathf.Min(minFootY, rf.position.y);
+                if (minFootY < float.MaxValue)
+                {
+                    float deltaY = (root.transform.position.y + 0.06f) - minFootY;
+                    if (deltaY > 0f)
+                        model.transform.position += new Vector3(0f, deltaY, 0f);
+                }
+            }
 
             var npcComp = root.AddComponent<NpcInteractable>();
             npcComp.Initialize(npcName, title, role, greeting);
