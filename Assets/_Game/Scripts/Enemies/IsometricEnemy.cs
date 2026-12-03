@@ -627,7 +627,7 @@ namespace Survival2D.Enemies
                 }
             }
 
-            float targetMinY = transform.position.y + 0.12f;
+            float targetMinY = transform.position.y + 0.16f;
             if (minY < targetMinY)
             {
                 enemyAnimator.transform.position += Vector3.up * (targetMinY - minY);

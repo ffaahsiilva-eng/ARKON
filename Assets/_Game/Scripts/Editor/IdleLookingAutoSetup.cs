@@ -23,7 +23,8 @@ namespace Survival2D.Editor
         private const string EnemyBaseFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_BaseAttack.fbx";
         private const string EnemyDeathFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_Death.fbx";
         private const string EnemyCtrlPath = "Assets/_Game/Animations/EnemyAnimator.controller";
-        private const string PrefKey = "Survival2D_IdleLookingSetup_v11";
+        private const string WindSlashMatPath = "Assets/_Game/Resources/VFX/Mat_SwordWindSlash.mat";
+        private const string PrefKey = "Survival2D_IdleLookingSetup_v12";
 
         static IdleLookingAutoSetup()
         {
@@ -187,6 +188,26 @@ namespace Survival2D.Editor
             }
 
             ApplyEnemyDeathClip();
+            EnsureWindSlashMaterial();
+        }
+
+        private static void EnsureWindSlashMaterial()
+        {
+            Shader s = Shader.Find("Survival2D/WindSlashVideoURP");
+            if (s == null) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(WindSlashMatPath));
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(WindSlashMatPath);
+            if (mat == null)
+            {
+                mat = new Material(s);
+                AssetDatabase.CreateAsset(mat, WindSlashMatPath);
+            }
+            else if (mat.shader != s)
+            {
+                mat.shader = s;
+                EditorUtility.SetDirty(mat);
+            }
+            AssetDatabase.SaveAssets();
         }
 
         private static void ApplyEnemyDeathClip()

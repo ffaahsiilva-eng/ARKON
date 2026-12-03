@@ -46,16 +46,24 @@ namespace Survival2D.Weapons
             rt.Create();
             ClearRenderTexture(rt);
 
-            Material template = Resources.Load<Material>("VFX/Mat_EnemyDeathDust");
+            Material template = Resources.Load<Material>("VFX/Mat_SwordWindSlash");
             if (template != null)
             {
                 mat = new Material(template);
             }
             else
             {
-                Shader chromaShader = Shader.Find("Survival2D/DustVideoChromaKeyURP");
-                if (chromaShader == null) chromaShader = Shader.Find("Sprites/Default");
-                mat = new Material(chromaShader);
+                Shader windShader = Shader.Find("Survival2D/WindSlashVideoURP");
+                if (windShader == null) windShader = Shader.Find("Survival2D/DustVideoChromaKeyURP");
+                if (windShader != null)
+                {
+                    mat = new Material(windShader);
+                }
+                else
+                {
+                    Material fallbackMat = Resources.Load<Material>("VFX/Mat_VFX_CortePersonagem");
+                    mat = fallbackMat != null ? new Material(fallbackMat) : new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+                }
             }
             mat.SetTexture(BaseMapId, rt);
             mat.mainTexture = rt;
