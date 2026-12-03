@@ -14,7 +14,8 @@ namespace Survival2D.UI
         private Canvas plateCanvas;
         private Text nameText;
         private Camera mainCam;
-        private float headHeightOffset = 2.95f;
+        private float headHeightOffset = 2.65f;
+        private bool hasComputedHeight;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -32,10 +33,14 @@ namespace Survival2D.UI
 
         private void BuildPlate()
         {
+            var anchor = new GameObject("PlayerNameplateAnchor");
+            anchor.transform.SetParent(transform, false);
+            plateRoot = anchor.transform;
+
             var go = new GameObject("PlayerOverheadName");
-            go.transform.SetParent(transform, false);
+            go.transform.SetParent(anchor.transform, false);
+            go.transform.localPosition = Vector3.zero;
             go.transform.localScale = Vector3.one * 0.0085f;
-            plateRoot = go.transform;
 
             plateCanvas = go.AddComponent<Canvas>();
             plateCanvas.renderMode = RenderMode.WorldSpace;
@@ -94,9 +99,19 @@ namespace Survival2D.UI
                 if (p != null)
                 {
                     player = p.transform;
-                    headHeightOffset = ComputeHeadHeight(player);
+                    hasComputedHeight = false;
                 }
                 if (player == null) return;
+            }
+
+            if (!hasComputedHeight)
+            {
+                float computed = ComputeHeadHeight(player);
+                if (computed > 0f)
+                {
+                    headHeightOffset = computed;
+                    hasComputedHeight = true;
+                }
             }
 
             if (mainCam == null) mainCam = Camera.main;
@@ -132,7 +147,7 @@ namespace Survival2D.UI
                 float top = renderers[i].bounds.max.y - target.position.y;
                 if (top > maxLocalY) maxLocalY = top;
             }
-            return Mathf.Max(2.95f, maxLocalY + 0.55f);
+            return maxLocalY > 0.5f ? maxLocalY + 0.45f : 2.65f;
         }
     }
 }
