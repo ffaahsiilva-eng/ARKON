@@ -38,6 +38,7 @@ namespace Survival2D.Player
 
         private static readonly int SpeedHash = Animator.StringToHash("Speed");
         private static readonly int InSafeHash = Animator.StringToHash("InSafe");
+        private static readonly int HasWeaponHash = Animator.StringToHash("HasWeapon");
         private static readonly int AttackHash = Animator.StringToHash("Attack");
         private static readonly int UnarmedAttackHash = Animator.StringToHash("UnarmedAttack");
         private static readonly int RunStateHash = Animator.StringToHash("Run");
@@ -142,6 +143,7 @@ namespace Survival2D.Player
             {
                 bool inSafe = SafeZone.IsInsideSafePlaza(transform.position, -0.15f);
                 heroAnimator.SetBool(InSafeHash, inSafe);
+                heroAnimator.SetBool(HasWeaponHash, Survival2D.UI.ArkonInventoryWindow.IsSwordEquipped);
                 Vector3 v = rb.linearVelocity;
                 float horizSpeed = attackMoveLockTimer > 0f ? 0f : new Vector2(v.x, v.z).magnitude;
                 heroAnimator.SetFloat(SpeedHash, horizSpeed, attackMoveLockTimer > 0f ? 0.01f : 0.08f, Time.deltaTime);

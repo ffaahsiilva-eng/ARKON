@@ -232,7 +232,8 @@ namespace Survival2D.Player
             {
                 bool isIdleState = anim != null && !anim.IsInTransition(0) &&
                     (anim.GetCurrentAnimatorStateInfo(0).IsName("Idle") ||
-                     anim.GetCurrentAnimatorStateInfo(0).IsName("CombatIdle"));
+                     anim.GetCurrentAnimatorStateInfo(0).IsName("CombatIdle") ||
+                     anim.GetCurrentAnimatorStateInfo(0).IsName("ArmedCombatIdle"));
                 if (isIdleState)
                 {
                     // Let Idle / CombatIdle Humanoid animations drive the character's idle pose naturally

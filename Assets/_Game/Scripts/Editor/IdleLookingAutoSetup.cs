@@ -19,12 +19,13 @@ namespace Survival2D.Editor
         private const string SafeWalkFbxPath = "Assets/_Game/Models/HeroFBX/Anim_SafeWalk.fbx";
         private const string SwordSlashFbxPath = "Assets/_Game/Animations/Anim_SwordSlash.fbx";
         private const string OutSafeIdleFbxPath = "Assets/_Game/Models/HeroFBX/Anim_IdleOutSafe.fbx";
+        private const string ArmedIdleOutSafeFbxPath = "Assets/_Game/Models/HeroFBX/Anim_ArmedIdleOutSafe.fbx";
         private const string HeroFbxPath = "Assets/_Game/Models/HeroFBX/Hero_Paladin_Rigged.fbx";
         private const string HeroCtrlPath = "Assets/_Game/Animations/HeroAnimator.controller";
         private const string EnemyBaseFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_BaseAttack.fbx";
         private const string EnemyDeathFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_Death.fbx";
         private const string EnemyCtrlPath = "Assets/_Game/Animations/EnemyAnimator.controller";
-        private const string PrefKey = "Survival2D_IdleLookingSetup_v16";
+        private const string PrefKey = "Survival2D_IdleLookingSetup_v17";
 
         static IdleLookingAutoSetup()
         {
@@ -51,6 +52,7 @@ namespace Survival2D.Editor
             AnimationClip safeWalkClip = ImportAndExtractClip(SafeWalkFbxPath, loop: true, keepOriginalY: false);
             AnimationClip swordSlashClip = ImportAndExtractClip(SwordSlashFbxPath, loop: false, keepOriginalY: false);
             AnimationClip outSafeIdleClip = ImportAndExtractClip(OutSafeIdleFbxPath, loop: true, keepOriginalY: false);
+            AnimationClip armedOutSafeIdleClip = ImportAndExtractClip(ArmedIdleOutSafeFbxPath, loop: true, keepOriginalY: false);
 
             var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(HeroCtrlPath);
             if (ctrl == null || ctrl.layers.Length == 0) return;
@@ -228,6 +230,93 @@ namespace Survival2D.Editor
                     if (!HasTransitionTo(combatIdleState, runState))
                     {
                         var t = combatIdleState.AddTransition(runState);
+                        t.hasExitTime = false;
+                        t.duration = 0.10f;
+                        t.AddCondition(AnimatorConditionMode.IfNot, 0f, "InSafe");
+                        t.AddCondition(AnimatorConditionMode.Greater, 0.25f, "Speed");
+                    }
+                }
+
+                dirty = true;
+            }
+
+            if (armedOutSafeIdleClip != null)
+            {
+                EnsureParameter(ctrl, "InSafe", AnimatorControllerParameterType.Bool);
+                EnsureParameter(ctrl, "HasWeapon", AnimatorControllerParameterType.Bool);
+                AnimatorState idleState = FindState(sm, "Idle");
+                AnimatorState runState = FindRunState(sm);
+                AnimatorState combatIdleState = FindState(sm, "CombatIdle");
+                AnimatorState armedCombatIdleState = GetOrCreateState(sm, "ArmedCombatIdle", new Vector3(260f, -240f, 0f));
+                armedCombatIdleState.motion = armedOutSafeIdleClip;
+
+                if (combatIdleState != null)
+                {
+                    if (!HasTransitionTo(combatIdleState, armedCombatIdleState))
+                    {
+                        var t = combatIdleState.AddTransition(armedCombatIdleState);
+                        t.hasExitTime = false;
+                        t.duration = 0.12f;
+                        t.AddCondition(AnimatorConditionMode.If, 0f, "HasWeapon");
+                    }
+                    if (!HasTransitionTo(armedCombatIdleState, combatIdleState))
+                    {
+                        var t = armedCombatIdleState.AddTransition(combatIdleState);
+                        t.hasExitTime = false;
+                        t.duration = 0.12f;
+                        t.AddCondition(AnimatorConditionMode.IfNot, 0f, "HasWeapon");
+                    }
+                }
+
+                if (idleState != null)
+                {
+                    foreach (var t in idleState.transitions)
+                    {
+                        if (combatIdleState != null && t.destinationState == combatIdleState && !HasCondition(t, "HasWeapon"))
+                        {
+                            t.AddCondition(AnimatorConditionMode.IfNot, 0f, "HasWeapon");
+                        }
+                    }
+
+                    if (!HasTransitionTo(idleState, armedCombatIdleState))
+                    {
+                        var t = idleState.AddTransition(armedCombatIdleState);
+                        t.hasExitTime = false;
+                        t.duration = 0.12f;
+                        t.AddCondition(AnimatorConditionMode.IfNot, 0f, "InSafe");
+                        t.AddCondition(AnimatorConditionMode.If, 0f, "HasWeapon");
+                    }
+                    if (!HasTransitionTo(armedCombatIdleState, idleState))
+                    {
+                        var t = armedCombatIdleState.AddTransition(idleState);
+                        t.hasExitTime = false;
+                        t.duration = 0.12f;
+                        t.AddCondition(AnimatorConditionMode.If, 0f, "InSafe");
+                    }
+                }
+
+                if (runState != null)
+                {
+                    foreach (var t in runState.transitions)
+                    {
+                        if (combatIdleState != null && t.destinationState == combatIdleState && !HasCondition(t, "HasWeapon"))
+                        {
+                            t.AddCondition(AnimatorConditionMode.IfNot, 0f, "HasWeapon");
+                        }
+                    }
+
+                    if (!HasTransitionTo(runState, armedCombatIdleState))
+                    {
+                        var t = runState.AddTransition(armedCombatIdleState);
+                        t.hasExitTime = false;
+                        t.duration = 0.12f;
+                        t.AddCondition(AnimatorConditionMode.IfNot, 0f, "InSafe");
+                        t.AddCondition(AnimatorConditionMode.Less, 0.25f, "Speed");
+                        t.AddCondition(AnimatorConditionMode.If, 0f, "HasWeapon");
+                    }
+                    if (!HasTransitionTo(armedCombatIdleState, runState))
+                    {
+                        var t = armedCombatIdleState.AddTransition(runState);
                         t.hasExitTime = false;
                         t.duration = 0.10f;
                         t.AddCondition(AnimatorConditionMode.IfNot, 0f, "InSafe");
