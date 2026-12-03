@@ -188,6 +188,7 @@ namespace Survival2D.Core
             ReplacePlazaBenchesWithTripoModel();
             ReplaceWallsWithMuroBaixo();
             OrganizeVillageHouses();
+            ApplyRoadBrickTextureAndHousePaths();
             BuildVillageLake();
             EnsureRuntimeGrassNearTrees();
             ShrinkAmbientParticles();
@@ -842,6 +843,101 @@ namespace Survival2D.Core
             }
         }
 
+        private void ApplyRoadBrickTextureAndHousePaths()
+        {
+            Texture2D roadTex = Resources.Load<Texture2D>("Textures/RoadBrickReclaimed");
+            if (roadTex == null) return;
+            roadTex.wrapMode = TextureWrapMode.Repeat;
+
+            Material CreateRoadMat(string matName, float width, float length)
+            {
+                Material mat = comicToonShader != null
+                    ? new Material(comicToonShader)
+                    : new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                mat.name = matName;
+                mat.SetTexture(BaseMapId, roadTex);
+                mat.mainTexture = roadTex;
+
+                Vector2 tile = new Vector2(
+                    Mathf.Max(1f, Mathf.Round(width * 0.45f)),
+                    Mathf.Max(1f, Mathf.Round(length * 0.45f))
+                );
+                mat.SetTextureScale(BaseMapId, tile);
+                mat.mainTextureScale = tile;
+                mat.SetColor(BaseColorId, new Color(1.12f, 1.08f, 1.04f, 1f));
+
+                if (comicToonShader != null)
+                {
+                    mat.SetColor(ShadowColorId, new Color(0.42f, 0.44f, 0.58f, 1f));
+                    mat.SetFloat(RampThresholdId, 0.36f);
+                    mat.SetFloat(RampSmoothId, 0.025f);
+                    mat.SetFloat(SpecStrengthId, 0.14f);
+                    mat.SetFloat(ColorLiftId, 0.06f);
+                    mat.SetFloat(SaturationId, 1.48f);
+                    mat.SetFloat(OutlineWidthId, 0f);
+                    mat.SetShaderPassEnabled("SRPDefaultUnlit", false);
+                }
+                return mat;
+            }
+
+            // 1. Update the 4 main avenues with the new brick texture
+            string[] mainRoads = { "StonePath_North", "StonePath_South", "StonePath_East", "StonePath_West" };
+            for (int i = 0; i < mainRoads.Length; i++)
+            {
+                var road = GameObject.Find(mainRoads[i]);
+                if (road == null) continue;
+                var rend = road.GetComponent<Renderer>();
+                if (rend == null) continue;
+                Vector3 ls = road.transform.lossyScale;
+                rend.sharedMaterial = CreateRoadMat(mainRoads[i] + "_Brick", ls.x, ls.y);
+                rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            // 2. Build connecting brick paths from the main avenues to every house
+            if (GameObject.Find("HousePaths_Root") != null) return;
+            var pathRoot = new GameObject("HousePaths_Root");
+
+            void CreatePathQuad(string name, Vector3 pos, float w, float l)
+            {
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                q.name = name;
+                q.transform.SetParent(pathRoot.transform, false);
+                q.transform.position = pos;
+                q.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                q.transform.localScale = new Vector3(w, l, 1f);
+                var col = q.GetComponent<Collider>();
+                if (col != null) Destroy(col);
+                var r = q.GetComponent<Renderer>();
+                if (r != null)
+                {
+                    r.sharedMaterial = CreateRoadMat(name + "_Mat", w, l);
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.receiveShadows = true;
+                }
+            }
+
+            // North side street connecting StonePath_North to NW_1, NW_2, and NE_1
+            CreatePathQuad("HousePath_North_West", new Vector3(-11.25f, 0.014f,  13.8f), 16.5f, 2.8f);
+            CreatePathQuad("HousePath_North_East", new Vector3(  7.75f, 0.014f,  13.8f),  9.5f, 2.8f);
+            CreatePathQuad("HouseSpur_NW_2",       new Vector3(-18.50f, 0.015f,  15.3f),  2.6f, 2.2f);
+            CreatePathQuad("HouseSpur_NW_1",       new Vector3(-10.50f, 0.015f,  15.3f),  2.6f, 2.2f);
+            CreatePathQuad("HouseSpur_NE_1",       new Vector3( 10.50f, 0.015f,  15.3f),  2.6f, 2.2f);
+
+            // South side street connecting StonePath_South to SW_1, SE_1, and SE_2
+            CreatePathQuad("HousePath_South_West", new Vector3( -7.75f, 0.014f, -13.8f),  9.5f, 2.8f);
+            CreatePathQuad("HousePath_South_East", new Vector3( 11.25f, 0.014f, -13.8f), 16.5f, 2.8f);
+            CreatePathQuad("HouseSpur_SW_1",       new Vector3(-10.50f, 0.015f, -15.3f),  2.6f, 2.2f);
+            CreatePathQuad("HouseSpur_SE_1",       new Vector3( 10.50f, 0.015f, -15.3f),  2.6f, 2.2f);
+            CreatePathQuad("HouseSpur_SE_2",       new Vector3( 18.50f, 0.015f, -15.3f),  2.6f, 2.2f);
+        }
+
+        private static bool IsOverlappingHousePath(float x, float z)
+        {
+            if (Mathf.Abs(z - 13.8f) < 1.9f && (x >= -19.8f && x <= 12.8f)) return true;
+            if (Mathf.Abs(z + 13.8f) < 1.9f && (x >= -12.8f && x <= 19.8f)) return true;
+            return false;
+        }
+
         private static readonly Vector3 VillageLakePos = new Vector3(20.5f, 0f, 11.5f);
 
         private void BuildVillageLake()
@@ -1047,16 +1143,16 @@ namespace Survival2D.Core
                     // Skip any tile whose footprint would overlap the 20.6x20.6 plaza floor (+-10.30f)
                     if (ax - halfInner < 10.32f && az - halfInner < 10.32f) continue;
 
-                    // Keep the center of the NE lake water clear of grass blades
+                    // Keep the center of the NE lake water and connecting house paths clear of grass blades
                     float dxLake = ax - VillageLakePos.x;
                     float dzLake = az - VillageLakePos.z;
-                    if (dxLake * dxLake + dzLake * dzLake > 11.5f)
+                    if (dxLake * dxLake + dzLake * dzLake > 11.5f && !IsOverlappingHousePath(ax, az))
                     {
                         SpawnGrassTile(ax, az, innerTileWidth, 0.010f);
                     }
-                    SpawnGrassTile(-ax,  az, innerTileWidth, 0.010f);
-                    SpawnGrassTile( ax, -az, innerTileWidth, 0.010f);
-                    SpawnGrassTile(-ax, -az, innerTileWidth, 0.010f);
+                    if (!IsOverlappingHousePath(-ax, az)) SpawnGrassTile(-ax, az, innerTileWidth, 0.010f);
+                    if (!IsOverlappingHousePath(ax, -az)) SpawnGrassTile(ax, -az, innerTileWidth, 0.010f);
+                    if (!IsOverlappingHousePath(-ax, -az)) SpawnGrassTile(-ax, -az, innerTileWidth, 0.010f);
                 }
             }
 
