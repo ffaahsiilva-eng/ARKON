@@ -35,7 +35,33 @@ namespace Survival2D.NPC
             npcTitle = titleText;
             role = npcRole;
             greeting = greetText;
+            EnsureSolidCollider();
             BuildNameplate();
+        }
+
+        private void EnsureSolidCollider()
+        {
+            var existing = GetComponent<Collider>();
+            if (existing != null && !existing.isTrigger) return;
+
+            float maxTop = 2.0f;
+            float maxWidth = 1.2f;
+            var renderers = GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null) continue;
+                Bounds b = renderers[i].bounds;
+                float top = b.max.y - transform.position.y;
+                if (top > maxTop) maxTop = top;
+                float w = Mathf.Max(b.size.x, b.size.z);
+                if (w > maxWidth) maxWidth = w;
+            }
+
+            var cap = gameObject.AddComponent<CapsuleCollider>();
+            cap.isTrigger = false;
+            cap.height = Mathf.Max(2.0f, maxTop);
+            cap.radius = Mathf.Clamp(maxWidth * 0.32f, 0.48f, 0.75f);
+            cap.center = new Vector3(0f, cap.height * 0.5f, 0f);
         }
 
         private float GetNameplateLocalHeight()
