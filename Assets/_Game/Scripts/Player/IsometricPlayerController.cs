@@ -254,7 +254,7 @@ namespace Survival2D.Player
                 (heroAnimator.GetCurrentAnimatorStateInfo(0).IsName("UnarmedAttack") ||
                  heroAnimator.GetNextAnimatorStateInfo(0).IsName("UnarmedAttack"));
 
-            if (attackMoveLockTimer > 0f || isPlayingAttackAnim)
+            if (moveInput.sqrMagnitude <= 0.01f && (attackMoveLockTimer > 0f || isPlayingAttackAnim))
             {
                 rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
                 return;
@@ -352,6 +352,7 @@ namespace Survival2D.Player
 
         public void LockMovementForAttack(float duration = 0.36f)
         {
+            if (moveInput.sqrMagnitude > 0.01f) return;
             attackMoveLockTimer = Mathf.Max(attackMoveLockTimer, duration);
             if (rb != null)
             {
@@ -389,10 +390,11 @@ namespace Survival2D.Player
             {
                 heroAnimator.ResetTrigger(AttackHash);
                 heroAnimator.ResetTrigger(UnarmedAttackHash);
+                heroAnimator.SetFloat(SpeedHash, moveSpeed);
                 if (inAttackState)
                 {
-                    if (heroAnimator.HasState(0, RunStateHash)) heroAnimator.CrossFadeInFixedTime(RunStateHash, 0.05f, 0);
-                    else if (heroAnimator.HasState(0, IdleStateHash)) heroAnimator.CrossFadeInFixedTime(IdleStateHash, 0.05f, 0);
+                    if (heroAnimator.HasState(0, RunStateHash)) heroAnimator.CrossFadeInFixedTime(RunStateHash, 0.02f, 0);
+                    else if (heroAnimator.HasState(0, IdleStateHash)) heroAnimator.CrossFadeInFixedTime(IdleStateHash, 0.02f, 0);
                 }
             }
         }

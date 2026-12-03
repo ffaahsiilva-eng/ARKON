@@ -747,7 +747,9 @@ namespace Survival2D.Core
 
                 var oldRend = wall.GetComponent<Renderer>();
                 Bounds wb = oldRend != null ? oldRend.bounds : new Bounds(wall.position, wall.lossyScale);
-                if (oldRend != null) oldRend.enabled = false;
+                if (oldRend != null) Destroy(oldRend);
+                var oldMf = wall.GetComponent<MeshFilter>();
+                if (oldMf != null) Destroy(oldMf);
 
                 bool worldAlongX = wb.size.x >= wb.size.z;
                 float worldLen = Mathf.Max(wb.size.x, wb.size.z);
