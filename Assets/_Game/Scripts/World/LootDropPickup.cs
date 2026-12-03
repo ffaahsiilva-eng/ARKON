@@ -1,10 +1,11 @@
 using UnityEngine;
+using UnityEngine.UI;
 using Survival2D.Inventory;
 
 namespace Survival2D.World
 {
     /// <summary>
-    /// Collectible world-space Zen coin / loot orb dropped by defeated monsters.
+    /// Collectible world-space BetaCoin / loot orb dropped by defeated monsters.
     /// Magnetizes smoothly toward the player when within pickup range.
     /// </summary>
     public class LootDropPickup : MonoBehaviour
@@ -12,6 +13,9 @@ namespace Survival2D.World
         private long zenAmount;
         private string itemDropId;
         private Transform player;
+        private Transform labelAnchor;
+        private Canvas labelCanvas;
+        private Camera mainCamera;
         private float elapsed;
         private float startY;
         private Vector3 dropStartPos;
@@ -50,9 +54,9 @@ namespace Survival2D.World
             if (Physics.Raycast(worldPos + Vector3.up * 4f, Vector3.down, out RaycastHit hit, 12f, ~0, QueryTriggerInteraction.Ignore))
                 groundY = hit.point.y;
 
-            Vector3 startPos = new Vector3(worldPos.x, groundY + 0.9f, worldPos.z);
-            Vector2 offset = Random.insideUnitCircle.normalized * Random.Range(0.55f, 1.05f);
-            Vector3 endPos = new Vector3(worldPos.x + offset.x, groundY + 0.34f, worldPos.z + offset.y);
+            Vector3 startPos = new Vector3(worldPos.x, groundY + 1.25f, worldPos.z);
+            Vector2 offset = Random.insideUnitCircle.normalized * Random.Range(0.55f, 1.10f);
+            Vector3 endPos = new Vector3(worldPos.x + offset.x, groundY + 0.78f, worldPos.z + offset.y);
 
             go.transform.position = startPos;
             go.transform.localScale = Vector3.one;
@@ -94,6 +98,49 @@ namespace Survival2D.World
             pickup.dropStartPos = startPos;
             pickup.dropEndPos = endPos;
             pickup.hasDropArc = true;
+            pickup.BuildYellowOverheadLabel($"{amount} BetaCoin");
+        }
+
+        private void BuildYellowOverheadLabel(string text)
+        {
+            var anchor = new GameObject("BetaCoinLabelAnchor");
+            labelAnchor = anchor.transform;
+            labelAnchor.position = transform.position + new Vector3(0f, 0.42f, 0f);
+
+            var canvasGo = new GameObject("LabelCanvas");
+            canvasGo.transform.SetParent(labelAnchor, false);
+            canvasGo.transform.localPosition = Vector3.zero;
+            canvasGo.transform.localScale = Vector3.one * 0.0068f;
+
+            labelCanvas = canvasGo.AddComponent<Canvas>();
+            labelCanvas.renderMode = RenderMode.WorldSpace;
+            labelCanvas.sortingOrder = 26;
+
+            var rt = canvasGo.GetComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(360f, 64f);
+
+            var txtGo = new GameObject("Text");
+            txtGo.transform.SetParent(canvasGo.transform, false);
+            var txtRt = txtGo.AddComponent<RectTransform>();
+            txtRt.anchorMin = Vector2.zero;
+            txtRt.anchorMax = Vector2.one;
+            txtRt.offsetMin = Vector2.zero;
+            txtRt.offsetMax = Vector2.zero;
+
+            var t = txtGo.AddComponent<Text>();
+            t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            t.text = text;
+            t.fontSize = 30;
+            t.fontStyle = FontStyle.Bold;
+            t.alignment = TextAnchor.MiddleCenter;
+            t.color = new Color(1f, 0.88f, 0.16f, 1f);
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.raycastTarget = false;
+
+            var outl = txtGo.AddComponent<Outline>();
+            outl.effectColor = new Color(0f, 0f, 0f, 0.98f);
+            outl.effectDistance = new Vector2(2f, -2f);
         }
 
         public static void SpawnElixir(Vector3 worldPos)
@@ -200,7 +247,7 @@ namespace Survival2D.World
                 playedLandVfx = true;
                 if (string.IsNullOrEmpty(itemDropId))
                 {
-                    BetaCoinDropVfxPool.SpawnAt(transform.position);
+                    BetaCoinDropVfxPool.SpawnAt(new Vector3(transform.position.x, startY - 0.78f, transform.position.z));
                 }
             }
 
@@ -236,6 +283,24 @@ namespace Survival2D.World
             Vector3 p = transform.position;
             p.y = startY + Mathf.Sin(elapsed * 3.5f) * 0.07f;
             transform.position = p;
+        }
+
+        private void LateUpdate()
+        {
+            if (labelAnchor == null) return;
+            if (mainCamera == null) mainCamera = Camera.main;
+            if (labelCanvas != null && labelCanvas.worldCamera == null && mainCamera != null)
+                labelCanvas.worldCamera = mainCamera;
+
+            Vector3 camPull = mainCamera != null ? -mainCamera.transform.forward * 0.12f : Vector3.zero;
+            labelAnchor.position = transform.position + new Vector3(0f, 0.45f, 0f) + camPull;
+            if (mainCamera != null)
+                labelAnchor.rotation = mainCamera.transform.rotation;
+        }
+
+        private void OnDestroy()
+        {
+            if (labelAnchor != null) Destroy(labelAnchor.gameObject);
         }
     }
 }
