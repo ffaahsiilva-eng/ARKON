@@ -169,6 +169,8 @@ namespace Survival2D.Core
             if (player != null)
             {
                 playerTransform = player.transform;
+                int pLayer = LayerMask.NameToLayer("Player");
+                player.layer = pLayer >= 0 ? pLayer : CharacterOcclusionSilhouette.PlayerLayerIndex;
                 EnsureRoundShadow(playerTransform, "PlayerRoundShadow", 1.65f, ref playerShadow);
                 EnsurePlayerGroundCircle();
                 foreach (var occ in player.GetComponentsInChildren<CharacterOcclusionSilhouette>(true))
@@ -1311,6 +1313,8 @@ namespace Survival2D.Core
                 if (e == null) continue;
                 if (stylizedObjects.Contains(e.gameObject)) continue;
 
+                int eLayer = LayerMask.NameToLayer("Enemy");
+                e.gameObject.layer = eLayer >= 0 ? eLayer : CharacterOcclusionSilhouette.EnemyLayerIndex;
                 StylizeHierarchy(e.gameObject, colorTint: new Color(1.14f, 1.04f, 1.08f, 1f), saturation: 1.62f, outlineWidth: 0.032f, rampSmooth: 0.030f);
                 EnableCharacterOcclusionStencil(e.gameObject);
                 Transform dummy = null;
