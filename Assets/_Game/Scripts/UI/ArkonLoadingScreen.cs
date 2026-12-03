@@ -15,11 +15,13 @@ namespace Survival2D.UI
     public class ArkonLoadingScreen : MonoBehaviour
     {
         private const string ResourcePath = "UI/ArkonLoadingScreen";
+        private const string LogoResourcePath = "UI/ArkonTitleLogo";
         private const float LoadDuration = 2.0f;
         private const float FadeOutDuration = 0.45f;
 
         private CanvasGroup rootGroup;
         private RectTransform bgRect;
+        private RectTransform logoRect;
         private RectTransform shimmerRect;
         private Image progressFill;
         private Text loadingLabel;
@@ -122,6 +124,28 @@ namespace Survival2D.UI
             bottomGrad.rectTransform.offsetMin = Vector2.zero;
             bottomGrad.rectTransform.offsetMax = Vector2.zero;
             bottomGrad.raycastTarget = false;
+
+            // 3b. Centered ARKON Title Logo in front of background
+            Texture2D logoTex = Resources.Load<Texture2D>(LogoResourcePath);
+            if (logoTex != null)
+            {
+                var logoGo = new GameObject("ArkonTitleLogo");
+                logoGo.transform.SetParent(transform, false);
+                var logoImg = logoGo.AddComponent<RawImage>();
+                logoImg.texture = logoTex;
+                logoImg.color = Color.white;
+                logoImg.raycastTarget = false;
+
+                logoRect = logoImg.rectTransform;
+                logoRect.anchorMin = new Vector2(0.5f, 0.5f);
+                logoRect.anchorMax = new Vector2(0.5f, 0.5f);
+                logoRect.pivot = new Vector2(0.5f, 0.5f);
+                logoRect.anchoredPosition = Vector2.zero;
+
+                float logoWidth = 860f;
+                float logoHeight = logoWidth * ((float)logoTex.height / Mathf.Max(1, logoTex.width));
+                logoRect.sizeDelta = new Vector2(logoWidth, logoHeight);
+            }
 
             // 4. Floating fire embers overlay
             CreateEmbers(28);
@@ -231,6 +255,11 @@ namespace Survival2D.UI
             float t = Time.unscaledTime;
 
             // Keep background static (no Ken Burns zoom or pan) while keeping rising embers below
+            if (logoRect != null)
+            {
+                float logoZoom = 1.0f + (0.5f - 0.5f * Mathf.Cos(t * 0.45f)) * 0.055f;
+                logoRect.localScale = Vector3.one * logoZoom;
+            }
 
             // Animate rising fire embers
             for (int i = 0; i < embers.Count; i++)
