@@ -54,6 +54,7 @@ namespace Survival2D.Player
         private bool isDashing;
         private bool isSprinting;
         private bool isDead;
+        private AudioSource safeFootstepSource;
         private float dashTimer;
         private float dashCooldownTimer;
         private float attackFacingLockTimer;
@@ -83,6 +84,17 @@ namespace Survival2D.Player
             heroAnim = GetComponentInChildren<MonsterProceduralAnimator>();
             segAnim = GetComponentInChildren<SegmentedCharacterAnimator>();
             RefreshHeroVisualRefs();
+
+            AudioClip footstepClip = Resources.Load<AudioClip>("Audio/SafeFootsteps");
+            if (footstepClip != null)
+            {
+                safeFootstepSource = gameObject.AddComponent<AudioSource>();
+                safeFootstepSource.clip = footstepClip;
+                safeFootstepSource.loop = true;
+                safeFootstepSource.playOnAwake = false;
+                safeFootstepSource.spatialBlend = 0f;
+                safeFootstepSource.volume = 0.72f;
+            }
         }
 
         private void RefreshHeroVisualRefs()
@@ -149,6 +161,8 @@ namespace Survival2D.Player
                 float horizSpeed = (attackMoveLockTimer > 0f || isBlocking) ? 0f : new Vector2(v.x, v.z).magnitude;
                 heroAnimator.SetFloat(SpeedHash, horizSpeed, (attackMoveLockTimer > 0f || isBlocking) ? 0.01f : 0.08f, Time.deltaTime);
 
+                UpdateSafeFootsteps(inSafe && horizSpeed > 0.25f && !isDashing && !isBlocking && Time.timeScale > 0f);
+
                 if (inSafe && horizSpeed > 0.25f && !isDashing && heroAnimator.HasState(0, SafeWalkStateHash))
                 {
                     var cur = heroAnimator.GetCurrentAnimatorStateInfo(0);
@@ -211,6 +225,7 @@ namespace Survival2D.Player
                 rb.linearVelocity = Vector3.zero;
             }
             if (dashTrail != null) dashTrail.emitting = false;
+            UpdateSafeFootsteps(false);
 
             PlayGameOverAudio();
             StartCoroutine(DeathGameOverRoutine());
@@ -228,6 +243,19 @@ namespace Survival2D.Player
             src.volume = 1f;
             src.Play();
             Destroy(audioGo, clip.length + 0.1f);
+        }
+
+        private void UpdateSafeFootsteps(bool shouldPlay)
+        {
+            if (safeFootstepSource == null) return;
+            if (shouldPlay)
+            {
+                if (!safeFootstepSource.isPlaying) safeFootstepSource.Play();
+            }
+            else if (safeFootstepSource.isPlaying)
+            {
+                safeFootstepSource.Pause();
+            }
         }
 
         private System.Collections.IEnumerator DeathGameOverRoutine()
