@@ -231,10 +231,10 @@ namespace Survival2D.NPC
             trackerRoot = new GameObject("QuestTracker");
             trackerRoot.transform.SetParent(transform, false);
             var rt = trackerRoot.AddComponent<RectTransform>();
-            rt.anchorMin = new Vector2(1f, 1f);
-            rt.anchorMax = new Vector2(1f, 1f);
-            rt.pivot = new Vector2(1f, 1f);
-            rt.anchoredPosition = new Vector2(-18f, -18f);
+            rt.anchorMin = new Vector2(1f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(1f, 0f);
+            rt.anchoredPosition = new Vector2(-18f, 175f);
 
             Texture2D frameTex = Resources.Load<Texture2D>("UI/ArkonQuestTrackerBg");
             float width = 390f;
