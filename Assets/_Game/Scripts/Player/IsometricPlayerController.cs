@@ -41,6 +41,7 @@ namespace Survival2D.Player
         private static readonly int AttackHash = Animator.StringToHash("Attack");
         private static readonly int UnarmedAttackHash = Animator.StringToHash("UnarmedAttack");
         private static readonly int RunStateHash = Animator.StringToHash("Run");
+        private static readonly int SafeWalkStateHash = Animator.StringToHash("SafeWalk");
         private static readonly int IdleStateHash = Animator.StringToHash("Idle");
         private static readonly int DashHash = Animator.StringToHash("Dash");
         private static readonly int HitHash = Animator.StringToHash("Hit");
@@ -144,6 +145,16 @@ namespace Survival2D.Player
                 Vector3 v = rb.linearVelocity;
                 float horizSpeed = attackMoveLockTimer > 0f ? 0f : new Vector2(v.x, v.z).magnitude;
                 heroAnimator.SetFloat(SpeedHash, horizSpeed, attackMoveLockTimer > 0f ? 0.01f : 0.08f, Time.deltaTime);
+
+                if (inSafe && horizSpeed > 0.25f && !isDashing && heroAnimator.HasState(0, SafeWalkStateHash))
+                {
+                    var cur = heroAnimator.GetCurrentAnimatorStateInfo(0);
+                    var nxt = heroAnimator.GetNextAnimatorStateInfo(0);
+                    if (!cur.IsName("SafeWalk") && !nxt.IsName("SafeWalk"))
+                    {
+                        heroAnimator.CrossFadeInFixedTime(SafeWalkStateHash, 0.10f, 0);
+                    }
+                }
             }
 
             if (hitFlashTimer > 0f)
@@ -393,7 +404,9 @@ namespace Survival2D.Player
                 heroAnimator.SetFloat(SpeedHash, moveSpeed);
                 if (inAttackState)
                 {
-                    if (heroAnimator.HasState(0, RunStateHash)) heroAnimator.CrossFadeInFixedTime(RunStateHash, 0.02f, 0);
+                    bool inSafe = SafeZone.IsInsideSafePlaza(transform.position, -0.15f);
+                    int targetHash = inSafe && heroAnimator.HasState(0, SafeWalkStateHash) ? SafeWalkStateHash : RunStateHash;
+                    if (heroAnimator.HasState(0, targetHash)) heroAnimator.CrossFadeInFixedTime(targetHash, 0.02f, 0);
                     else if (heroAnimator.HasState(0, IdleStateHash)) heroAnimator.CrossFadeInFixedTime(IdleStateHash, 0.02f, 0);
                 }
             }
