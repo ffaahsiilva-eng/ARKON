@@ -42,6 +42,8 @@ namespace Survival2D.Weapons
         private float slashCooldownTimer;
         private float thrustCooldownTimer;
         private float blockTapTimer;
+        private float rapidClickTimer;
+        private float lastClickTime = -10f;
         private bool swingFlip;
         private Coroutine vfxRoutine;
 
@@ -112,17 +114,32 @@ namespace Survival2D.Weapons
             slashCooldownTimer = Mathf.Max(0f, slashCooldownTimer - Time.deltaTime);
             thrustCooldownTimer = Mathf.Max(0f, thrustCooldownTimer - Time.deltaTime);
             blockTapTimer = Mathf.Max(0f, blockTapTimer - Time.deltaTime);
+            rapidClickTimer = Mathf.Max(0f, rapidClickTimer - Time.deltaTime);
 
             if (Time.timeScale <= 0f || SafeZone.IsInsideSafePlaza(transform.position, -0.15f))
             {
+                if (heroAnimator != null) heroAnimator.speed = 1f;
                 SetBlockingState(false);
                 return;
             }
 
-            bool leftPressed = Mouse.current != null && Mouse.current.leftButton.isPressed;
-            if (!leftPressed && Keyboard.current != null)
+            bool leftJustPressed = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+            bool leftHeld = Mouse.current != null && Mouse.current.leftButton.isPressed;
+            if (Keyboard.current != null)
             {
-                leftPressed = Keyboard.current.jKey.isPressed || Keyboard.current.zKey.isPressed;
+                if (!leftJustPressed)
+                    leftJustPressed = Keyboard.current.jKey.wasPressedThisFrame || Keyboard.current.zKey.wasPressedThisFrame;
+                if (!leftHeld)
+                    leftHeld = Keyboard.current.jKey.isPressed || Keyboard.current.zKey.isPressed;
+            }
+
+            if (leftJustPressed)
+            {
+                if (Time.time - lastClickTime <= 0.48f)
+                {
+                    rapidClickTimer = 0.55f;
+                }
+                lastClickTime = Time.time;
             }
 
             bool rightPressed = Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;
@@ -160,26 +177,36 @@ namespace Survival2D.Weapons
             }
 
             bool isAttackAnimBusy = false;
+            bool isRapidMode = rapidClickTimer > 0f;
             if (heroAnimator != null)
             {
                 var cur = heroAnimator.GetCurrentAnimatorStateInfo(0);
                 var nxt = heroAnimator.GetNextAnimatorStateInfo(0);
-                isAttackAnimBusy = (cur.IsName("SlashAttack") && cur.normalizedTime < 0.95f)
+                bool inSlashOrUnarmed = cur.IsName("SlashAttack") || nxt.IsName("SlashAttack")
+                                     || cur.IsName("UnarmedAttack") || nxt.IsName("UnarmedAttack");
+
+                heroAnimator.speed = (isRapidMode && inSlashOrUnarmed) ? 1.65f : 1f;
+
+                float completeThreshold = (isRapidMode && leftJustPressed) ? 0.45f : 0.95f;
+                isAttackAnimBusy = (cur.IsName("SlashAttack") && cur.normalizedTime < completeThreshold)
                                 || nxt.IsName("SlashAttack")
-                                || (cur.IsName("UnarmedAttack") && cur.normalizedTime < 0.95f)
+                                || (cur.IsName("UnarmedAttack") && cur.normalizedTime < completeThreshold)
                                 || nxt.IsName("UnarmedAttack");
             }
 
+            bool canTriggerByRapidClick = isRapidMode && leftJustPressed;
+            bool wantAttack = leftJustPressed || leftHeld;
+
             if (!ArkonInventoryWindow.IsSwordEquipped)
             {
-                if (leftPressed && slashCooldownTimer <= 0f && !isAttackAnimBusy && !(playerHealth != null && playerHealth.IsBlocking))
+                if (wantAttack && (slashCooldownTimer <= 0f || canTriggerByRapidClick) && !isAttackAnimBusy && !(playerHealth != null && playerHealth.IsBlocking))
                 {
                     PerformUnarmedAttack();
                 }
                 return;
             }
 
-            if (leftPressed && slashCooldownTimer <= 0f && !isAttackAnimBusy && !(playerHealth != null && playerHealth.IsBlocking))
+            if (wantAttack && (slashCooldownTimer <= 0f || canTriggerByRapidClick) && !isAttackAnimBusy && !(playerHealth != null && playerHealth.IsBlocking))
             {
                 PerformSlash();
             }
