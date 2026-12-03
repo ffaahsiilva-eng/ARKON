@@ -203,14 +203,14 @@ namespace Survival2D.Player
             Transform backAnchor = chest != null ? chest : spine;
             if (backAnchor == null) return;
 
-            Vector3 backBladeDir = (-pUp * 0.82f - pRight * 0.52f - pFwd * 0.18f).normalized;
+            Vector3 backBladeDir = (pUp * 0.82f + pRight * 0.52f - pFwd * 0.15f).normalized;
             Vector3 currentWorldDir = swordPivot.TransformDirection(localBladeDir).normalized;
             if (currentWorldDir.sqrMagnitude > 0.001f)
             {
                 swordPivot.rotation = Quaternion.FromToRotation(currentWorldDir, backBladeDir) * swordPivot.rotation;
             }
 
-            Vector3 hiltBackPos = backAnchor.position - pFwd * 0.18f + pUp * 0.18f + pRight * 0.14f;
+            Vector3 hiltBackPos = backAnchor.position - pFwd * 0.18f - pUp * 0.22f - pRight * 0.14f;
             swordPivot.position = hiltBackPos - swordPivot.TransformVector(localGripInPivot);
         }
 
