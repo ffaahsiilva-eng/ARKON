@@ -304,10 +304,10 @@ Shader "Survival2D/ComicToonURP"
 
                 // Translucent ghosted silhouette + crisp fresnel rim contrast so characters clearly read behind trees, houses, and walls
                 half fresnel = pow(1.0 - saturate(dot(normalWS, viewDirWS)), 1.6);
-                half3 baseGhost = lerp(texColor.rgb * _BaseColor.rgb * 0.40, half3(0.38, 0.72, 1.0), 0.68);
-                half3 rimGlow = half3(0.65, 0.92, 1.0) * fresnel;
+                half3 baseGhost = lerp(texColor.rgb * _BaseColor.rgb * 0.35, half3(0.32, 0.78, 1.0), 0.78);
+                half3 rimGlow = half3(0.65, 0.94, 1.0) * fresnel;
                 half3 color = baseGhost + rimGlow * 0.95;
-                half alpha = saturate(0.42 + fresnel * 0.46);
+                half alpha = saturate(0.58 + fresnel * 0.36);
                 return half4(color, alpha);
             }
             ENDHLSL

@@ -15,7 +15,7 @@ namespace Survival2D.Core
         [System.Serializable]
         public class Settings
         {
-            public RenderPassEvent passEvent = RenderPassEvent.AfterRenderingOpaques;
+            public RenderPassEvent passEvent = RenderPassEvent.AfterRenderingTransparents;
 
             [Header("Layer Filtering")]
             public LayerMask playerLayerMask = 1 << 6;
@@ -45,7 +45,9 @@ namespace Survival2D.Core
                 return;
             }
 
-            renderPass.renderPassEvent = settings.passEvent;
+            renderPass.renderPassEvent = settings.passEvent < RenderPassEvent.AfterRenderingTransparents
+                ? RenderPassEvent.AfterRenderingTransparents
+                : settings.passEvent;
             renderer.EnqueuePass(renderPass);
         }
 

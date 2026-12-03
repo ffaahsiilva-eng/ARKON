@@ -208,7 +208,7 @@ namespace Survival2D.Core
                 Transform t = allTransforms[i];
                 if (t == null) continue;
                 string n = t.name;
-                if (n.StartsWith("MedievalHouse") || n.StartsWith("BackdropHouse") || n.Contains("CartoonHouse"))
+                if (n.StartsWith("MedievalHouse") || n.StartsWith("OuterHouse") || n.StartsWith("BackdropHouse") || n.Contains("CartoonHouse"))
                 {
                     StylizeHierarchy(t.gameObject, colorTint: new Color(1.24f, 1.12f, 0.96f, 1f), saturation: 1.68f, outlineWidth: 0.028f, rampSmooth: 0.022f);
                 }
@@ -1510,6 +1510,10 @@ namespace Survival2D.Core
             {
                 Renderer r = renderers[i];
                 if (r == null) continue;
+                if (!r.gameObject.name.Contains("RoundShadow"))
+                {
+                    r.gameObject.layer = root.layer;
+                }
                 var mats = r.sharedMaterials;
                 for (int m = 0; m < mats.Length; m++)
                 {
