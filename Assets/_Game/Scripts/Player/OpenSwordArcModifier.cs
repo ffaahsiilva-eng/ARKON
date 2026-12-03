@@ -140,6 +140,14 @@ namespace Survival2D.Player
             Vector3 pUp = playerRoot.up;
             Vector3 pFwd = playerRoot.forward;
 
+            if (Survival2D.Core.SafeZone.IsInsideSafePlaza(playerRoot.position, -0.15f))
+            {
+                slashTimer = 0f;
+                thrustTimer = 0f;
+                SheatheSwordOnBack(pRight, pUp, pFwd);
+                return;
+            }
+
             if (slashTimer > 0f)
             {
                 slashTimer -= Time.deltaTime;
@@ -234,6 +242,23 @@ namespace Survival2D.Player
                 Vector3 guardBladeDir = (pFwd * 0.88f + pUp * 0.42f + pRight * 0.20f).normalized;
                 AimSwordBlade(guardBladeDir);
             }
+        }
+
+        private void SheatheSwordOnBack(Vector3 pRight, Vector3 pUp, Vector3 pFwd)
+        {
+            if (swordPivot == null) return;
+            Transform backAnchor = chest != null ? chest : spine;
+            if (backAnchor == null) return;
+
+            Vector3 backBladeDir = (-pUp * 0.82f - pRight * 0.52f - pFwd * 0.18f).normalized;
+            Vector3 currentWorldDir = swordPivot.TransformDirection(localBladeDir).normalized;
+            if (currentWorldDir.sqrMagnitude > 0.001f)
+            {
+                swordPivot.rotation = Quaternion.FromToRotation(currentWorldDir, backBladeDir) * swordPivot.rotation;
+            }
+
+            Vector3 hiltBackPos = backAnchor.position - pFwd * 0.18f + pUp * 0.18f + pRight * 0.14f;
+            swordPivot.position = hiltBackPos - swordPivot.TransformVector(localGripInPivot);
         }
 
         private void AimSwordBlade(Vector3 desiredWorldDir)
