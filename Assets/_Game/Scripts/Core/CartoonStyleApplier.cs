@@ -184,8 +184,8 @@ namespace Survival2D.Core
             ReplaceBraziersWithLampPosts();
             ReplacePlazaCratesWithTripoModel();
             ReplacePlazaBenchesWithTripoModel();
+            ReplaceWallsWithMuroBaixo();
             OrganizeVillageHouses();
-            ApplyWallTexture();
             EnsureRuntimeGrassNearTrees();
             ShrinkAmbientParticles();
 
@@ -705,6 +705,100 @@ namespace Survival2D.Core
             mat.mainTexture = tex;
             mat.color = tint;
             return mat;
+        }
+
+        private void ReplaceWallsWithMuroBaixo()
+        {
+            GameObject wallPrefab = Resources.Load<GameObject>("Models/MuroBaixo");
+            if (wallPrefab == null)
+            {
+                ApplyWallTexture();
+                return;
+            }
+
+            Bounds mb = MeasureBounds(wallPrefab);
+            float modelLen = Mathf.Max(0.1f, Mathf.Max(mb.size.x, mb.size.z));
+            float modelThick = Mathf.Max(0.05f, Mathf.Min(mb.size.x, mb.size.z));
+            float modelHeight = Mathf.Max(0.1f, mb.size.y);
+            bool modelAlongZ = mb.size.z >= mb.size.x;
+
+            var allTransforms = FindObjectsByType<Transform>();
+            var wallTargets = new List<Transform>();
+            for (int i = 0; i < allTransforms.Length; i++)
+            {
+                Transform t = allTransforms[i];
+                if (t == null) continue;
+                string n = t.name;
+                if (!n.StartsWith("CourtyardWall_") && !n.StartsWith("CastleWall_") && !n.StartsWith("Wall_")) continue;
+                if (n.Contains("_MuroVisual")) continue;
+                wallTargets.Add(t);
+            }
+
+            for (int i = 0; i < wallTargets.Count; i++)
+            {
+                Transform wall = wallTargets[i];
+                if (wall == null) continue;
+                string visualName = wall.name + "_MuroVisual";
+                if (wall.parent != null && wall.parent.Find(visualName) != null) continue;
+
+                var oldRend = wall.GetComponent<Renderer>();
+                Bounds wb = oldRend != null ? oldRend.bounds : new Bounds(wall.position, wall.lossyScale);
+                if (oldRend != null) oldRend.enabled = false;
+
+                bool worldAlongX = wb.size.x >= wb.size.z;
+                float worldLen = Mathf.Max(wb.size.x, wb.size.z);
+                float worldThick = Mathf.Max(0.55f, Mathf.Min(wb.size.x, wb.size.z));
+                float worldHeight = Mathf.Max(0.8f, wb.size.y);
+                float wallBottomY = wb.min.y;
+
+                var holder = new GameObject(visualName);
+                holder.transform.SetParent(wall.parent, false);
+                holder.transform.position = new Vector3(wb.center.x, wallBottomY, wb.center.z);
+                holder.transform.rotation = Quaternion.identity;
+                holder.transform.localScale = Vector3.one;
+
+                int segments = Mathf.Max(1, Mathf.RoundToInt(worldLen / 5.5f));
+                float segLen = worldLen / segments;
+                float scaleLen = segLen / modelLen;
+                float scaleThick = worldThick / modelThick;
+                float scaleH = worldHeight / modelHeight;
+
+                for (int s = 0; s < segments; s++)
+                {
+                    float offset = -worldLen * 0.5f + segLen * (s + 0.5f);
+                    GameObject seg = Instantiate(wallPrefab, holder.transform, false);
+                    seg.name = $"MuroSeg_{s}";
+
+                    bool rotate90 = (worldAlongX && modelAlongZ) || (!worldAlongX && !modelAlongZ);
+                    seg.transform.localRotation = rotate90 ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
+                    seg.transform.localScale = modelAlongZ
+                        ? new Vector3(scaleThick, scaleH, scaleLen)
+                        : new Vector3(scaleLen, scaleH, scaleThick);
+
+                    Vector3 centerOff = seg.transform.localRotation * new Vector3(
+                        -mb.center.x * seg.transform.localScale.x,
+                        0f,
+                        -mb.center.z * seg.transform.localScale.z
+                    );
+                    seg.transform.localPosition = new Vector3(
+                        (worldAlongX ? offset : 0f) + centerOff.x,
+                        -mb.min.y * scaleH,
+                        (worldAlongX ? 0f : offset) + centerOff.z
+                    );
+
+                    foreach (var col in seg.GetComponentsInChildren<Collider>(true)) Destroy(col);
+                    SimplifyHierarchyMeshes(seg, 40);
+                    StylizeHierarchy(seg, colorTint: new Color(1.32f, 1.26f, 1.20f, 1f), saturation: 1.75f, outlineWidth: 0.024f, rampSmooth: 0.020f);
+                    foreach (var r in seg.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (r == null) continue;
+                        foreach (var gm in r.sharedMaterials)
+                        {
+                            if (gm != null && gm.HasProperty(ColorLiftId)) gm.SetFloat(ColorLiftId, 0.08f);
+                        }
+                    }
+                }
+            }
         }
 
         private void OrganizeVillageHouses()
