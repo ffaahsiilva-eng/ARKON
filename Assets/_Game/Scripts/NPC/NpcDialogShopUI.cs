@@ -14,6 +14,7 @@ namespace Survival2D.NPC
         public static NpcDialogShopUI Instance { get; private set; }
 
         private GameObject panelRoot;
+        private GameObject rowanFirstDialogRoot;
         private Text headerText;
         private Text bodyText;
         private Transform actionsContainer;
@@ -44,7 +45,9 @@ namespace Survival2D.NPC
 
         private void Update()
         {
-            if (panelRoot != null && panelRoot.activeSelf && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            bool anyOpen = (panelRoot != null && panelRoot.activeSelf) ||
+                           (rowanFirstDialogRoot != null && rowanFirstDialogRoot.activeSelf);
+            if (anyOpen && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 Close();
             }
@@ -53,19 +56,33 @@ namespace Survival2D.NPC
         public void Show(NpcInteractable npc)
         {
             currentNpc = npc;
-            panelRoot.SetActive(true);
             RefreshContent();
         }
 
         public void Close()
         {
             if (panelRoot != null) panelRoot.SetActive(false);
+            if (rowanFirstDialogRoot != null) rowanFirstDialogRoot.SetActive(false);
             currentNpc = null;
         }
 
         private void RefreshContent()
         {
             if (currentNpc == null) return;
+
+            if (currentNpc.role == NpcRole.QuestGiver)
+            {
+                var firstQ = QuestManager.Instance != null ? QuestManager.Instance.GetCurrentOfferOrActiveQuest() : null;
+                if (firstQ != null && firstQ.questId == "pedra_clara_tetel_1" && firstQ.state == QuestState.Available && rowanFirstDialogRoot != null)
+                {
+                    panelRoot.SetActive(false);
+                    rowanFirstDialogRoot.SetActive(true);
+                    return;
+                }
+            }
+
+            if (rowanFirstDialogRoot != null) rowanFirstDialogRoot.SetActive(false);
+            panelRoot.SetActive(true);
 
             headerText.text = $"{currentNpc.npcName} — {currentNpc.npcTitle}";
             for (int i = actionsContainer.childCount - 1; i >= 0; i--)
@@ -251,6 +268,77 @@ namespace Survival2D.NPC
             cTxt.alignment = TextAnchor.MiddleCenter;
 
             panelRoot.SetActive(false);
+            BuildRowanFirstDialog();
+        }
+
+        private void BuildRowanFirstDialog()
+        {
+            Texture2D tex = Resources.Load<Texture2D>("UI/RowanQuestDialog1");
+            if (tex == null) return;
+
+            rowanFirstDialogRoot = new GameObject("RowanFirstDialogRoot");
+            rowanFirstDialogRoot.transform.SetParent(transform, false);
+            var rt = rowanFirstDialogRoot.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+
+            float width = 960f;
+            float height = width * ((float)tex.height / Mathf.Max(1, tex.width));
+            rt.sizeDelta = new Vector2(width, height);
+
+            var raw = rowanFirstDialogRoot.AddComponent<RawImage>();
+            raw.texture = tex;
+            raw.color = Color.white;
+
+            // Accept quest button hotspot ("Aceitar Missão: Ameaça nos Arredores")
+            CreateHotspotButton(
+                "AcceptQuestHotspot",
+                rowanFirstDialogRoot.transform,
+                new Vector2(0.20f, 0.08f),
+                new Vector2(0.82f, 0.20f),
+                () =>
+                {
+                    if (QuestManager.Instance != null)
+                        QuestManager.Instance.AcceptQuest("pedra_clara_tetel_1");
+                    RefreshContent();
+                }
+            );
+
+            // Close (X) button hotspot
+            CreateHotspotButton(
+                "CloseHotspot",
+                rowanFirstDialogRoot.transform,
+                new Vector2(0.87f, 0.78f),
+                new Vector2(0.93f, 0.87f),
+                Close
+            );
+
+            rowanFirstDialogRoot.SetActive(false);
+        }
+
+        private static void CreateHotspotButton(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, UnityEngine.Events.UnityAction onClick)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+
+            var img = go.AddComponent<Image>();
+            img.color = new Color(1f, 1f, 1f, 0.001f);
+
+            var btn = go.AddComponent<Button>();
+            btn.targetGraphic = img;
+            var colors = btn.colors;
+            colors.normalColor = new Color(1f, 1f, 1f, 0.001f);
+            colors.highlightedColor = new Color(1f, 0.88f, 0.45f, 0.14f);
+            colors.pressedColor = new Color(1f, 0.72f, 0.25f, 0.24f);
+            btn.colors = colors;
+            btn.onClick.AddListener(onClick);
         }
 
         private static Text CreateText(string name, Transform parent, Font font, int size, FontStyle style, Color col, Vector2 pos, Vector2 sizeDelta)
