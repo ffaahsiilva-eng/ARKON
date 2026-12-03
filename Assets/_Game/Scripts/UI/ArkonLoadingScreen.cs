@@ -197,31 +197,52 @@ namespace Survival2D.UI
             playButtonRect.anchorMin = new Vector2(0.5f, 0f);
             playButtonRect.anchorMax = new Vector2(0.5f, 0f);
             playButtonRect.pivot = new Vector2(0.5f, 0.5f);
-            playButtonRect.anchoredPosition = new Vector2(0f, 102f);
-            playButtonRect.sizeDelta = new Vector2(360f, 88f);
+            playButtonRect.anchoredPosition = new Vector2(0f, 108f);
             playButtonGroup = playButtonRoot.AddComponent<CanvasGroup>();
             playButtonGroup.alpha = 0f;
 
-            var btnBorder = CreateImage("Border", playButtonRoot.transform, new Color(0.95f, 0.72f, 0.24f, 1f));
-            StretchFull(btnBorder.rectTransform);
-
-            var btnBg = CreateImage("ButtonBg", btnBorder.rectTransform, new Color(0.56f, 0.10f, 0.10f, 1f));
-            StretchFull(btnBg.rectTransform, 5f);
-
+            Texture2D playBtnTex = Resources.Load<Texture2D>("UI/ArkonPlayButton");
             var btn = playButtonRoot.AddComponent<Button>();
-            btn.targetGraphic = btnBg;
-            var colors = btn.colors;
-            colors.normalColor = new Color(0.62f, 0.11f, 0.11f, 1f);
-            colors.highlightedColor = new Color(0.84f, 0.18f, 0.14f, 1f);
-            colors.pressedColor = new Color(0.42f, 0.07f, 0.07f, 1f);
-            btn.colors = colors;
-            btn.onClick.AddListener(OnPlayClicked);
+            if (playBtnTex != null)
+            {
+                float btnWidth = 450f;
+                float btnHeight = btnWidth * ((float)playBtnTex.height / Mathf.Max(1, playBtnTex.width));
+                playButtonRect.sizeDelta = new Vector2(btnWidth, btnHeight);
 
-            var btnLabel = CreateText("PlayText", btnBg.rectTransform, "PLAY", 38, FontStyle.Bold, new Color(1f, 0.93f, 0.70f, 1f));
-            StretchFull(btnLabel.rectTransform);
-            var outline = btnLabel.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0.15f, 0.04f, 0.02f, 0.95f);
-            outline.effectDistance = new Vector2(2f, -2f);
+                var playRaw = playButtonRoot.AddComponent<RawImage>();
+                playRaw.texture = playBtnTex;
+                playRaw.color = Color.white;
+                btn.targetGraphic = playRaw;
+
+                var colors = btn.colors;
+                colors.normalColor = Color.white;
+                colors.highlightedColor = new Color(1f, 0.95f, 0.85f, 1f);
+                colors.pressedColor = new Color(0.78f, 0.72f, 0.68f, 1f);
+                btn.colors = colors;
+            }
+            else
+            {
+                playButtonRect.sizeDelta = new Vector2(360f, 88f);
+                var btnBorder = CreateImage("Border", playButtonRoot.transform, new Color(0.95f, 0.72f, 0.24f, 1f));
+                StretchFull(btnBorder.rectTransform);
+
+                var btnBg = CreateImage("ButtonBg", btnBorder.rectTransform, new Color(0.56f, 0.10f, 0.10f, 1f));
+                StretchFull(btnBg.rectTransform, 5f);
+                btn.targetGraphic = btnBg;
+
+                var colors = btn.colors;
+                colors.normalColor = new Color(0.62f, 0.11f, 0.11f, 1f);
+                colors.highlightedColor = new Color(0.84f, 0.18f, 0.14f, 1f);
+                colors.pressedColor = new Color(0.42f, 0.07f, 0.07f, 1f);
+                btn.colors = colors;
+
+                var btnLabel = CreateText("PlayText", btnBg.rectTransform, "PLAY", 38, FontStyle.Bold, new Color(1f, 0.93f, 0.70f, 1f));
+                StretchFull(btnLabel.rectTransform);
+                var outline = btnLabel.gameObject.AddComponent<Outline>();
+                outline.effectColor = new Color(0.15f, 0.04f, 0.02f, 0.95f);
+                outline.effectDistance = new Vector2(2f, -2f);
+            }
+            btn.onClick.AddListener(OnPlayClicked);
 
             playButtonRoot.SetActive(false);
         }
