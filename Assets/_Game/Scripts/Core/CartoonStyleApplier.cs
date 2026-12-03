@@ -168,6 +168,7 @@ namespace Survival2D.Core
                     Destroy(occ);
                 }
                 RestoreOriginalOpaqueLit(player);
+                StylizeHierarchy(player, colorTint: new Color(1.26f, 1.16f, 1.06f, 1f), saturation: 1.72f, outlineWidth: 0.024f, rampSmooth: 0.020f);
             }
 
             // 2. All Monsters
@@ -782,7 +783,7 @@ namespace Survival2D.Core
 
                 if (sharedGrassMats == null)
                 {
-                    StylizeHierarchy(inst, colorTint: new Color(2.35f, 1.88f, 1.15f, 1f), saturation: 1.18f, outlineWidth: 0.020f, rampSmooth: 0.020f);
+                    StylizeHierarchy(inst, colorTint: new Color(2.35f, 1.88f, 1.15f, 1f), saturation: 1.18f, outlineWidth: 0f, rampSmooth: 0.025f);
                     var firstRend = inst.GetComponentInChildren<Renderer>();
                     if (firstRend != null)
                     {
@@ -813,7 +814,7 @@ namespace Survival2D.Core
 
             // 1. Fill all 4 inner green quadrants (including under all houses) right up to road & plaza edges
             const float innerStep = 3.50f;
-            const float innerTileWidth = 3.68f;
+            const float innerTileWidth = 4.10f;
             for (float ax = 4.90f; ax <= 26.8f; ax += innerStep)
             {
                 for (float az = 4.90f; az <= 26.8f; az += innerStep)
@@ -828,7 +829,7 @@ namespace Survival2D.Core
 
             // 2. Fill outer green backdrop around the perimeter walls (including under outer houses)
             const float outerStep = 5.4f;
-            const float outerTileWidth = 5.6f;
+            const float outerTileWidth = 6.20f;
             for (float gx = -43.5f; gx <= 43.5f; gx += outerStep)
             {
                 for (float gz = -43.5f; gz <= 43.5f; gz += outerStep)
