@@ -62,6 +62,10 @@ namespace Survival2D.Player
         private float attackMoveLockTimer;
         private float currentStamina;
         private Vector3 dashDirection;
+        private bool isAutoMoving;
+        private Vector3 autoMoveTarget;
+        private float autoMoveStopRadius = 2.0f;
+        private System.Func<Vector3?> autoMoveTargetProvider;
 
         // Camera rotated 45° around Y: W -> (+X,+Z), D -> (+X,-Z)
         private static readonly Vector3 IsoForward = new Vector3(1f, 0f, 1f).normalized;
@@ -69,6 +73,21 @@ namespace Survival2D.Player
 
         public Vector3 MoveInput => moveInput;
         public bool IsDashing => isDashing;
+        public bool IsAutoMoving => isAutoMoving;
+
+        public void StartAutoMove(Vector3 targetPos, float stopRadius = 2.0f, System.Func<Vector3?> dynamicTarget = null)
+        {
+            autoMoveTarget = targetPos;
+            autoMoveStopRadius = Mathf.Max(0.6f, stopRadius);
+            autoMoveTargetProvider = dynamicTarget;
+            isAutoMoving = true;
+        }
+
+        public void CancelAutoMove()
+        {
+            isAutoMoving = false;
+            autoMoveTargetProvider = null;
+        }
         public float StaminaNormalized => maxStamina > 0f ? currentStamina / maxStamina : 1f;
         public float StaminaPercent => Mathf.RoundToInt(StaminaNormalized * 100f);
 
@@ -362,9 +381,38 @@ namespace Survival2D.Player
                 rawInput = Gamepad.current.leftStick.ReadValue();
             }
 
-            rawInput = rawInput.normalized;
-            moveInput = IsoForward * rawInput.y + IsoRight * rawInput.x;
-            if (moveInput.sqrMagnitude > 1f) moveInput.Normalize();
+            if (rawInput.sqrMagnitude > 0.01f)
+            {
+                if (isAutoMoving) CancelAutoMove();
+                rawInput = rawInput.normalized;
+                moveInput = IsoForward * rawInput.y + IsoRight * rawInput.x;
+                if (moveInput.sqrMagnitude > 1f) moveInput.Normalize();
+                return;
+            }
+
+            if (isAutoMoving)
+            {
+                if (autoMoveTargetProvider != null)
+                {
+                    Vector3? liveTarget = autoMoveTargetProvider();
+                    if (liveTarget.HasValue) autoMoveTarget = liveTarget.Value;
+                }
+
+                Vector3 toTarget = autoMoveTarget - transform.position;
+                toTarget.y = 0f;
+                if (toTarget.magnitude <= autoMoveStopRadius)
+                {
+                    CancelAutoMove();
+                    moveInput = Vector3.zero;
+                }
+                else
+                {
+                    moveInput = toTarget.normalized;
+                }
+                return;
+            }
+
+            moveInput = Vector3.zero;
         }
 
         private void HandleDash()

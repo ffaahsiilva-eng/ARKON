@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Survival2D.Enemies;
 using Survival2D.Inventory;
+using Survival2D.Player;
 
 namespace Survival2D.NPC
 {
@@ -39,7 +40,9 @@ namespace Survival2D.NPC
         private readonly List<QuestEntry> quests = new List<QuestEntry>();
         private Text trackerTitle;
         private Text trackerProgress;
+        private Text trackerHint;
         private GameObject trackerRoot;
+        private IsometricPlayerController cachedPlayer;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -168,6 +171,25 @@ namespace Survival2D.NPC
             {
                 trackerRoot.SetActive(shouldShow);
             }
+
+            if (shouldShow && trackerHint != null)
+            {
+                if (cachedPlayer == null)
+                    cachedPlayer = FindAnyObjectByType<IsometricPlayerController>();
+
+                if (cachedPlayer != null && cachedPlayer.IsAutoMoving)
+                {
+                    trackerHint.text = "Indo automaticamente... (tecla de direção cancela)";
+                    trackerHint.color = new Color(0.45f, 1f, 0.72f, 1f);
+                }
+                else
+                {
+                    trackerHint.text = active.state == QuestState.ReadyToTurnIn
+                        ? "Clique aqui para voltar ao Capitão Rowan"
+                        : "Clique aqui para ir até o local dos monstros";
+                    trackerHint.color = new Color(0.55f, 0.92f, 1f, 1f);
+                }
+            }
         }
 
         private QuestEntry GetActiveOrReadyQuest()
@@ -204,6 +226,8 @@ namespace Survival2D.NPC
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
+            gameObject.AddComponent<GraphicRaycaster>();
+
             trackerRoot = new GameObject("QuestTracker");
             trackerRoot.transform.SetParent(transform, false);
             var rt = trackerRoot.AddComponent<RectTransform>();
@@ -211,20 +235,122 @@ namespace Survival2D.NPC
             rt.anchorMax = new Vector2(1f, 1f);
             rt.pivot = new Vector2(1f, 1f);
             rt.anchoredPosition = new Vector2(-18f, -18f);
-            rt.sizeDelta = new Vector2(300f, 68f);
 
-            var bg = trackerRoot.AddComponent<Image>();
-            bg.color = new Color(0.06f, 0.06f, 0.09f, 0.72f);
-            bg.raycastTarget = false;
+            Texture2D frameTex = Resources.Load<Texture2D>("UI/ArkonQuestTrackerBg");
+            float width = 390f;
+            float height = frameTex != null ? width * ((float)frameTex.height / Mathf.Max(1, frameTex.width)) : 122f;
+            height = Mathf.Max(114f, height);
+            rt.sizeDelta = new Vector2(width, height);
 
-            var outline = trackerRoot.AddComponent<Outline>();
-            outline.effectColor = new Color(0.75f, 0.58f, 0.22f, 0.75f);
-            outline.effectDistance = new Vector2(1.2f, -1.2f);
+            Graphic bgGraphic;
+            if (frameTex != null)
+            {
+                var raw = trackerRoot.AddComponent<RawImage>();
+                raw.texture = frameTex;
+                raw.color = Color.white;
+                bgGraphic = raw;
+            }
+            else
+            {
+                var bg = trackerRoot.AddComponent<Image>();
+                bg.color = new Color(0.06f, 0.06f, 0.09f, 0.85f);
+                var outline = trackerRoot.AddComponent<Outline>();
+                outline.effectColor = new Color(0.75f, 0.58f, 0.22f, 0.75f);
+                outline.effectDistance = new Vector2(1.2f, -1.2f);
+                bgGraphic = bg;
+            }
+
+            var btn = trackerRoot.AddComponent<Button>();
+            btn.targetGraphic = bgGraphic;
+            var colors = btn.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1f, 0.96f, 0.86f, 1f);
+            colors.pressedColor = new Color(0.84f, 0.78f, 0.72f, 1f);
+            btn.colors = colors;
+            btn.onClick.AddListener(OnTrackerClicked);
 
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            trackerTitle = CreateLabel("Title", trackerRoot.transform, font, 15, FontStyle.Bold, new Color(1f, 0.85f, 0.36f, 1f), new Vector2(0f, 12f));
-            trackerProgress = CreateLabel("Progress", trackerRoot.transform, font, 13, FontStyle.Normal, Color.white, new Vector2(0f, -12f));
+            trackerTitle = CreateLabel("Title", trackerRoot.transform, font, 16, FontStyle.Bold, new Color(1f, 0.86f, 0.36f, 1f), new Vector2(0f, 24f));
+            trackerProgress = CreateLabel("Progress", trackerRoot.transform, font, 14, FontStyle.Normal, Color.white, new Vector2(0f, 1f));
+            trackerHint = CreateLabel("ClickHint", trackerRoot.transform, font, 12, FontStyle.Bold, new Color(0.55f, 0.92f, 1f, 1f), new Vector2(0f, -22f));
             trackerRoot.SetActive(false);
+        }
+
+        private void OnTrackerClicked()
+        {
+            var q = GetActiveOrReadyQuest();
+            if (q == null) return;
+
+            if (cachedPlayer == null)
+                cachedPlayer = FindAnyObjectByType<IsometricPlayerController>();
+            if (cachedPlayer == null) return;
+
+            if (q.state == QuestState.ReadyToTurnIn)
+            {
+                var rowan = GameObject.Find("NPC_CapitaoRowan");
+                if (rowan != null)
+                    cachedPlayer.StartAutoMove(rowan.transform.position, 2.4f);
+                return;
+            }
+
+            Vector3? initialMonster = FindNearestAliveMonsterPos(cachedPlayer.transform.position);
+            if (initialMonster.HasValue)
+            {
+                cachedPlayer.StartAutoMove(initialMonster.Value, 2.0f, () =>
+                {
+                    if (cachedPlayer == null) return null;
+                    return FindNearestAliveMonsterPos(cachedPlayer.transform.position);
+                });
+                return;
+            }
+
+            var spawner = FindAnyObjectByType<IsometricSpawner>();
+            if (spawner != null)
+            {
+                cachedPlayer.StartAutoMove(spawner.transform.position, 2.5f);
+            }
+            else
+            {
+                cachedPlayer.StartAutoMove(new Vector3(0f, cachedPlayer.transform.position.y, 24f), 2.5f);
+            }
+        }
+
+        private static Vector3? FindNearestAliveMonsterPos(Vector3 fromPos)
+        {
+            float bestDist = float.MaxValue;
+            Vector3? bestPos = null;
+
+            var isoEnemies = FindObjectsByType<IsometricEnemy>(FindObjectsSortMode.None);
+            for (int i = 0; i < isoEnemies.Length; i++)
+            {
+                var e = isoEnemies[i];
+                if (e == null || !e.gameObject.activeInHierarchy) continue;
+                if (e.TryGetComponent<Survival2D.Core.Health>(out var h) && h.CurrentHealth <= 0) continue;
+                float d = (e.transform.position - fromPos).sqrMagnitude;
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    bestPos = e.transform.position;
+                }
+            }
+
+            if (bestPos.HasValue) return bestPos;
+
+            var chasers = FindObjectsByType<EnemyChaser>(FindObjectsSortMode.None);
+            for (int i = 0; i < chasers.Length; i++)
+            {
+                var e = chasers[i];
+                if (e == null || !e.gameObject.activeInHierarchy) continue;
+                if (e.TryGetComponent<Survival2D.Core.Health>(out var h) && h.CurrentHealth <= 0) continue;
+                float d = (e.transform.position - fromPos).sqrMagnitude;
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    bestPos = e.transform.position;
+                }
+            }
+
+            return bestPos;
         }
 
         private static Text CreateLabel(string name, Transform parent, Font font, int size, FontStyle style, Color col, Vector2 offset)
@@ -234,8 +360,8 @@ namespace Survival2D.NPC
             var rt = go.AddComponent<RectTransform>();
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;
-            rt.offsetMin = new Vector2(10f, 4f);
-            rt.offsetMax = new Vector2(-10f, -4f);
+            rt.offsetMin = new Vector2(28f, 12f);
+            rt.offsetMax = new Vector2(-28f, -12f);
             rt.anchoredPosition = offset;
 
             var t = go.AddComponent<Text>();
@@ -243,7 +369,7 @@ namespace Survival2D.NPC
             t.fontSize = size;
             t.fontStyle = style;
             t.color = col;
-            t.alignment = TextAnchor.MiddleLeft;
+            t.alignment = TextAnchor.MiddleCenter;
             t.raycastTarget = false;
             return t;
         }
