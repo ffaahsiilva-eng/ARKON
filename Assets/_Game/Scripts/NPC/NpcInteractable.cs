@@ -38,11 +38,24 @@ namespace Survival2D.NPC
             BuildNameplate();
         }
 
+        private float GetNameplateLocalHeight()
+        {
+            float maxLocalY = 0f;
+            var renderers = GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null) continue;
+                float top = renderers[i].bounds.max.y - transform.position.y;
+                if (top > maxLocalY) maxLocalY = top;
+            }
+            return Mathf.Max(2.55f, maxLocalY + 0.68f);
+        }
+
         private void BuildNameplate()
         {
             var anchor = new GameObject("NpcNameplateAnchor");
             anchor.transform.SetParent(transform, false);
-            anchor.transform.localPosition = new Vector3(0f, 2.35f, 0f);
+            anchor.transform.localPosition = new Vector3(0f, GetNameplateLocalHeight(), 0f);
             labelRoot = anchor.transform;
 
             var go = new GameObject("NpcNameplate");
