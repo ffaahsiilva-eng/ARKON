@@ -28,6 +28,14 @@ namespace Survival2D.Core
         public int MaxHealth => maxHealth;
         public bool IsDead => currentHealth <= 0;
 
+        public void SetMaxHealth(int newMax, bool refill = true)
+        {
+            maxHealth = Mathf.Max(1, newMax);
+            if (refill) currentHealth = maxHealth;
+            else currentHealth = Mathf.Min(currentHealth, maxHealth);
+            onHealthChanged?.Invoke(currentHealth, maxHealth);
+        }
+
         private void Awake()
         {
             currentHealth = maxHealth;

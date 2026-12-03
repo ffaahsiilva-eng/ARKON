@@ -96,6 +96,7 @@ namespace Survival2D.Enemies
             rb.constraints = RigidbodyConstraints.FreezeRotation;
             rb.interpolation = RigidbodyInterpolation.Interpolate;
             health = GetComponent<Health>();
+            if (health != null) health.SetMaxHealth(40, true);
             proceduralAnim = GetComponentInChildren<MonsterProceduralAnimator>();
             mpb = new MaterialPropertyBlock();
 
