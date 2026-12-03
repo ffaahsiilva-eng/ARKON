@@ -1369,8 +1369,8 @@ namespace Survival2D.Core
             GameObject swordInst = Instantiate(swordPrefab, swordPivot, false);
             swordInst.name = "HeroSwordMesh";
             swordInst.transform.localScale = Vector3.one;
-            // Align hilt->tip along -Y in SwordAttachPivot so OpenSwordArcModifier aims the tip cleanly
-            Quaternion alignRot = Quaternion.FromToRotation(hiltToTip.normalized, Vector3.down);
+            // Align hilt->tip along -Y and flip 180° around blade axis so the curved cutting edge faces forward/outward
+            Quaternion alignRot = Quaternion.AngleAxis(180f, Vector3.down) * Quaternion.FromToRotation(hiltToTip.normalized, Vector3.down);
             swordInst.transform.localRotation = alignRot;
             swordInst.transform.localPosition = -(alignRot * hiltLocal);
 
