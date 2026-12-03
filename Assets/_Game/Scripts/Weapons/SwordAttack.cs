@@ -159,16 +159,27 @@ namespace Survival2D.Weapons
                 SetBlockingState(false);
             }
 
+            bool isAttackAnimBusy = false;
+            if (heroAnimator != null)
+            {
+                var cur = heroAnimator.GetCurrentAnimatorStateInfo(0);
+                var nxt = heroAnimator.GetNextAnimatorStateInfo(0);
+                isAttackAnimBusy = (cur.IsName("SlashAttack") && cur.normalizedTime < 0.95f)
+                                || nxt.IsName("SlashAttack")
+                                || (cur.IsName("UnarmedAttack") && cur.normalizedTime < 0.95f)
+                                || nxt.IsName("UnarmedAttack");
+            }
+
             if (!ArkonInventoryWindow.IsSwordEquipped)
             {
-                if (leftPressed && slashCooldownTimer <= 0f && !(playerHealth != null && playerHealth.IsBlocking))
+                if (leftPressed && slashCooldownTimer <= 0f && !isAttackAnimBusy && !(playerHealth != null && playerHealth.IsBlocking))
                 {
                     PerformUnarmedAttack();
                 }
                 return;
             }
 
-            if (leftPressed && slashCooldownTimer <= 0f && !(playerHealth != null && playerHealth.IsBlocking))
+            if (leftPressed && slashCooldownTimer <= 0f && !isAttackAnimBusy && !(playerHealth != null && playerHealth.IsBlocking))
             {
                 PerformSlash();
             }
