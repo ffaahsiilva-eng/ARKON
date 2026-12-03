@@ -151,9 +151,10 @@ namespace Survival2D.Player
             if (slashTimer > 0f)
             {
                 slashTimer -= Time.deltaTime;
-                // Let Sword And Shield Slash Humanoid animation drive the upper body & arm, keeping sword gripped in hand
+                // Let Sword And Shield Slash Humanoid animation drive the upper body & arm, keeping sword gripped cleanly in hand
                 if (swordPivot != null && rightHand != null)
                 {
+                    swordPivot.localRotation = Quaternion.identity;
                     swordPivot.position = rightHand.position - swordPivot.TransformVector(localGripInPivot);
                 }
             }
@@ -204,10 +205,10 @@ namespace Survival2D.Player
             if (backAnchor == null) return;
 
             Vector3 backBladeDir = (pUp * 0.82f + pRight * 0.52f - pFwd * 0.15f).normalized;
-            Vector3 currentWorldDir = swordPivot.TransformDirection(localBladeDir).normalized;
-            if (currentWorldDir.sqrMagnitude > 0.001f)
+            Vector3 baseWorldDir = playerRoot.TransformDirection(localBladeDir).normalized;
+            if (baseWorldDir.sqrMagnitude > 0.001f)
             {
-                swordPivot.rotation = Quaternion.FromToRotation(currentWorldDir, backBladeDir) * swordPivot.rotation;
+                swordPivot.rotation = Quaternion.FromToRotation(baseWorldDir, backBladeDir) * playerRoot.rotation;
             }
 
             Vector3 hiltBackPos = backAnchor.position - pFwd * 0.18f - pUp * 0.22f - pRight * 0.14f;
@@ -218,10 +219,11 @@ namespace Survival2D.Player
         {
             if (swordPivot == null || rightHand == null || desiredWorldDir.sqrMagnitude < 0.001f) return;
 
-            Vector3 currentWorldDir = swordPivot.TransformDirection(localBladeDir).normalized;
-            if (currentWorldDir.sqrMagnitude > 0.001f)
+            // Compute rotation from rightHand's natural grip frame so blade twist never accumulates across frames
+            Vector3 naturalWorldDir = rightHand.TransformDirection(localBladeDir).normalized;
+            if (naturalWorldDir.sqrMagnitude > 0.001f)
             {
-                swordPivot.rotation = Quaternion.FromToRotation(currentWorldDir, desiredWorldDir) * swordPivot.rotation;
+                swordPivot.rotation = Quaternion.FromToRotation(naturalWorldDir, desiredWorldDir) * rightHand.rotation;
                 swordPivot.position = rightHand.position - swordPivot.TransformVector(localGripInPivot);
             }
         }
