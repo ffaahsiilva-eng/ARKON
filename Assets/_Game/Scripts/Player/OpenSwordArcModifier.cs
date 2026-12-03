@@ -196,11 +196,22 @@ namespace Survival2D.Player
             if (slashTimer > 0f)
             {
                 slashTimer -= Time.deltaTime;
-                // Let Sword And Shield Slash Humanoid animation drive the upper body & arm, keeping sword gripped cleanly in hand
                 if (swordPivot != null && rightHand != null)
                 {
-                    swordPivot.localRotation = Quaternion.identity;
-                    swordPivot.position = rightHand.position - swordPivot.TransformVector(localGripInPivot);
+                    // Follow the animated hand swing while keeping the blade aimed forward in front of the hero
+                    Vector3 handOut = rightHand.TransformDirection(-localBladeDir).normalized;
+                    Transform pivotOrigin = chest != null ? chest : playerRoot;
+                    Vector3 radial = rightHand.position - (pivotOrigin.position + pUp * 0.25f);
+                    radial.y *= 0.35f;
+                    Vector3 desiredSlashDir = radial.sqrMagnitude > 0.001f
+                        ? (handOut * 0.55f + radial.normalized * 0.45f).normalized
+                        : handOut;
+                    if (Vector3.Dot(desiredSlashDir, pFwd) < 0.42f)
+                    {
+                        Vector3 lateral = Vector3.ProjectOnPlane(desiredSlashDir, pFwd);
+                        desiredSlashDir = (pFwd * 0.88f + lateral * 0.65f).normalized;
+                    }
+                    AimSwordBlade(desiredSlashDir);
                 }
             }
             else if (thrustTimer > 0f)
@@ -236,12 +247,8 @@ namespace Survival2D.Player
                      anim.GetCurrentAnimatorStateInfo(0).IsName("ArmedCombatIdle"));
                 if (isIdleState)
                 {
-                    // Let Idle / CombatIdle Humanoid animations drive the character's idle pose naturally
-                    if (swordPivot != null && rightHand != null)
-                    {
-                        swordPivot.localRotation = Quaternion.identity;
-                        swordPivot.position = rightHand.position - swordPivot.TransformVector(localGripInPivot);
-                    }
+                    // Let Parado_com_arma / IdleLooking drive the arm pose while aiming the blade forward in combat idle
+                    AimSwordBlade((pFwd * 0.90f + pUp * 0.36f + pRight * 0.16f).normalized);
                 }
                 else
                 {
@@ -298,11 +305,12 @@ namespace Survival2D.Player
         {
             if (swordPivot == null || rightHand == null || desiredWorldDir.sqrMagnitude < 0.001f) return;
 
-            // Compute rotation from rightHand's natural grip frame so blade twist never accumulates across frames
-            Vector3 naturalWorldDir = rightHand.TransformDirection(localBladeDir).normalized;
+            // Flip 180 deg around Z first so localBladeDir (-Y) faces outward (+Y) out of the Mixamo hand and avoids 180-deg FromToRotation flips
+            Quaternion forwardGripBase = rightHand.rotation * Quaternion.AngleAxis(180f, Vector3.forward);
+            Vector3 naturalWorldDir = (forwardGripBase * localBladeDir).normalized;
             if (naturalWorldDir.sqrMagnitude > 0.001f)
             {
-                swordPivot.rotation = Quaternion.FromToRotation(naturalWorldDir, desiredWorldDir) * rightHand.rotation;
+                swordPivot.rotation = Quaternion.FromToRotation(naturalWorldDir, desiredWorldDir.normalized) * forwardGripBase;
                 swordPivot.position = rightHand.position - swordPivot.TransformVector(localGripInPivot);
             }
         }
