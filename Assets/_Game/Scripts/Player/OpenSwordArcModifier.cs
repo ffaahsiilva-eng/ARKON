@@ -210,48 +210,35 @@ namespace Survival2D.Player
 
             if (slashTimer > 0f || inSlashState)
             {
-                float p = 1f;
                 if (slashTimer > 0f)
                 {
                     slashTimer = Mathf.Max(0f, slashTimer - Time.deltaTime);
-                    p = Mathf.Clamp01(1f - (slashTimer / Mathf.Max(0.01f, slashDuration)));
                 }
 
-                float eased = Mathf.SmoothStep(0f, 1f, p);
-                float startAng = slashFlip ? slashEndAngle : slashStartAngle;
-                float endAng = slashFlip ? slashStartAngle : slashEndAngle;
-                float sweepAngle = Mathf.Lerp(startAng, endAng, eased);
-
-                Vector3 horizontalSweepDir = Quaternion.AngleAxis(sweepAngle, pUp) * pFwd;
-                Vector3 armTargetDir = (horizontalSweepDir * 0.96f + pUp * 0.08f).normalized;
-
-                if (spine != null)
-                {
-                    spine.Rotate(pUp, sweepAngle * 0.25f, Space.World);
-                }
-
-                if (rightUpperArm != null && rightLowerArm != null)
-                {
-                    Vector3 curUpperDir = (rightLowerArm.position - rightUpperArm.position).normalized;
-                    if (curUpperDir.sqrMagnitude > 0.001f)
-                    {
-                        rightUpperArm.rotation = Quaternion.FromToRotation(curUpperDir, armTargetDir) * rightUpperArm.rotation;
-                    }
-
-                    if (rightHand != null)
-                    {
-                        Vector3 curForearmDir = (rightHand.position - rightLowerArm.position).normalized;
-                        if (curForearmDir.sqrMagnitude > 0.001f)
-                        {
-                            rightLowerArm.rotation = Quaternion.FromToRotation(curForearmDir, armTargetDir) * rightLowerArm.rotation;
-                        }
-                    }
-                }
-
+                // Let Sword And Shield Slash drive the body, shield arm, and sword arm naturally,
+                // while keeping the blade aligned along the forward horizontal/diagonal cutting plane.
                 if (swordPivot != null && rightHand != null)
                 {
-                    Vector3 desiredSlashDir = (horizontalSweepDir * 0.97f + pUp * 0.08f).normalized;
-                    AimSwordBlade(desiredSlashDir, pUp);
+                    Transform pivotOrigin = chest != null ? chest : playerRoot;
+                    Vector3 radial = rightHand.position - (pivotOrigin.position + pUp * 0.12f);
+                    radial.y = Mathf.Clamp(radial.y, -0.06f, 0.32f);
+
+                    Vector3 handOut = rightHand.TransformDirection(-localBladeDir).normalized;
+                    handOut.y = Mathf.Clamp(handOut.y, -0.06f, 0.32f);
+
+                    Vector3 desiredSlashDir = radial.sqrMagnitude > 0.001f
+                        ? (radial.normalized * 0.65f + handOut.normalized * 0.35f).normalized
+                        : pFwd;
+
+                    if (Vector3.Dot(desiredSlashDir, pFwd) < 0.15f)
+                    {
+                        Vector3 lateral = Vector3.ProjectOnPlane(desiredSlashDir, pFwd);
+                        lateral.y = Mathf.Clamp(lateral.y, -0.05f, 0.25f);
+                        desiredSlashDir = (pFwd * 0.72f + (lateral.sqrMagnitude > 0.001f ? lateral.normalized : pRight) * 0.68f).normalized;
+                    }
+
+                    Vector3 slashFlatRef = (pUp * 0.88f + pRight * 0.24f).normalized;
+                    AimSwordBlade(desiredSlashDir, slashFlatRef);
                 }
             }
             else if (thrustTimer > 0f)
