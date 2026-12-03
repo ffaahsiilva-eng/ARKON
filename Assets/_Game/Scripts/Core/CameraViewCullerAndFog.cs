@@ -227,7 +227,8 @@ namespace Survival2D.Core
                 || n.StartsWith("CourtyardBench_")
                 || n.StartsWith("VillageBench_")
                 || n.StartsWith("PlazaStoneStairs_")
-                || n.StartsWith("VillageLake_");
+                || n.StartsWith("VillageLake_")
+                || n.StartsWith("VillageRock_");
         }
 
         private void UpdateFrustumCulling()

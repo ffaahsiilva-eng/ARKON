@@ -191,6 +191,7 @@ namespace Survival2D.Core
             ApplyRoadBrickTextureAndHousePaths();
             BuildVillageLake();
             EnsureRuntimeGrassNearTrees();
+            ScatterCartoonRocksOnGrass();
             ShrinkAmbientParticles();
 
             // 4. All Houses, Trees, Walls & Grounds (Unified colorful hand-drawn cartoon look)
@@ -1145,6 +1146,78 @@ namespace Survival2D.Core
                     if (Mathf.Abs(gx) < 30.8f && Mathf.Abs(gz) < 30.8f) continue;
                     SpawnGrassTile(gx, gz, outerTileWidth, 0.005f);
                 }
+            }
+        }
+
+        private void ScatterCartoonRocksOnGrass()
+        {
+            if (GameObject.Find("VillageRocks_Root") != null) return;
+            GameObject rockPrefab = Resources.Load<GameObject>("Models/PedraRocha");
+            if (rockPrefab == null) return;
+
+            var root = new GameObject("VillageRocks_Root");
+            Bounds rb = MeasureBounds(rockPrefab);
+            float baseWidth = Mathf.Max(0.1f, Mathf.Max(rb.size.x, rb.size.z));
+
+            // 14 curated rock spots across all 4 green quadrants (well clear of roads, paths, houses, plaza, and lake)
+            (Vector2 pos, float width, float yaw)[] rockSpots =
+            {
+                // NW quadrant
+                (new Vector2( -6.8f,  23.8f), 1.65f,  25f),
+                (new Vector2(-24.2f,  22.5f), 2.25f, 110f),
+                (new Vector2(-23.5f,   7.2f), 1.35f, 200f),
+                // NE quadrant (around park & lake shoreline)
+                (new Vector2( 24.5f,  23.2f), 2.10f,  55f),
+                (new Vector2( 14.8f,  23.5f), 1.20f, 145f),
+                (new Vector2( 25.4f,   7.0f), 1.55f, 280f),
+                (new Vector2( 14.5f,   6.8f), 1.10f,  15f),
+                // SE quadrant
+                (new Vector2( 24.5f, -23.8f), 2.30f,  95f),
+                (new Vector2(  6.8f, -22.8f), 1.40f, 310f),
+                (new Vector2( 22.8f,  -7.2f), 1.75f, 175f),
+                // SW quadrant
+                (new Vector2(-23.5f, -23.0f), 2.20f,  40f),
+                (new Vector2(-17.8f, -18.5f), 1.15f, 230f),
+                (new Vector2( -6.8f, -23.5f), 1.50f, 130f),
+                (new Vector2(-23.8f,  -7.4f), 1.85f, 340f),
+            };
+
+            Material[] sharedRockMats = null;
+            for (int i = 0; i < rockSpots.Length; i++)
+            {
+                var spot = rockSpots[i];
+                float scale = spot.width / baseWidth;
+
+                var holder = new GameObject($"VillageRock_{i}");
+                holder.transform.SetParent(root.transform, false);
+                holder.transform.position = new Vector3(spot.pos.x, 0.08f, spot.pos.y);
+                holder.transform.rotation = Quaternion.Euler(0f, spot.yaw, 0f);
+                holder.tag = "Obstacle";
+
+                GameObject rockInst = Instantiate(rockPrefab, holder.transform, false);
+                rockInst.name = "PedraRocha_3D";
+                rockInst.transform.localScale = Vector3.one * scale;
+                rockInst.transform.localPosition = new Vector3(-rb.center.x * scale, -rb.min.y * scale, -rb.center.z * scale);
+                foreach (var col in rockInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
+                SimplifyHierarchyMeshes(rockInst, 52);
+
+                if (sharedRockMats == null)
+                {
+                    StylizeHierarchy(rockInst, colorTint: new Color(1.25f, 1.24f, 1.22f, 1f), saturation: 1.45f, outlineWidth: 0.022f, rampSmooth: 0.020f);
+                    var firstRend = rockInst.GetComponentInChildren<Renderer>();
+                    if (firstRend != null) sharedRockMats = firstRend.sharedMaterials;
+                }
+                else
+                {
+                    foreach (var r in rockInst.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (r != null) r.sharedMaterials = sharedRockMats;
+                    }
+                }
+
+                var sph = holder.AddComponent<SphereCollider>();
+                sph.radius = spot.width * 0.38f;
+                sph.center = new Vector3(0f, rb.size.y * scale * 0.45f, 0f);
             }
         }
 
