@@ -440,13 +440,16 @@ namespace Survival2D.UI
                 foreach (var m in r.materials)
                 {
                     if (m == null) continue;
-                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.45f, 0.78f, 1f, 1f));
+                    Color blueCol = new Color(0.42f, 0.78f, 1f, 1f);
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", blueCol);
+                    if (m.HasProperty("_Color")) m.SetColor("_Color", blueCol);
+                    if (m.HasProperty("baseColorFactor")) m.SetColor("baseColorFactor", blueCol);
                 }
             }
 
             Bounds eb = CalculateBounds(elixirIconClone);
-            float halfExtent = Mathf.Max(0.22f, Mathf.Max(eb.extents.x, eb.extents.y));
-            float dist = (halfExtent * 1.18f) / Mathf.Tan(elixirCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float halfExtent = Mathf.Max(0.02f, Mathf.Max(eb.extents.x, eb.extents.y));
+            float dist = (halfExtent * 1.25f) / Mathf.Tan(elixirCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
 
             elixirCam.transform.position = eb.center + new Vector3(0f, 0f, dist);
             elixirCam.transform.LookAt(eb.center);
@@ -488,13 +491,16 @@ namespace Survival2D.UI
                 foreach (var m in r.materials)
                 {
                     if (m == null) continue;
-                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(1f, 0.22f, 0.22f, 1f));
+                    Color redCol = new Color(1f, 0.22f, 0.24f, 1f);
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", redCol);
+                    if (m.HasProperty("_Color")) m.SetColor("_Color", redCol);
+                    if (m.HasProperty("baseColorFactor")) m.SetColor("baseColorFactor", redCol);
                 }
             }
 
             Bounds hb = CalculateBounds(healthPotionIconClone);
-            float halfExtent = Mathf.Max(0.22f, Mathf.Max(hb.extents.x, hb.extents.y));
-            float dist = (halfExtent * 1.18f) / Mathf.Tan(healthPotionCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float halfExtent = Mathf.Max(0.02f, Mathf.Max(hb.extents.x, hb.extents.y));
+            float dist = (halfExtent * 1.25f) / Mathf.Tan(healthPotionCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
 
             healthPotionCam.transform.position = hb.center + new Vector3(0f, 0f, dist);
             healthPotionCam.transform.LookAt(hb.center);

@@ -79,7 +79,27 @@ namespace Survival2D.World
                 worldPos.z + Random.Range(-0.45f, 0.45f)
             );
             go.transform.position = spawnPos;
-            go.transform.localScale = prefab != null ? Vector3.one * 0.45f : new Vector3(0.28f, 0.36f, 0.28f);
+            go.transform.localScale = Vector3.one;
+            if (prefab != null)
+            {
+                Bounds b = new Bounds(go.transform.position, Vector3.zero);
+                bool hasB = false;
+                foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null) continue;
+                    if (!hasB) { b = r.bounds; hasB = true; }
+                    else b.Encapsulate(r.bounds);
+                }
+                if (hasB && b.size.y > 0.001f)
+                {
+                    float s = 0.52f / b.size.y;
+                    go.transform.localScale = Vector3.one * s;
+                }
+            }
+            else
+            {
+                go.transform.localScale = new Vector3(0.28f, 0.36f, 0.28f);
+            }
 
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
             {
@@ -89,7 +109,10 @@ namespace Survival2D.World
                 {
                     if (m == null) continue;
                     if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", baseCol);
+                    if (m.HasProperty("_Color")) m.SetColor("_Color", baseCol);
+                    if (m.HasProperty("baseColorFactor")) m.SetColor("baseColorFactor", baseCol);
                     if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", emissiveCol);
+                    if (m.HasProperty("emissiveFactor")) m.SetColor("emissiveFactor", emissiveCol);
                 }
             }
 
@@ -134,7 +157,10 @@ namespace Survival2D.World
                 if (dist <= CollectRadius)
                 {
                     if (!string.IsNullOrEmpty(itemDropId) && InventoryManager.Instance != null)
-                        InventoryManager.Instance.TryAddItem(new InventoryItem(itemDropId, 1), out _);
+                    {
+                        if (InventoryManager.Instance.TryAddItem(new InventoryItem(itemDropId, 1), out _))
+                            InventoryManager.Instance.SaveAll();
+                    }
                     else
                         CurrencyManager.Instance?.AddZen(zenAmount);
                     Destroy(gameObject);
