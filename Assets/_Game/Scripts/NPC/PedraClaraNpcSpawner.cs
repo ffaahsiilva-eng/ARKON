@@ -72,7 +72,7 @@ namespace Survival2D.NPC
             root.transform.position = pos;
             root.transform.rotation = Quaternion.Euler(euler);
 
-            if (objName == "NPC_CapitaoRowan" && TrySpawnModelNpc(root, "NPCs/Npc_CapitaoRowan", "NPCs/CapitaoRowanAnimator", 2.05f, npcName, title, role, greeting))
+            if (objName == "NPC_CapitaoRowan" && TrySpawnModelNpc(root, "NPCs/Npc_CapitaoRowan", "NPCs/CapitaoRowanAnimator", 2.55f, npcName, title, role, greeting))
                 return;
 
             if (objName == "NPC_MercadoraElara" && TrySpawnModelNpc(root, "NPCs/Npc_MercadoraElara", "NPCs/MercadoraElaraAnimator", 1.90f, npcName, title, role, greeting))
@@ -173,6 +173,7 @@ namespace Survival2D.NPC
             else if (root.name == "NPC_CapitaoRowan")
             {
                 AlignTripoFrontToCamera(root.transform, model.transform);
+                ApplyCartoonStyle(model);
             }
 
             if (!useHumanoidAnim)
@@ -198,10 +199,63 @@ namespace Survival2D.NPC
             rightDir.Normalize();
 
             Vector3 actualForward = Vector3.Cross(rightDir, Vector3.up).normalized;
-            // Isometric camera looks along Yaw = 45 deg, so facing the camera is Yaw = 225 deg
-            Vector3 desiredForward = Quaternion.Euler(0f, 225f, 0f) * Vector3.forward;
+            // Camera looks along Yaw = 45 deg (front = 225 deg); 205 deg turns him slightly toward his left
+            Vector3 desiredForward = Quaternion.Euler(0f, 205f, 0f) * Vector3.forward;
             Quaternion delta = Quaternion.FromToRotation(actualForward, desiredForward);
             root.rotation = delta * root.rotation;
+        }
+
+        private static void ApplyCartoonStyle(GameObject model)
+        {
+            Shader toonShader = Shader.Find("Survival2D/ComicToonURP");
+            if (toonShader == null) return;
+
+            var renderers = model.GetComponentsInChildren<Renderer>(true);
+            for (int r = 0; r < renderers.Length; r++)
+            {
+                Renderer rend = renderers[r];
+                if (rend == null) continue;
+                Material[] mats = rend.sharedMaterials;
+                bool changed = false;
+
+                for (int m = 0; m < mats.Length; m++)
+                {
+                    Material src = mats[m];
+                    if (src == null) continue;
+
+                    var mat = new Material(toonShader);
+                    mat.name = src.name + "_Cartoon100";
+                    mat.enableInstancing = true;
+
+                    Texture tex = null;
+                    if (src.HasProperty("_BaseMap")) tex = src.GetTexture("_BaseMap");
+                    if (tex == null && src.HasProperty("_MainTex")) tex = src.GetTexture("_MainTex");
+                    if (tex == null && src.HasProperty("baseColorTexture")) tex = src.GetTexture("baseColorTexture");
+                    if (tex != null) mat.SetTexture("_BaseMap", tex);
+
+                    Color col = Color.white;
+                    if (src.HasProperty("_BaseColor")) col = src.GetColor("_BaseColor");
+                    else if (src.HasProperty("_Color")) col = src.GetColor("_Color");
+                    else if (src.HasProperty("baseColorFactor")) col = src.GetColor("baseColorFactor");
+                    col = new Color(col.r * 1.42f, col.g * 1.32f, col.b * 1.24f, 1f);
+                    mat.SetColor("_BaseColor", col);
+
+                    mat.SetColor("_ShadowColor", new Color(0.38f, 0.46f, 0.68f, 1f));
+                    mat.SetFloat("_RampThreshold", 0.35f);
+                    mat.SetFloat("_RampSmooth", 0.012f);
+                    mat.SetFloat("_SpecStrength", 0.25f);
+                    mat.SetFloat("_ColorLift", 0.08f);
+                    mat.SetFloat("_Saturation", 1.95f);
+                    mat.SetFloat("_OutlineWidth", 0.025f);
+                    mat.SetColor("_OutlineColor", new Color(0.03f, 0.03f, 0.05f, 1f));
+                    mat.SetShaderPassEnabled("SRPDefaultUnlit", true);
+
+                    mats[m] = mat;
+                    changed = true;
+                }
+
+                if (changed) rend.sharedMaterials = mats;
+            }
         }
 
         private static Transform FindChildRecursive(Transform parent, string targetName)
