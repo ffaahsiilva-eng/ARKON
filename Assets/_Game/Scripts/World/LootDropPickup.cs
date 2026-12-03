@@ -17,6 +17,7 @@ namespace Survival2D.World
         private Vector3 dropStartPos;
         private Vector3 dropEndPos;
         private bool hasDropArc;
+        private bool playedLandVfx;
 
         private const float DropDuration = 0.55f;
         private const float MagnetRadius = 2.6f;
@@ -24,6 +25,15 @@ namespace Survival2D.World
         private const float MagnetSpeed = 9.5f;
 
         private static Material sharedCoinMat;
+
+        public static void SpawnBetaCoinBurst(Vector3 worldPos, int minCount = 1, int maxCount = 6, long valuePerCoin = 100)
+        {
+            int count = Random.Range(minCount, maxCount + 1);
+            for (int i = 0; i < count; i++)
+            {
+                SpawnZen(worldPos, valuePerCoin);
+            }
+        }
 
         public static void SpawnZen(Vector3 worldPos, long amount)
         {
@@ -61,7 +71,7 @@ namespace Survival2D.World
                 }
                 if (hasB && b.size.y > 0.001f)
                 {
-                    float s = 0.55f / Mathf.Max(b.size.y, Mathf.Max(b.size.x, b.size.z));
+                    float s = 0.28f / Mathf.Max(b.size.y, Mathf.Max(b.size.x, b.size.z));
                     go.transform.localScale = Vector3.one * s;
                 }
             }
@@ -183,6 +193,15 @@ namespace Survival2D.World
                 pos.y += arc;
                 transform.position = pos;
                 return;
+            }
+
+            if (hasDropArc && !playedLandVfx)
+            {
+                playedLandVfx = true;
+                if (string.IsNullOrEmpty(itemDropId))
+                {
+                    BetaCoinDropVfxPool.SpawnAt(transform.position);
+                }
             }
 
             if (player == null)

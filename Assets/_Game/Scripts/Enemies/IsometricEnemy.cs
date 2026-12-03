@@ -590,7 +590,7 @@ namespace Survival2D.Enemies
 
             GameManager.Instance?.AddScore(scoreValue);
             Survival2D.Inventory.CharacterStats.Instance?.AddXP(xpReward);
-            Survival2D.World.LootDropPickup.SpawnZen(transform.position, Random.Range(12, 26));
+            Survival2D.World.LootDropPickup.SpawnBetaCoinBurst(transform.position, 1, 6, 100);
             float potRoll = Random.value;
             if (potRoll <= 0.25f)
                 Survival2D.World.LootDropPickup.SpawnElixir(transform.position);

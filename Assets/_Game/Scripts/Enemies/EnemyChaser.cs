@@ -95,7 +95,7 @@ namespace Survival2D.Enemies
         private void OnDeath()
         {
             GameManager.Instance?.AddScore(scoreValue);
-            Survival2D.World.LootDropPickup.SpawnZen(transform.position, Random.Range(12, 26));
+            Survival2D.World.LootDropPickup.SpawnBetaCoinBurst(transform.position, 1, 6, 100);
         }
     }
 }
