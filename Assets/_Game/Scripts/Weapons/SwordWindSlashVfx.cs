@@ -9,7 +9,7 @@ namespace Survival2D.Weapons
     /// </summary>
     public class SwordWindSlashVfx : MonoBehaviour
     {
-        [SerializeField] private float quadScale = 1.85f;
+        [SerializeField] private float quadScale = 1.25f;
         [SerializeField] private float chromaOpacity = 1.35f;
 
         private VideoClip windClip;
@@ -46,9 +46,17 @@ namespace Survival2D.Weapons
             rt.Create();
             ClearRenderTexture(rt);
 
-            Shader chromaShader = Shader.Find("Survival2D/DustVideoChromaKeyURP");
-            if (chromaShader == null) chromaShader = Shader.Find("Universal Render Pipeline/Unlit");
-            mat = new Material(chromaShader);
+            Material template = Resources.Load<Material>("VFX/Mat_EnemyDeathDust");
+            if (template != null)
+            {
+                mat = new Material(template);
+            }
+            else
+            {
+                Shader chromaShader = Shader.Find("Survival2D/DustVideoChromaKeyURP");
+                if (chromaShader == null) chromaShader = Shader.Find("Sprites/Default");
+                mat = new Material(chromaShader);
+            }
             mat.SetTexture(BaseMapId, rt);
             mat.mainTexture = rt;
             if (mat.HasProperty(OpacityId)) mat.SetFloat(OpacityId, chromaOpacity);
@@ -122,12 +130,6 @@ namespace Survival2D.Weapons
             {
                 Vector3 toCam = mainCamera.transform.forward;
                 quadRoot.transform.rotation = Quaternion.LookRotation(toCam, bladeWorldDir.normalized);
-            }
-
-            if (waitingFirstFrame && elapsed > 0.03f && videoPlayer != null && videoPlayer.isPlaying)
-            {
-                waitingFirstFrame = false;
-                if (quadRenderer != null) quadRenderer.enabled = true;
             }
         }
 
