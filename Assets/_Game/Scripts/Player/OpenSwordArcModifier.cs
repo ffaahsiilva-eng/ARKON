@@ -30,6 +30,8 @@ namespace Survival2D.Player
         private Transform swordPivot;
         private Vector3 localBladeDir = Vector3.down;
         private Vector3 localGripInPivot = Vector3.zero;
+        private Vector3 localTipInPivot = Vector3.down * 1.15f;
+        private Survival2D.Weapons.SwordWindSlashVfx windVfx;
 
         private float slashTimer;
         private bool slashFlip;
@@ -51,6 +53,12 @@ namespace Survival2D.Player
                 rightUpperArm = anim.GetBoneTransform(HumanBodyBones.RightUpperArm);
                 rightLowerArm = anim.GetBoneTransform(HumanBodyBones.RightLowerArm);
                 rightHand = anim.GetBoneTransform(HumanBodyBones.RightHand);
+            }
+
+            if (playerRoot != null && windVfx == null)
+            {
+                windVfx = playerRoot.GetComponent<Survival2D.Weapons.SwordWindSlashVfx>();
+                if (windVfx == null) windVfx = playerRoot.gameObject.AddComponent<Survival2D.Weapons.SwordWindSlashVfx>();
             }
 
             CacheSwordPivot();
@@ -113,6 +121,7 @@ namespace Survival2D.Player
             Vector3 bladeVec = tipPivot - gripPivot;
 
             localGripInPivot = gripPivot;
+            localTipInPivot = tipPivot;
             if (bladeVec.sqrMagnitude > 0.0001f)
             {
                 localBladeDir = bladeVec.normalized;
@@ -123,6 +132,11 @@ namespace Survival2D.Player
         {
             slashFlip = flip;
             slashTimer = slashDuration;
+            if (windVfx == null && playerRoot != null)
+            {
+                windVfx = playerRoot.GetComponent<Survival2D.Weapons.SwordWindSlashVfx>() ?? playerRoot.gameObject.AddComponent<Survival2D.Weapons.SwordWindSlashVfx>();
+            }
+            windVfx?.PlaySlash(slashDuration);
         }
 
         public void TriggerThrust()
@@ -144,6 +158,7 @@ namespace Survival2D.Player
             {
                 slashTimer = 0f;
                 thrustTimer = 0f;
+                windVfx?.StopVfx();
                 SheatheSwordOnBack(pRight, pUp, pFwd);
                 return;
             }
@@ -156,6 +171,9 @@ namespace Survival2D.Player
                 {
                     swordPivot.localRotation = Quaternion.identity;
                     swordPivot.position = rightHand.position - swordPivot.TransformVector(localGripInPivot);
+                    Vector3 tipWorld = swordPivot.TransformPoint(localTipInPivot);
+                    Vector3 bladeWorld = swordPivot.TransformDirection(localBladeDir).normalized;
+                    windVfx?.SyncToSwordTip(tipWorld, bladeWorld);
                 }
             }
             else if (thrustTimer > 0f)
@@ -232,6 +250,7 @@ namespace Survival2D.Player
         {
             slashTimer = 0f;
             thrustTimer = 0f;
+            windVfx?.StopVfx();
         }
 
         public void SetCustomSwordAxis(Transform customPivot, Vector3 gripLocalInPivot, Vector3 bladeDirLocalInPivot)
@@ -239,6 +258,28 @@ namespace Survival2D.Player
             swordPivot = customPivot;
             localGripInPivot = gripLocalInPivot;
             localBladeDir = bladeDirLocalInPivot.sqrMagnitude > 0.001f ? bladeDirLocalInPivot.normalized : Vector3.down;
+
+            float maxProj = 1.15f;
+            if (swordPivot != null)
+            {
+                var mf = swordPivot.GetComponentInChildren<MeshFilter>(true);
+                if (mf != null && mf.sharedMesh != null)
+                {
+                    Vector3[] verts = mf.sharedMesh.vertices;
+                    if (verts != null && verts.Length > 0)
+                    {
+                        Matrix4x4 meshToPivot = swordPivot.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                        float best = 0f;
+                        for (int i = 0; i < verts.Length; i++)
+                        {
+                            float proj = Vector3.Dot(meshToPivot.MultiplyPoint3x4(verts[i]) - localGripInPivot, localBladeDir);
+                            if (proj > best) best = proj;
+                        }
+                        if (best > 0.1f) maxProj = best;
+                    }
+                }
+            }
+            localTipInPivot = localGripInPivot + localBladeDir * maxProj;
         }
     }
 }
