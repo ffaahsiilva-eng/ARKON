@@ -1312,7 +1312,8 @@ namespace Survival2D.Core
             Transform swordPivot = null;
             foreach (Transform t in player.GetComponentsInChildren<Transform>(true))
             {
-                if (t.name == "SwordAttachPivot") { swordPivot = t; break; }
+                if (t.name == "SwordAttachPivot") { swordPivot = t; }
+                else if (rightHand == null && t.name.Contains("RightHand")) { rightHand = t; }
             }
 
             if (rightHand == null && swordPivot != null) rightHand = swordPivot.parent;

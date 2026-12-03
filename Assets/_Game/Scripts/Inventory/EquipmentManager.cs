@@ -44,6 +44,11 @@ namespace Survival2D.Inventory
         public void InitializeDefaults()
         {
             equipped.Clear();
+            ItemData starterSword = ItemDatabase.Get(ItemDatabase.MainSwordId);
+            if (starterSword != null)
+            {
+                equipped[EquipSlotType.Arma] = new InventoryItem(ItemDatabase.MainSwordId, 1);
+            }
             SyncPlayerAppearance();
             CharacterStats.Instance?.Recalculate(this);
             OnEquipmentChanged?.Invoke(EquipSlotType.Arma);
