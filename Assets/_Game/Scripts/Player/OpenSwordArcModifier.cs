@@ -404,11 +404,11 @@ namespace Survival2D.Player
             Transform backAnchor = chest != null ? chest : spine;
             if (backAnchor == null) return;
 
-            Vector3 backNormal = (-pFwd * 0.96f + pUp * 0.14f).normalized;
+            Vector3 backNormal = (-pFwd * 0.92f + pUp * 0.24f).normalized;
             Quaternion localFrame = Quaternion.LookRotation(localShieldNormal, localShieldUp);
             Quaternion worldFrame = Quaternion.LookRotation(backNormal, pUp);
             shieldPivot.rotation = worldFrame * Quaternion.Inverse(localFrame);
-            shieldPivot.position = backAnchor.position - pFwd * 0.28f + pUp * 0.04f;
+            shieldPivot.position = backAnchor.position - pFwd * 0.44f + pUp * 0.14f + pRight * 0.04f;
         }
 
         private void PositionShieldOnLeftArm(Vector3 pRight, Vector3 pUp, Vector3 pFwd)
