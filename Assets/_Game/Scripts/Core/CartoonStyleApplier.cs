@@ -112,6 +112,16 @@ namespace Survival2D.Core
             {
                 rescanTimer = 2.0f;
                 ApplyToEnemies();
+                if (playerTransform != null)
+                {
+                    int pLayer = LayerMask.NameToLayer("Player");
+                    int targetLayer = pLayer >= 0 ? pLayer : CharacterOcclusionSilhouette.PlayerLayerIndex;
+                    if (playerTransform.gameObject.layer != targetLayer)
+                    {
+                        playerTransform.gameObject.layer = targetLayer;
+                    }
+                    EnableCharacterOcclusionStencil(playerTransform.gameObject);
+                }
             }
         }
 
@@ -1518,11 +1528,16 @@ namespace Survival2D.Core
                 {
                     r.gameObject.layer = root.layer;
                 }
+                if (r is SkinnedMeshRenderer smr)
+                {
+                    smr.updateWhenOffscreen = true;
+                }
                 var mats = r.sharedMaterials;
                 for (int m = 0; m < mats.Length; m++)
                 {
                     Material mat = mats[m];
                     if (mat == null || mat.shader != comicToonShader) continue;
+                    mat.renderQueue = (int)RenderQueue.Geometry;
                     mat.SetFloat("_StencilRef", 1f);
                     mat.SetFloat("_StencilWriteMask", 1f);
                     mat.SetFloat("_StencilComp", (float)CompareFunction.Always);
