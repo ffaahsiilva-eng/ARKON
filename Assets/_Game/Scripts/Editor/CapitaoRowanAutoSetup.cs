@@ -15,7 +15,12 @@ namespace Survival2D.Editor
         private const string RowanFbxPath = "Assets/_Game/Resources/NPCs/Npc_CapitaoRowan.fbx";
         private const string RowanIdleFbxPath = "Assets/_Game/Models/HeroFBX/Anim_CapitaoRowan_Idle.fbx";
         private const string RowanCtrlPath = "Assets/_Game/Resources/NPCs/CapitaoRowanAnimator.controller";
-        private const string PrefKey = "Survival2D_CapitaoRowanSetup_v1";
+
+        private const string ElaraFbxPath = "Assets/_Game/Resources/NPCs/Npc_MercadoraElara.fbx";
+        private const string ElaraIdleFbxPath = "Assets/_Game/Models/HeroFBX/Anim_MercadoraElara_Idle.fbx";
+        private const string ElaraCtrlPath = "Assets/_Game/Resources/NPCs/MercadoraElaraAnimator.controller";
+
+        private const string PrefKey = "Survival2D_CapitaoRowanSetup_v2";
 
         static CapitaoRowanAutoSetup()
         {
@@ -25,19 +30,25 @@ namespace Survival2D.Editor
         private static void RunOnce()
         {
             if (EditorPrefs.GetBool(PrefKey, false)) return;
-            if (!File.Exists(RowanFbxPath) || !File.Exists(RowanIdleFbxPath)) return;
+            if (!File.Exists(RowanFbxPath) && !File.Exists(ElaraFbxPath)) return;
 
             EditorPrefs.SetBool(PrefKey, true);
             ApplySetup();
         }
 
-        [MenuItem("Survival Game/15. Configurar NPC Capitao Rowan (Modelo + Idle)")]
+        [MenuItem("Survival Game/15. Configurar NPCs de Pedra-Clara (Modelos + Idle)")]
         public static void ApplySetup()
         {
-            if (!File.Exists(RowanFbxPath) || !File.Exists(RowanIdleFbxPath)) return;
+            ConfigureHumanoidNpc(RowanFbxPath, RowanIdleFbxPath, RowanCtrlPath);
+            ConfigureHumanoidNpc(ElaraFbxPath, ElaraIdleFbxPath, ElaraCtrlPath);
+            AssetDatabase.SaveAssets();
+        }
 
-            // 1. Configure Rowan FBX as Humanoid
-            var modelImp = AssetImporter.GetAtPath(RowanFbxPath) as ModelImporter;
+        private static void ConfigureHumanoidNpc(string fbxPath, string idleFbxPath, string ctrlPath)
+        {
+            if (!File.Exists(fbxPath) || !File.Exists(idleFbxPath)) return;
+
+            var modelImp = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
             if (modelImp != null)
             {
                 bool needReimport = false;
@@ -50,8 +61,7 @@ namespace Survival2D.Editor
                 if (needReimport) modelImp.SaveAndReimport();
             }
 
-            // 2. Import Offensive Idle as looping Humanoid clip
-            var animImp = AssetImporter.GetAtPath(RowanIdleFbxPath) as ModelImporter;
+            var animImp = AssetImporter.GetAtPath(idleFbxPath) as ModelImporter;
             if (animImp != null)
             {
                 animImp.animationType = ModelImporterAnimationType.Human;
@@ -74,7 +84,7 @@ namespace Survival2D.Editor
             }
 
             AnimationClip idleClip = null;
-            foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(RowanIdleFbxPath))
+            foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(idleFbxPath))
             {
                 if (obj is AnimationClip ac && !ac.name.StartsWith("__preview__"))
                 {
@@ -84,11 +94,10 @@ namespace Survival2D.Editor
             }
             if (idleClip == null) return;
 
-            // 3. Build or update CapitaoRowanAnimator.controller
-            var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(RowanCtrlPath);
+            var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(ctrlPath);
             if (ctrl == null)
             {
-                ctrl = AnimatorController.CreateAnimatorControllerAtPath(RowanCtrlPath);
+                ctrl = AnimatorController.CreateAnimatorControllerAtPath(ctrlPath);
             }
 
             var sm = ctrl.layers[0].stateMachine;
@@ -110,7 +119,6 @@ namespace Survival2D.Editor
             idleState.speed = 1f;
 
             EditorUtility.SetDirty(ctrl);
-            AssetDatabase.SaveAssets();
         }
     }
 }

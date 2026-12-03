@@ -68,31 +68,11 @@ namespace Survival2D.NPC
             root.transform.position = pos;
             root.transform.rotation = Quaternion.Euler(euler);
 
-            if (objName == "NPC_CapitaoRowan")
-            {
-                GameObject rowanPrefab = Resources.Load<GameObject>("NPCs/Npc_CapitaoRowan");
-                if (rowanPrefab != null)
-                {
-                    GameObject model = Instantiate(rowanPrefab, root.transform, false);
-                    model.name = "RowanModel";
+            if (objName == "NPC_CapitaoRowan" && TrySpawnModelNpc(root, "NPCs/Npc_CapitaoRowan", "NPCs/CapitaoRowanAnimator", 2.05f, npcName, title, role, greeting))
+                return;
 
-                    Bounds b = CalculateBounds(model);
-                    float height = Mathf.Max(0.1f, b.size.y);
-                    float scale = 2.05f / height;
-                    model.transform.localScale = Vector3.one * scale;
-                    model.transform.localPosition = new Vector3(-b.center.x * scale, -b.min.y * scale, -b.center.z * scale);
-
-                    var anim = model.GetComponentInChildren<Animator>();
-                    if (anim == null) anim = model.AddComponent<Animator>();
-                    var ctrl = Resources.Load<RuntimeAnimatorController>("NPCs/CapitaoRowanAnimator");
-                    if (ctrl != null) anim.runtimeAnimatorController = ctrl;
-                    anim.applyRootMotion = false;
-
-                    var npcComp = root.AddComponent<NpcInteractable>();
-                    npcComp.Initialize(npcName, title, role, greeting);
-                    return;
-                }
-            }
+            if (objName == "NPC_MercadoraElara" && TrySpawnModelNpc(root, "NPCs/Npc_MercadoraElara", "NPCs/MercadoraElaraAnimator", 1.90f, npcName, title, role, greeting))
+                return;
 
             Shader toonShader = Shader.Find("Survival2D/ComicToonURP") ?? Shader.Find("Universal Render Pipeline/Lit");
             Material bodyMat = new Material(toonShader);
@@ -123,6 +103,39 @@ namespace Survival2D.NPC
 
             var npc = root.AddComponent<NpcInteractable>();
             npc.Initialize(npcName, title, role, greeting);
+        }
+
+        private static bool TrySpawnModelNpc(
+            GameObject root,
+            string modelResource,
+            string animResource,
+            float targetHeight,
+            string npcName,
+            string title,
+            NpcRole role,
+            string greeting)
+        {
+            GameObject prefab = Resources.Load<GameObject>(modelResource);
+            if (prefab == null) return false;
+
+            GameObject model = Instantiate(prefab, root.transform, false);
+            model.name = "NpcModel";
+
+            Bounds b = CalculateBounds(model);
+            float height = Mathf.Max(0.1f, b.size.y);
+            float scale = targetHeight / height;
+            model.transform.localScale = Vector3.one * scale;
+            model.transform.localPosition = new Vector3(-b.center.x * scale, -b.min.y * scale, -b.center.z * scale);
+
+            var anim = model.GetComponentInChildren<Animator>();
+            if (anim == null) anim = model.AddComponent<Animator>();
+            var ctrl = Resources.Load<RuntimeAnimatorController>(animResource);
+            if (ctrl != null) anim.runtimeAnimatorController = ctrl;
+            anim.applyRootMotion = false;
+
+            var npcComp = root.AddComponent<NpcInteractable>();
+            npcComp.Initialize(npcName, title, role, greeting);
+            return true;
         }
 
         private static Bounds CalculateBounds(GameObject go)
