@@ -75,6 +75,7 @@ namespace Survival2D.Enemies
         private float enemyRerouteCooldown;
         private static readonly Collider[] patrolOverlapBuffer = new Collider[8];
         private static readonly System.Collections.Generic.List<IsometricEnemy> ActiveEnemies = new System.Collections.Generic.List<IsometricEnemy>();
+        public static event System.Action OnAnyEnemyKilled;
 
         private const float EnemyAvoidRadius = 2.8f;
         private const float EnemyRerouteDistance = 2.2f;
@@ -590,6 +591,7 @@ namespace Survival2D.Enemies
             GameManager.Instance?.AddScore(scoreValue);
             Survival2D.Inventory.CharacterStats.Instance?.AddXP(xpReward);
             Survival2D.World.LootDropPickup.SpawnZen(transform.position, Random.Range(12, 26));
+            OnAnyEnemyKilled?.Invoke();
             EnemyDeathSkullPool.SpawnAt(transform.position);
             StartCoroutine(EnemyDeathRoutine());
         }

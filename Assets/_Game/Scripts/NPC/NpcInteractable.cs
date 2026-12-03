@@ -1,0 +1,117 @@
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.InputSystem;
+
+namespace Survival2D.NPC
+{
+    public enum NpcRole
+    {
+        QuestGiver,
+        Merchant,
+        Blacksmith
+    }
+
+    /// <summary>
+    /// Interactive medieval NPC with a world-space nameplate and [E] proximity interaction.
+    /// </summary>
+    public class NpcInteractable : MonoBehaviour
+    {
+        public string npcName = "Capitão Rowan";
+        public string npcTitle = "Missões";
+        public NpcRole role = NpcRole.QuestGiver;
+        [TextArea] public string greeting = "Bem-vindo a Pedra-Clara, viajante.";
+
+        private Transform player;
+        private Transform labelRoot;
+        private Text promptText;
+        private Camera mainCam;
+
+        private const float InteractRange = 2.8f;
+
+        public void Initialize(string nameText, string titleText, NpcRole npcRole, string greetText)
+        {
+            npcName = nameText;
+            npcTitle = titleText;
+            role = npcRole;
+            greeting = greetText;
+            BuildNameplate();
+        }
+
+        private void BuildNameplate()
+        {
+            var go = new GameObject("NpcNameplate");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, 2.35f, 0f);
+            go.transform.localScale = Vector3.one * 0.0085f;
+            labelRoot = go.transform;
+
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.sortingOrder = 30;
+
+            var rt = go.GetComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(420f, 110f);
+
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+            CreateWorldLabel(go.transform, "Name", $"{npcName}\n<size=24>[{npcTitle}]</size>", font, 30, new Color(1f, 0.88f, 0.45f, 1f), new Vector2(0f, 14f));
+            promptText = CreateWorldLabel(go.transform, "Prompt", "[E] Conversar", font, 24, new Color(0.55f, 0.94f, 1f, 1f), new Vector2(0f, -34f));
+            promptText.gameObject.SetActive(false);
+        }
+
+        private void Update()
+        {
+            if (mainCam == null) mainCam = Camera.main;
+            if (labelRoot != null && mainCam != null)
+            {
+                labelRoot.rotation = mainCam.transform.rotation;
+            }
+
+            if (player == null)
+            {
+                var p = GameObject.FindGameObjectWithTag("Player");
+                if (p != null) player = p.transform;
+                if (player == null) return;
+            }
+
+            bool inRange = Vector3.Distance(transform.position, player.position) <= InteractRange;
+            if (promptText != null && promptText.gameObject.activeSelf != inRange)
+            {
+                promptText.gameObject.SetActive(inRange);
+            }
+
+            if (inRange && Time.timeScale > 0f && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+            {
+                NpcDialogShopUI.OpenFor(this);
+            }
+        }
+
+        private static Text CreateWorldLabel(Transform parent, string name, string text, Font font, int size, Color color, Vector2 pos)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(420f, 80f);
+            rt.anchoredPosition = pos;
+
+            var t = go.AddComponent<Text>();
+            t.font = font;
+            t.text = text;
+            t.fontSize = size;
+            t.fontStyle = FontStyle.Bold;
+            t.alignment = TextAnchor.MiddleCenter;
+            t.color = color;
+            t.supportRichText = true;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.raycastTarget = false;
+
+            var outline = go.AddComponent<Outline>();
+            outline.effectColor = Color.black;
+            outline.effectDistance = new Vector2(2f, -2f);
+            return t;
+        }
+    }
+}

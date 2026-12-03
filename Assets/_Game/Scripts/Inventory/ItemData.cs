@@ -229,6 +229,42 @@ namespace Survival2D.Inventory
                 shieldData.usesLiveShield3DIcon = true;
                 catalog[MainShieldId] = shieldData;
             }
+
+            if (!catalog.ContainsKey("potion_health_small"))
+            {
+                catalog["potion_health_small"] = ItemData.CreateRuntime(
+                    id: "potion_health_small",
+                    name: "Poção de Vida",
+                    desc: "Restaura 35 pontos de vida instantaneamente.",
+                    rarity: ItemRarity.Comum,
+                    category: ItemCategory.Consumivel,
+                    slot: EquipSlotType.None,
+                    typeLabel: "Consumível",
+                    shortCode: "VID",
+                    reqLevel: 1,
+                    maxStack: 99,
+                    tradeable: true,
+                    atk: 0, def: 0, str: 0, agi: 0, hp: 35, mana: 0, crit: 0f
+                );
+            }
+
+            if (!catalog.ContainsKey("elixir_strength"))
+            {
+                catalog["elixir_strength"] = ItemData.CreateRuntime(
+                    id: "elixir_strength",
+                    name: "Elixir de Força",
+                    desc: "Preparado alquímico da Liga Dourada que fortalece o guerreiro.",
+                    rarity: ItemRarity.Raro,
+                    category: ItemCategory.Consumivel,
+                    slot: EquipSlotType.None,
+                    typeLabel: "Consumível",
+                    shortCode: "FOR",
+                    reqLevel: 1,
+                    maxStack: 99,
+                    tradeable: true,
+                    atk: 0, def: 0, str: 5, agi: 0, hp: 0, mana: 0, crit: 0f
+                );
+            }
         }
 
         public static ItemData Get(string itemId)
