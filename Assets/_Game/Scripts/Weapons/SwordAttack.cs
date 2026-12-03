@@ -190,6 +190,8 @@ namespace Survival2D.Weapons
             TriggerAttackVisuals(false);
 
             Vector3 origin = transform.position + Vector3.up * 1.15f;
+            var arcMod = heroAnimator != null ? heroAnimator.GetComponent<Survival2D.Player.OpenSwordArcModifier>() : null;
+            SwordSlashTipVfxPool.SpawnAt(origin + forward * 1.35f, arcMod, swingFlip);
 
             Collider[] hits = Physics.OverlapSphere(origin, attackRange);
             bool hitAny = false;

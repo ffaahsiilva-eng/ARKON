@@ -339,6 +339,15 @@ namespace Survival2D.Player
             thrustTimer = 0f;
         }
 
+        public Vector3 GetSwordTipWorldPosition(Vector3 fallbackPos)
+        {
+            if (swordPivot != null)
+            {
+                return swordPivot.TransformPoint(localTipInPivot);
+            }
+            return fallbackPos;
+        }
+
         public void SetCustomSwordAxis(Transform customPivot, Vector3 gripLocalInPivot, Vector3 bladeDirLocalInPivot)
         {
             swordPivot = customPivot;
