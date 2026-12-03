@@ -22,7 +22,7 @@ namespace Survival2D.NPC
             SpawnNpcIfMissing(
                 "NPC_CapitaoRowan",
                 new Vector3(-5.2f, 0f, 5.2f),
-                new Vector3(0f, 135f, 0f),
+                new Vector3(0f, 225f, 0f),
                 "Capitão Rowan",
                 "Missões",
                 NpcRole.QuestGiver,
@@ -129,16 +129,18 @@ namespace Survival2D.NPC
             model.transform.localScale = Vector3.one;
 
             var anim = model.GetComponentInChildren<Animator>();
-            if (anim == null) anim = model.AddComponent<Animator>();
-            if (anim.avatar == null || !anim.avatar.isHuman)
+            bool useHumanoidAnim = anim != null && anim.avatar != null && anim.avatar.isHuman;
+            if (useHumanoidAnim)
             {
-                Avatar humanAvatar = TryBuildTripoHumanoidAvatar(anim.gameObject);
-                if (humanAvatar != null) anim.avatar = humanAvatar;
+                var ctrl = Resources.Load<RuntimeAnimatorController>(animResource);
+                if (ctrl != null) anim.runtimeAnimatorController = ctrl;
+                anim.applyRootMotion = false;
+                anim.Update(0.02f);
             }
-            var ctrl = Resources.Load<RuntimeAnimatorController>(animResource);
-            if (ctrl != null) anim.runtimeAnimatorController = ctrl;
-            anim.applyRootMotion = false;
-            anim.Update(0.02f);
+            else
+            {
+                if (anim != null) anim.enabled = false;
+            }
 
             foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
@@ -168,102 +170,50 @@ namespace Survival2D.NPC
                         model.transform.position += new Vector3(0f, deltaY, 0f);
                 }
             }
+            else if (root.name == "NPC_CapitaoRowan")
+            {
+                AlignTripoFrontToCamera(root.transform, model.transform);
+            }
+
+            if (!useHumanoidAnim)
+            {
+                var tripoIdle = model.AddComponent<TripoNpcIdleAnimator>();
+                tripoIdle.Initialize(root.transform);
+            }
 
             var npcComp = root.AddComponent<NpcInteractable>();
             npcComp.Initialize(npcName, title, role, greeting);
             return true;
         }
 
-        private static Avatar TryBuildTripoHumanoidAvatar(GameObject avatarRoot)
+        private static void AlignTripoFrontToCamera(Transform root, Transform model)
         {
-            if (avatarRoot == null) return null;
+            Transform lArm = FindChildRecursive(model, "L_Upperarm");
+            Transform rArm = FindChildRecursive(model, "R_Upperarm");
+            if (lArm == null || rArm == null) return;
 
-            var byName = new Dictionary<string, Transform>();
-            var allTransforms = avatarRoot.GetComponentsInChildren<Transform>(true);
-            for (int i = 0; i < allTransforms.Length; i++)
+            Vector3 rightDir = rArm.position - lArm.position;
+            rightDir.y = 0f;
+            if (rightDir.sqrMagnitude < 0.0001f) return;
+            rightDir.Normalize();
+
+            Vector3 actualForward = Vector3.Cross(rightDir, Vector3.up).normalized;
+            // Isometric camera looks along Yaw = 45 deg, so facing the camera is Yaw = 225 deg
+            Vector3 desiredForward = Quaternion.Euler(0f, 225f, 0f) * Vector3.forward;
+            Quaternion delta = Quaternion.FromToRotation(actualForward, desiredForward);
+            root.rotation = delta * root.rotation;
+        }
+
+        private static Transform FindChildRecursive(Transform parent, string targetName)
+        {
+            if (parent == null) return null;
+            if (parent.name == targetName) return parent;
+            for (int i = 0; i < parent.childCount; i++)
             {
-                Transform t = allTransforms[i];
-                if (!byName.ContainsKey(t.name))
-                    byName[t.name] = t;
+                var found = FindChildRecursive(parent.GetChild(i), targetName);
+                if (found != null) return found;
             }
-
-            if (!byName.ContainsKey("Hip") || !byName.ContainsKey("Head"))
-                return null;
-
-            string[,] map = new string[,]
-            {
-                { "Hip", "Hips" },
-                { "Waist", "Spine" },
-                { "Spine01", "Chest" },
-                { "Spine02", "UpperChest" },
-                { "NeckTwist01", "Neck" },
-                { "Head", "Head" },
-                { "L_Clavicle", "LeftShoulder" },
-                { "L_Upperarm", "LeftUpperArm" },
-                { "L_Forearm", "LeftLowerArm" },
-                { "L_Hand", "LeftHand" },
-                { "R_Clavicle", "RightShoulder" },
-                { "R_Upperarm", "RightUpperArm" },
-                { "R_Forearm", "RightLowerArm" },
-                { "R_Hand", "RightHand" },
-                { "L_Thigh", "LeftUpperLeg" },
-                { "L_Calf", "LeftLowerLeg" },
-                { "L_Foot", "LeftFoot" },
-                { "R_Thigh", "RightUpperLeg" },
-                { "R_Calf", "RightLowerLeg" },
-                { "R_Foot", "RightFoot" }
-            };
-
-            var humanBones = new List<HumanBone>();
-            for (int i = 0; i < map.GetLength(0); i++)
-            {
-                string boneName = map[i, 0];
-                string humanName = map[i, 1];
-                if (!byName.ContainsKey(boneName)) continue;
-
-                humanBones.Add(new HumanBone
-                {
-                    boneName = boneName,
-                    humanName = humanName,
-                    limit = new HumanLimit { useDefaultValues = true }
-                });
-            }
-
-            if (humanBones.Count < 15) return null;
-
-            var skelBones = new List<SkeletonBone>(byName.Count);
-            foreach (var kv in byName)
-            {
-                Transform t = kv.Value;
-                skelBones.Add(new SkeletonBone
-                {
-                    name = t.name,
-                    position = t.localPosition,
-                    rotation = t.localRotation,
-                    scale = t.localScale
-                });
-            }
-
-            var desc = new HumanDescription
-            {
-                human = humanBones.ToArray(),
-                skeleton = skelBones.ToArray(),
-                upperArmTwist = 0.5f,
-                lowerArmTwist = 0.5f,
-                upperLegTwist = 0.5f,
-                lowerLegTwist = 0.5f,
-                armStretch = 0.05f,
-                legStretch = 0.05f,
-                feetSpacing = 0.0f,
-                hasTranslationDoF = false
-            };
-
-            Avatar avatar = AvatarBuilder.BuildHumanAvatar(avatarRoot, desc);
-            if (avatar == null || !avatar.isValid || !avatar.isHuman)
-                return null;
-
-            avatar.name = "TripoRuntimeHumanAvatar";
-            return avatar;
+            return null;
         }
 
         private static Bounds CalculateBounds(GameObject go)
@@ -279,6 +229,87 @@ namespace Survival2D.NPC
             }
             if (!has) b = new Bounds(go.transform.position, new Vector3(1f, 2f, 1f));
             return b;
+        }
+    }
+
+    /// <summary>
+    /// Gentle, bind-pose-safe idle breathing animation for Tripo GLB NPCs.
+    /// Applies small world-space-aligned rotations relative to each bone's natural bind pose
+    /// so the character never twists or distorts.
+    /// </summary>
+    public class TripoNpcIdleAnimator : MonoBehaviour
+    {
+        private Transform rootTransform;
+        private Transform spineBone;
+        private Transform chestBone;
+        private Transform headBone;
+        private Transform leftArmBone;
+        private Transform rightArmBone;
+
+        private Quaternion spineBaseRot;
+        private Quaternion chestBaseRot;
+        private Quaternion headBaseRot;
+        private Quaternion leftArmBaseRot;
+        private Quaternion rightArmBaseRot;
+        private Vector3 modelBaseLocalPos;
+        private float phaseOffset;
+        private bool initialized;
+
+        public void Initialize(Transform root)
+        {
+            rootTransform = root;
+            spineBone = FindBone(transform, "Spine01");
+            chestBone = FindBone(transform, "Spine02");
+            headBone = FindBone(transform, "Head");
+            leftArmBone = FindBone(transform, "L_Upperarm");
+            rightArmBone = FindBone(transform, "R_Upperarm");
+
+            if (spineBone != null) spineBaseRot = spineBone.localRotation;
+            if (chestBone != null) chestBaseRot = chestBone.localRotation;
+            if (headBone != null) headBaseRot = headBone.localRotation;
+            if (leftArmBone != null) leftArmBaseRot = leftArmBone.localRotation;
+            if (rightArmBone != null) rightArmBaseRot = rightArmBone.localRotation;
+
+            modelBaseLocalPos = transform.localPosition;
+            phaseOffset = Random.Range(0f, Mathf.PI * 2f);
+            initialized = true;
+        }
+
+        private void LateUpdate()
+        {
+            if (!initialized || rootTransform == null) return;
+
+            float t = Time.time * 1.9f + phaseOffset;
+            float breath = Mathf.Sin(t);
+            float slowLook = Mathf.Sin(t * 0.45f);
+
+            // Subtle vertical breathing on the model root
+            transform.localPosition = modelBaseLocalPos + new Vector3(0f, breath * 0.012f, 0f);
+
+            // Apply small pitch/yaw offsets around root's right/up axes converted to each bone's parent local space
+            ApplyOffset(spineBone, spineBaseRot, rootTransform.right, breath * 1.6f);
+            ApplyOffset(chestBone, chestBaseRot, rootTransform.right, breath * 2.0f);
+            ApplyOffset(headBone, headBaseRot, rootTransform.up, slowLook * 4.5f);
+            ApplyOffset(leftArmBone, leftArmBaseRot, rootTransform.forward, breath * 1.8f);
+            ApplyOffset(rightArmBone, rightArmBaseRot, rootTransform.forward, -breath * 1.8f);
+        }
+
+        private static void ApplyOffset(Transform bone, Quaternion baseRot, Vector3 worldAxis, float angleDeg)
+        {
+            if (bone == null || bone.parent == null) return;
+            Vector3 localAxis = bone.parent.InverseTransformDirection(worldAxis).normalized;
+            bone.localRotation = Quaternion.AngleAxis(angleDeg, localAxis) * baseRot;
+        }
+
+        private static Transform FindBone(Transform parent, string boneName)
+        {
+            if (parent.name == boneName) return parent;
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                var found = FindBone(parent.GetChild(i), boneName);
+                if (found != null) return found;
+            }
+            return null;
         }
     }
 }
