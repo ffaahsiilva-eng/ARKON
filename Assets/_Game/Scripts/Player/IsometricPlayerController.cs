@@ -145,8 +145,9 @@ namespace Survival2D.Player
                 heroAnimator.SetBool(InSafeHash, inSafe);
                 heroAnimator.SetBool(HasWeaponHash, Survival2D.UI.ArkonInventoryWindow.IsSwordEquipped);
                 Vector3 v = rb.linearVelocity;
-                float horizSpeed = attackMoveLockTimer > 0f ? 0f : new Vector2(v.x, v.z).magnitude;
-                heroAnimator.SetFloat(SpeedHash, horizSpeed, attackMoveLockTimer > 0f ? 0.01f : 0.08f, Time.deltaTime);
+                bool isBlocking = playerHealth != null && playerHealth.IsBlocking;
+                float horizSpeed = (attackMoveLockTimer > 0f || isBlocking) ? 0f : new Vector2(v.x, v.z).magnitude;
+                heroAnimator.SetFloat(SpeedHash, horizSpeed, (attackMoveLockTimer > 0f || isBlocking) ? 0.01f : 0.08f, Time.deltaTime);
 
                 if (inSafe && horizSpeed > 0.25f && !isDashing && heroAnimator.HasState(0, SafeWalkStateHash))
                 {
@@ -279,7 +280,8 @@ namespace Survival2D.Player
                 : moveSpeed * (isSprinting ? sprintSpeedMultiplier : 1f);
             if (playerHealth != null && playerHealth.IsBlocking)
             {
-                activeSpeed = moveSpeed * 0.4f;
+                rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+                return;
             }
             rb.linearVelocity = new Vector3(moveInput.x * activeSpeed, rb.linearVelocity.y, moveInput.z * activeSpeed);
         }
@@ -349,6 +351,17 @@ namespace Survival2D.Player
                 Quaternion dashRot = Quaternion.LookRotation(dashDirection, Vector3.up);
                 transform.rotation = Quaternion.Slerp(transform.rotation, dashRot, rotationSpeed * 1.5f * Time.deltaTime);
                 if (rb != null) rb.rotation = transform.rotation;
+                return;
+            }
+
+            if (playerHealth != null && playerHealth.IsBlocking)
+            {
+                if (TryGetMouseAimDirection(transform, mainCamera != null ? mainCamera : Camera.main, out Vector3 aimDir, 1.15f))
+                {
+                    Quaternion blockRot = Quaternion.LookRotation(aimDir, Vector3.up);
+                    transform.rotation = Quaternion.Slerp(transform.rotation, blockRot, rotationSpeed * 1.4f * Time.deltaTime);
+                    if (rb != null) rb.rotation = transform.rotation;
+                }
                 return;
             }
 
