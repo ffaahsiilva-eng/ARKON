@@ -27,6 +27,10 @@ namespace Survival2D.UI
 
         private Health playerHealth;
         private IsometricPlayerController isoPlayer;
+        private Image hpOrbFill;
+        private Text hpOrbText;
+        private Image staminaOrbFill;
+        private Text staminaOrbText;
 
         private void Start()
         {
@@ -34,6 +38,7 @@ namespace Survival2D.UI
             if (restartButton != null) restartButton.onClick.AddListener(OnRestartClicked);
 
             ReplaceTimerWithLogo();
+            ReplaceBottomHudWithDragonBar();
 
             if (GameManager.Instance != null)
             {
@@ -60,6 +65,14 @@ namespace Survival2D.UI
                 if (staminaText != null)
                 {
                     staminaText.text = $"{isoPlayer.StaminaPercent}%";
+                }
+                if (staminaOrbFill != null)
+                {
+                    staminaOrbFill.fillAmount = isoPlayer.StaminaNormalized;
+                }
+                if (staminaOrbText != null)
+                {
+                    staminaOrbText.text = $"{isoPlayer.StaminaPercent}%";
                 }
             }
 
@@ -99,6 +112,15 @@ namespace Survival2D.UI
             if (healthText != null)
             {
                 healthText.text = $"{current}/{max}";
+            }
+
+            if (hpOrbFill != null)
+            {
+                hpOrbFill.fillAmount = max > 0 ? Mathf.Clamp01((float)current / max) : 0f;
+            }
+            if (hpOrbText != null)
+            {
+                hpOrbText.text = $"{current}/{max}";
             }
         }
 
@@ -140,6 +162,147 @@ namespace Survival2D.UI
             rawImg.texture = logoTex;
             rawImg.color = Color.white;
             rawImg.raycastTarget = false;
+        }
+
+        private void ReplaceBottomHudWithDragonBar()
+        {
+            // Hide legacy bars and controls hint
+            if (healthSlider != null)
+            {
+                Transform barRoot = healthSlider.transform.parent != null ? healthSlider.transform.parent : healthSlider.transform;
+                barRoot.gameObject.SetActive(false);
+            }
+            if (staminaSlider != null)
+            {
+                Transform barRoot = staminaSlider.transform.parent != null ? staminaSlider.transform.parent : staminaSlider.transform;
+                barRoot.gameObject.SetActive(false);
+            }
+            if (healthText != null && healthText.gameObject.activeInHierarchy) healthText.gameObject.SetActive(false);
+            if (staminaText != null && staminaText.gameObject.activeInHierarchy) staminaText.gameObject.SetActive(false);
+
+            var hintObj = GameObject.Find("ControlsHint");
+            if (hintObj != null) hintObj.SetActive(false);
+
+            Texture2D barTex = Resources.Load<Texture2D>("UI/ArkonBottomBar");
+            if (barTex == null) return;
+
+            Transform hudRoot = timerText != null ? timerText.transform.parent : transform;
+            if (hudRoot == null) return;
+
+            var barGo = new GameObject("ArkonDragonBottomBar");
+            barGo.transform.SetParent(hudRoot, false);
+
+            var barRt = barGo.AddComponent<RectTransform>();
+            barRt.anchorMin = new Vector2(0.5f, 0f);
+            barRt.anchorMax = new Vector2(0.5f, 0f);
+            barRt.pivot = new Vector2(0.5f, 0f);
+            barRt.anchoredPosition = new Vector2(0f, 6f);
+
+            float targetHeight = 210f;
+            float aspect = barTex.height > 0 ? (float)barTex.width / barTex.height : 3.0f;
+            barRt.sizeDelta = new Vector2(targetHeight * aspect, targetHeight);
+
+            var frameImg = barGo.AddComponent<RawImage>();
+            frameImg.texture = barTex;
+            frameImg.color = Color.white;
+            frameImg.raycastTarget = false;
+
+            Sprite circleSprite = CreateOrbSprite();
+
+            // Left Orb = Health (Crimson Red)
+            CreateOrbOverlay(
+                barGo.transform,
+                "HealthOrb",
+                new Vector2(0.089f, 0.395f),
+                targetHeight * 0.35f,
+                circleSprite,
+                new Color(0.84f, 0.12f, 0.16f, 0.88f),
+                out hpOrbFill,
+                out hpOrbText
+            );
+
+            // Right Orb = Stamina / Energy (Arcane Cyan)
+            CreateOrbOverlay(
+                barGo.transform,
+                "StaminaOrb",
+                new Vector2(0.911f, 0.395f),
+                targetHeight * 0.35f,
+                circleSprite,
+                new Color(0.14f, 0.68f, 0.94f, 0.88f),
+                out staminaOrbFill,
+                out staminaOrbText
+            );
+        }
+
+        private static void CreateOrbOverlay(
+            Transform parent,
+            string name,
+            Vector2 anchorPos,
+            float size,
+            Sprite circleSprite,
+            Color orbColor,
+            out Image fillImg,
+            out Text valueText)
+        {
+            var orbGo = new GameObject(name);
+            orbGo.transform.SetParent(parent, false);
+            var rt = orbGo.AddComponent<RectTransform>();
+            rt.anchorMin = anchorPos;
+            rt.anchorMax = anchorPos;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(size, size);
+
+            fillImg = orbGo.AddComponent<Image>();
+            fillImg.sprite = circleSprite;
+            fillImg.type = Image.Type.Filled;
+            fillImg.fillMethod = Image.FillMethod.Vertical;
+            fillImg.fillOrigin = (int)Image.OriginVertical.Bottom;
+            fillImg.fillAmount = 1f;
+            fillImg.color = orbColor;
+            fillImg.raycastTarget = false;
+
+            var txtGo = new GameObject("Value");
+            txtGo.transform.SetParent(orbGo.transform, false);
+            var txtRt = txtGo.AddComponent<RectTransform>();
+            txtRt.anchorMin = Vector2.zero;
+            txtRt.anchorMax = Vector2.one;
+            txtRt.offsetMin = Vector2.zero;
+            txtRt.offsetMax = Vector2.zero;
+
+            valueText = txtGo.AddComponent<Text>();
+            valueText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            valueText.fontSize = 15;
+            valueText.fontStyle = FontStyle.Bold;
+            valueText.alignment = TextAnchor.MiddleCenter;
+            valueText.color = Color.white;
+            valueText.raycastTarget = false;
+
+            var outline = txtGo.AddComponent<Outline>();
+            outline.effectColor = new Color(0f, 0f, 0f, 0.95f);
+            outline.effectDistance = new Vector2(1.4f, -1.4f);
+        }
+
+        private static Sprite CreateOrbSprite()
+        {
+            const int res = 128;
+            var tex = new Texture2D(res, res, TextureFormat.ARGB32, false);
+            float center = (res - 1) * 0.5f;
+            float radius = res * 0.48f;
+
+            for (int y = 0; y < res; y++)
+            {
+                for (int x = 0; x < res; x++)
+                {
+                    float dx = x - center;
+                    float dy = y - center;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    float edge = Mathf.Clamp01((radius - dist) * 0.7f);
+                    float grad = 0.72f + 0.28f * (1f - Mathf.Clamp01(dist / radius));
+                    tex.SetPixel(x, y, new Color(grad, grad, grad, edge));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, res, res), new Vector2(0.5f, 0.5f), 100f);
         }
 
         private void OnPlayerDeath()
