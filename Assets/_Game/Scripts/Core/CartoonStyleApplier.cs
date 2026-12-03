@@ -92,10 +92,12 @@ namespace Survival2D.Core
             Application.targetFrameRate = 120;
             QualitySettings.antiAliasing = 2;
             QualitySettings.shadows = UnityEngine.ShadowQuality.All;
-            QualitySettings.shadowResolution = UnityEngine.ShadowResolution.High;
+            QualitySettings.shadowResolution = UnityEngine.ShadowResolution.Medium;
             QualitySettings.shadowCascades = 1;
             QualitySettings.shadowDistance = 28f;
             QualitySettings.pixelLightCount = 2;
+            QualitySettings.asyncUploadTimeSlice = 4;
+            QualitySettings.asyncUploadBufferSize = 32;
 
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {
@@ -1146,6 +1148,7 @@ namespace Survival2D.Core
             float baseWidth = Mathf.Max(0.1f, Mathf.Max(b.size.x, b.size.z));
 
             Material[] sharedGrassMats = null;
+            Mesh[] sharedGrassMeshes = null;
             int idx = 0;
 
             void SpawnGrassTile(float px, float pz, float tileWidth, float baseY)
@@ -1163,7 +1166,24 @@ namespace Survival2D.Core
                     Destroy(col);
                 }
 
-                SimplifyHierarchyMeshes(inst, 48);
+                var grassFilters = inst.GetComponentsInChildren<MeshFilter>(true);
+                if (sharedGrassMeshes == null)
+                {
+                    SimplifyHierarchyMeshes(inst, 48);
+                    sharedGrassMeshes = new Mesh[grassFilters.Length];
+                    for (int gf = 0; gf < grassFilters.Length; gf++)
+                    {
+                        sharedGrassMeshes[gf] = grassFilters[gf] != null ? grassFilters[gf].sharedMesh : null;
+                    }
+                }
+                else
+                {
+                    for (int gf = 0; gf < grassFilters.Length && gf < sharedGrassMeshes.Length; gf++)
+                    {
+                        if (grassFilters[gf] != null && sharedGrassMeshes[gf] != null)
+                            grassFilters[gf].sharedMesh = sharedGrassMeshes[gf];
+                    }
+                }
 
                 if (sharedGrassMats == null)
                 {

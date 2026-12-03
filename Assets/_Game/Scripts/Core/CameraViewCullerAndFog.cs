@@ -29,6 +29,7 @@ namespace Survival2D.Core
 
         private float cullTimer;
         private float rescanTimer = 0.25f;
+        private bool scannedStaticProps;
 
         private RectTransform fogRect;
         private Transform playerTransform;
@@ -49,14 +50,14 @@ namespace Survival2D.Core
             rescanTimer -= Time.deltaTime;
             if (rescanTimer <= 0f)
             {
-                rescanTimer = 2.0f;
+                rescanTimer = 2.5f;
                 ScanSceneCullables();
             }
 
             cullTimer -= Time.deltaTime;
             if (cullTimer <= 0f)
             {
-                cullTimer = 0.08f;
+                cullTimer = 0.12f;
                 UpdateFrustumCulling();
             }
 
@@ -176,7 +177,10 @@ namespace Survival2D.Core
                 });
             }
 
-            // 2. Static map props, grass tiles, houses, trees, lamps, walls
+            // 2. Static map props, grass tiles, houses, trees, lamps, walls (scanned ONCE to avoid periodic scene-wide FindObjectsByType hitches)
+            if (scannedStaticProps) return;
+            scannedStaticProps = true;
+
             var allTransforms = FindObjectsByType<Transform>();
             for (int i = 0; i < allTransforms.Length; i++)
             {
