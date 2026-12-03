@@ -37,6 +37,7 @@ namespace Survival2D.Inventory
         public float CritChance { get; private set; }
 
         public event Action OnStatsUpdated;
+        public event Action<int> OnLevelUp;
 
         private void Awake()
         {
@@ -109,7 +110,12 @@ namespace Survival2D.Inventory
                 xpToNextLevel = Mathf.RoundToInt(xpToNextLevel * 1.35f);
                 leveledUp = true;
             }
-            if (leveledUp) Recalculate(EquipmentManager.Instance);
+            if (leveledUp)
+            {
+                Recalculate(EquipmentManager.Instance);
+                OnLevelUp?.Invoke(Level);
+                LevelUpBrushTornado.SpawnOnPlayer(Level);
+            }
         }
 
         public string GetHeroName() => ArkonCharacterSelectScreen.SelectedCharacterName;
