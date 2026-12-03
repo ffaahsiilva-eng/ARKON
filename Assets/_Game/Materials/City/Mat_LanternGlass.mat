@@ -35,6 +35,10 @@ Material:
     - _RampSmooth: 0.08
     - _RampThreshold: 0.34
     - _SpecStrength: 0.18
+    - _StencilComp: 8
+    - _StencilPass: 0
+    - _StencilRef: 0
+    - _StencilWriteMask: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 0.88, b: 0.48, a: 1}
     - _EmissionColor: {r: 2.3, g: 1.45, b: 0.45, a: 1}

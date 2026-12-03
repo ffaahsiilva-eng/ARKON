@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Mat_BrazierFire
-  m_Shader: {fileID: 4800000, guid: b03a3dc3ccdf39242ac72766404d247a, type: 3}
+  m_Shader: {fileID: 4800000, guid: a5a518efacede4f42b422059691919be, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -30,16 +30,18 @@ Material:
     m_Ints: []
     m_Floats:
     - _ColorLift: 0.02
-    - _OutlineSmooth: 0.045
-    - _OutlineStrength: 0
-    - _OutlineThreshold: 0.72
+    - _Cutoff: 0.5
+    - _OutlineWidth: 0
     - _RampSmooth: 0.08
     - _RampThreshold: 0.34
-    - _Saturation: 1.32
+    - _SpecStrength: 0.18
+    - _StencilComp: 8
+    - _StencilPass: 0
+    - _StencilRef: 0
+    - _StencilWriteMask: 0
     m_Colors:
-    - _AnimParams: {r: 0, g: 0, b: -0.5, a: 1}
-    - _BaseColor: {r: 1, g: 0.65, b: 0.15, a: 1}
-    - _EmissionColor: {r: 2.8, g: 1.2, b: 0.2, a: 1}
+    - _BaseColor: {r: 1, g: 0.65, b: 0.12, a: 1}
+    - _EmissionColor: {r: 1.8, g: 0.72, b: 0.08, a: 1}
     - _OutlineColor: {r: 0.05, g: 0.05, b: 0.08, a: 1}
     - _ShadowColor: {r: 0.42, g: 0.47, b: 0.63, a: 1}
   m_BuildTextureStacks: []

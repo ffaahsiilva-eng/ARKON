@@ -73,3 +73,9 @@ crashlytics-build.properties
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Large generated/recovery folders (>100MB GitHub limit or crash recovery)
+/Assets/_Game/Models/TripoRigged/
+/Assets/_Game/Models/TripoRigged.meta
+/Assets/_Recovery/
+/Assets/_Recovery.meta
