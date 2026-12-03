@@ -21,6 +21,7 @@ Shader "Survival2D/ComicToonURP"
         _WindSpeed ("Wind Speed", Range(0.0, 8.0)) = 2.0
 
         [HideInInspector] _Cutoff ("Alpha Cutoff", Range(0.0, 1.0)) = 0.5
+        [HideInInspector] _FadeAlpha ("Fade Alpha", Range(0.0, 1.0)) = 1.0
         [HideInInspector] _StencilRef ("Stencil Reference", Float) = 0
         [HideInInspector] _StencilWriteMask ("Stencil Write Mask", Float) = 0
         [HideInInspector] _StencilComp ("Stencil Comparison", Float) = 8
@@ -57,7 +58,17 @@ Shader "Survival2D/ComicToonURP"
             float _WindStrength;
             float _WindSpeed;
             half _Cutoff;
+            half _FadeAlpha;
         CBUFFER_END
+
+        inline void ApplyFadeDither(float2 posCS, half fadeAlpha)
+        {
+            if (fadeAlpha < 0.999)
+            {
+                half dither = frac(52.9829189 * frac(dot(floor(posCS), float2(0.06711056, 0.00583715))));
+                clip(fadeAlpha - dither - 0.001);
+            }
+        }
 
         inline void ApplyComicWind(inout float3 positionWS, float localY)
         {
@@ -155,6 +166,7 @@ Shader "Survival2D/ComicToonURP"
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                ApplyFadeDither(input.positionCS.xy, _FadeAlpha);
 
                 half4 texColor = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
                 half3 liftedTex = lerp(texColor.rgb, half3(1.0, 1.0, 1.0), _ColorLift);
@@ -285,6 +297,7 @@ Shader "Survival2D/ComicToonURP"
             half4 OcclFrag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                ApplyFadeDither(input.positionCS.xy, _FadeAlpha);
                 half4 texColor = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
                 half3 normalWS = normalize(input.normalWS);
                 half3 viewDirWS = normalize(GetWorldSpaceViewDir(input.positionWS));
@@ -362,6 +375,7 @@ Shader "Survival2D/ComicToonURP"
             half4 OutlineFrag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                ApplyFadeDither(input.positionCS.xy, _FadeAlpha);
                 clip(_OutlineWidth - 0.0001);
                 half3 col = MixFog(_OutlineColor.rgb, input.fogFactor);
                 return half4(col, 1.0);
@@ -431,6 +445,7 @@ Shader "Survival2D/ComicToonURP"
             half4 ShadowFrag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                ApplyFadeDither(input.positionCS.xy, _FadeAlpha);
                 return 0;
             }
             ENDHLSL
@@ -477,6 +492,8 @@ Shader "Survival2D/ComicToonURP"
 
             half4 DepthFrag(Varyings input) : SV_Target
             {
+                UNITY_SETUP_INSTANCE_ID(input);
+                ApplyFadeDither(input.positionCS.xy, _FadeAlpha);
                 return 0;
             }
             ENDHLSL

@@ -20,6 +20,7 @@ Shader "Survival2D/ComicToonLiteURP"
         [Header(Procedural Run Vertex Animation)]
         _AnimParams ("Run Params (Phase, Weight, MinY, Height)", Vector) = (0, 0, -0.5, 1.0)
 
+        [HideInInspector] _FadeAlpha ("Fade Alpha", Range(0.0, 1.0)) = 1.0
         [HideInInspector] _StencilRef ("Stencil Reference", Float) = 0
         [HideInInspector] _StencilWriteMask ("Stencil Write Mask", Float) = 0
         [HideInInspector] _StencilComp ("Stencil Comparison", Float) = 8
@@ -55,7 +56,17 @@ Shader "Survival2D/ComicToonLiteURP"
             half _OutlineStrength;
             half4 _OutlineColor;
             float4 _AnimParams;
+            half _FadeAlpha;
         CBUFFER_END
+
+        inline void ApplyFadeDither(float2 posCS, half fadeAlpha)
+        {
+            if (fadeAlpha < 0.999)
+            {
+                half dither = frac(52.9829189 * frac(dot(floor(posCS), float2(0.06711056, 0.00583715))));
+                clip(fadeAlpha - dither - 0.001);
+            }
+        }
 
         float3 ApplyRunDeformation(float3 posOS)
         {
@@ -163,6 +174,7 @@ Shader "Survival2D/ComicToonLiteURP"
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                ApplyFadeDither(input.positionCS.xy, _FadeAlpha);
 
                 half4 texColor = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
 
@@ -301,6 +313,7 @@ Shader "Survival2D/ComicToonLiteURP"
             half4 OcclFrag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                ApplyFadeDither(input.positionCS.xy, _FadeAlpha);
 
                 half4 texColor = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
                 half luma = dot(texColor.rgb, half3(0.2126, 0.7152, 0.0722));
@@ -391,6 +404,7 @@ Shader "Survival2D/ComicToonLiteURP"
             half4 ShadowFrag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                ApplyFadeDither(input.positionCS.xy, _FadeAlpha);
                 return 0;
             }
             ENDHLSL

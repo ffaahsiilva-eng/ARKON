@@ -57,6 +57,7 @@ namespace Survival2D.Enemies
         private MaterialPropertyBlock mpb;
 
         private static readonly int BaseColorId      = Shader.PropertyToID("_BaseColor");
+        private static readonly int FadeAlphaId      = Shader.PropertyToID("_FadeAlpha");
         private static readonly int EmissionColorId  = Shader.PropertyToID("_EmissionColor");
         private static readonly int GltfBaseColorId  = Shader.PropertyToID("baseColorFactor");
         private static readonly int GltfEmissiveId   = Shader.PropertyToID("emissiveFactor");
@@ -590,7 +591,40 @@ namespace Survival2D.Enemies
 
         private System.Collections.IEnumerator EnemyDeathRoutine()
         {
-            yield return new WaitForSeconds(20f);
+            const float solidDuration = 7.0f;
+            const float fadeDuration = 3.0f;
+
+            yield return new WaitForSeconds(solidDuration);
+
+            Renderer[] allRenderers = GetComponentsInChildren<Renderer>(true);
+            float elapsed = 0f;
+            while (elapsed < fadeDuration)
+            {
+                elapsed += Time.deltaTime;
+                float alpha = Mathf.Clamp01(1f - (elapsed / fadeDuration));
+
+                for (int i = 0; i < allRenderers.Length; i++)
+                {
+                    var r = allRenderers[i];
+                    if (r == null) continue;
+                    r.GetPropertyBlock(mpb);
+                    Material mat = r.sharedMaterial;
+                    if (mat != null && mat.HasProperty(FadeAlphaId))
+                    {
+                        mpb.SetFloat(FadeAlphaId, alpha);
+                    }
+                    else if (mat != null && mat.HasProperty(BaseColorId))
+                    {
+                        Color c = mat.GetColor(BaseColorId);
+                        c.a *= alpha;
+                        mpb.SetColor(BaseColorId, c);
+                    }
+                    r.SetPropertyBlock(mpb);
+                }
+
+                yield return null;
+            }
+
             EnemyDeathDustPool.SpawnAt(transform.position);
             Destroy(gameObject);
         }
