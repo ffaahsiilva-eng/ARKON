@@ -81,7 +81,7 @@ namespace Survival2D.Inventory
                 fallbackBadge.gameObject.SetActive(false);
                 topRightTag.text = "";
                 bottomRightQty.text = "";
-                glowOverlay.color = selected ? new Color(0.95f, 0.72f, 0.22f, 0.06f) : Color.clear;
+                glowOverlay.color = Color.clear;
                 borderOutline.effectColor = selected
                     ? new Color(0.98f, 0.78f, 0.28f, 0.55f)
                     : Color.clear;
@@ -91,7 +91,7 @@ namespace Survival2D.Inventory
             currentRarity = item.Data.rarity;
             Color rarityCol = ItemData.GetRarityColor(currentRarity);
             borderOutline.effectColor = selected ? Color.white : rarityCol;
-            glowOverlay.color = new Color(rarityCol.r, rarityCol.g, rarityCol.b, selected ? 0.26f : 0.12f);
+            glowOverlay.color = Color.clear;
 
             if (item.Data.usesLiveSword3DIcon && swordTex != null)
             {
@@ -121,11 +121,9 @@ namespace Survival2D.Inventory
 
         private void Update()
         {
-            if (hasItem && currentRarity == ItemRarity.Lendario && glowOverlay != null)
+            if (glowOverlay != null && glowOverlay.color.a > 0f)
             {
-                float pulse = 0.12f + (Mathf.Sin(Time.unscaledTime * 3.2f) * 0.5f + 0.5f) * 0.14f;
-                Color c = ItemData.GetRarityColor(ItemRarity.Lendario);
-                glowOverlay.color = new Color(c.r, c.g, c.b, isSelected ? 0.28f : pulse);
+                glowOverlay.color = Color.clear;
             }
         }
 
