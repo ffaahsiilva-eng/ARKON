@@ -205,7 +205,7 @@ namespace Survival2D.UI
             swordIconClone = Instantiate(src, swordShowcase);
             swordIconClone.SetActive(true);
             swordIconClone.transform.localPosition = Vector3.zero;
-            swordBaseLocalRot = Quaternion.Euler(0f, 0f, 170f);
+            swordBaseLocalRot = Quaternion.Euler(0f, 0f, -25f);
             swordIconClone.transform.localRotation = swordBaseLocalRot;
             swordIconClone.transform.localScale = Vector3.one;
 
@@ -213,7 +213,7 @@ namespace Survival2D.UI
             Bounds testB = CalculateBounds(swordIconClone);
             if (testB.size.x < testB.size.z)
             {
-                swordBaseLocalRot = Quaternion.Euler(0f, 90f, 170f);
+                swordBaseLocalRot = Quaternion.Euler(0f, 90f, -25f);
                 swordIconClone.transform.localRotation = swordBaseLocalRot;
             }
 
