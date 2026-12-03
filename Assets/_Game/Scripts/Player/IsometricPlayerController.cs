@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Survival2D.Core;
@@ -66,6 +67,11 @@ namespace Survival2D.Player
         private Vector3 autoMoveTarget;
         private float autoMoveStopRadius = 2.0f;
         private System.Func<Vector3?> autoMoveTargetProvider;
+        private readonly List<Vector3> autoPath = new List<Vector3>();
+        private int autoPathIndex;
+        private float autoRepathTimer;
+        private float autoStuckTimer;
+        private Vector3 autoLastProgressPos;
 
         // Camera rotated 45° around Y: W -> (+X,+Z), D -> (+X,-Z)
         private static readonly Vector3 IsoForward = new Vector3(1f, 0f, 1f).normalized;
@@ -81,12 +87,18 @@ namespace Survival2D.Player
             autoMoveStopRadius = Mathf.Max(0.6f, stopRadius);
             autoMoveTargetProvider = dynamicTarget;
             isAutoMoving = true;
+            autoRepathTimer = 0f;
+            autoStuckTimer = 0f;
+            autoLastProgressPos = transform.position;
+            RebuildAutoPath();
         }
 
         public void CancelAutoMove()
         {
             isAutoMoving = false;
             autoMoveTargetProvider = null;
+            autoPath.Clear();
+            autoPathIndex = 0;
         }
         public float StaminaNormalized => maxStamina > 0f ? currentStamina / maxStamina : 1f;
         public float StaminaPercent => Mathf.RoundToInt(StaminaNormalized * 100f);
@@ -398,21 +410,257 @@ namespace Survival2D.Player
                     if (liveTarget.HasValue) autoMoveTarget = liveTarget.Value;
                 }
 
-                Vector3 toTarget = autoMoveTarget - transform.position;
-                toTarget.y = 0f;
-                if (toTarget.magnitude <= autoMoveStopRadius)
+                Vector3 toFinal = autoMoveTarget - transform.position;
+                toFinal.y = 0f;
+                if (toFinal.magnitude <= autoMoveStopRadius)
                 {
                     CancelAutoMove();
                     moveInput = Vector3.zero;
+                    return;
+                }
+
+                autoRepathTimer += Time.deltaTime;
+                if ((transform.position - autoLastProgressPos).sqrMagnitude > 0.16f)
+                {
+                    autoLastProgressPos = transform.position;
+                    autoStuckTimer = 0f;
                 }
                 else
                 {
-                    moveInput = toTarget.normalized;
+                    autoStuckTimer += Time.deltaTime;
                 }
+
+                if (autoStuckTimer > 0.55f || (autoMoveTargetProvider != null && autoRepathTimer > 0.55f) || autoPath.Count == 0)
+                {
+                    autoRepathTimer = 0f;
+                    autoStuckTimer = 0f;
+                    RebuildAutoPath();
+                }
+
+                while (autoPathIndex < autoPath.Count - 1)
+                {
+                    Vector3 toWp = autoPath[autoPathIndex] - transform.position;
+                    toWp.y = 0f;
+                    if (toWp.magnitude <= 0.85f) autoPathIndex++;
+                    else break;
+                }
+
+                Vector3 wpTarget = autoPathIndex < autoPath.Count ? autoPath[autoPathIndex] : autoMoveTarget;
+                Vector3 desiredDir = wpTarget - transform.position;
+                desiredDir.y = 0f;
+                if (desiredDir.sqrMagnitude < 0.001f)
+                {
+                    moveInput = Vector3.zero;
+                    return;
+                }
+                desiredDir.Normalize();
+
+                moveInput = SteerAroundObstacles(desiredDir);
                 return;
             }
 
             moveInput = Vector3.zero;
+        }
+
+        private static readonly Collider[] OverlapBuf = new Collider[24];
+        private static readonly RaycastHit[] CastBuf = new RaycastHit[16];
+
+        private bool ShouldIgnoreAutoCollider(Collider col, Vector3 goalPos)
+        {
+            if (col == null || col.isTrigger) return true;
+            if (col.transform == transform || col.transform.IsChildOf(transform)) return true;
+            if (col.GetComponentInParent<IsometricEnemy>() != null || col.GetComponentInParent<EnemyChaser>() != null) return true;
+
+            // Ignore floor/ground surfaces below waist height
+            if (col.bounds.max.y <= transform.position.y + 0.25f) return true;
+            string n = col.gameObject.name;
+            if (n.IndexOf("Floor", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("Ground", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("Terrain", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+
+            // Allow reaching NPCs right at the goal
+            Vector2 colXZ = new Vector2(col.transform.position.x, col.transform.position.z);
+            Vector2 goalXZ = new Vector2(goalPos.x, goalPos.z);
+            if (Vector2.Distance(colXZ, goalXZ) <= 1.5f) return true;
+
+            return false;
+        }
+
+        private bool IsCellBlocked(Vector3 worldPos, Vector3 goalPos)
+        {
+            Vector3 probe = new Vector3(worldPos.x, transform.position.y + 0.95f, worldPos.z);
+            int count = Physics.OverlapSphereNonAlloc(probe, 0.46f, OverlapBuf, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (!ShouldIgnoreAutoCollider(OverlapBuf[i], goalPos)) return true;
+            }
+            return false;
+        }
+
+        private bool HasClearPathSegment(Vector3 from, Vector3 to, Vector3 goalPos)
+        {
+            Vector3 delta = to - from;
+            delta.y = 0f;
+            float dist = delta.magnitude;
+            if (dist < 0.2f) return true;
+
+            Vector3 origin = new Vector3(from.x, transform.position.y + 0.95f, from.z);
+            int hits = Physics.SphereCastNonAlloc(origin, 0.44f, delta / dist, CastBuf, dist, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits; i++)
+            {
+                if (!ShouldIgnoreAutoCollider(CastBuf[i].collider, goalPos)) return false;
+            }
+            return true;
+        }
+
+        private Vector3 SteerAroundObstacles(Vector3 desiredDir)
+        {
+            if (HasClearPathSegment(transform.position, transform.position + desiredDir * 1.4f, autoMoveTarget))
+                return desiredDir;
+
+            float[] angles = { 35f, -35f, 65f, -65f, 95f, -95f };
+            for (int i = 0; i < angles.Length; i++)
+            {
+                Vector3 candidate = Quaternion.Euler(0f, angles[i], 0f) * desiredDir;
+                if (HasClearPathSegment(transform.position, transform.position + candidate * 1.35f, autoMoveTarget))
+                    return candidate.normalized;
+            }
+            return desiredDir;
+        }
+
+        private void RebuildAutoPath()
+        {
+            autoPath.Clear();
+            autoPathIndex = 0;
+
+            Vector3 start = transform.position;
+            Vector3 goal = autoMoveTarget;
+
+            if (HasClearPathSegment(start, goal, goal))
+            {
+                autoPath.Add(goal);
+                return;
+            }
+
+            const float cellSize = 1.25f;
+            Vector2Int startCell = new Vector2Int(Mathf.RoundToInt(start.x / cellSize), Mathf.RoundToInt(start.z / cellSize));
+            Vector2Int goalCell = new Vector2Int(Mathf.RoundToInt(goal.x / cellSize), Mathf.RoundToInt(goal.z / cellSize));
+
+            int minX = Mathf.Min(startCell.x, goalCell.x) - 14;
+            int maxX = Mathf.Max(startCell.x, goalCell.x) + 14;
+            int minZ = Mathf.Min(startCell.y, goalCell.y) - 14;
+            int maxZ = Mathf.Max(startCell.y, goalCell.y) + 14;
+
+            var open = new List<Vector2Int>(128) { startCell };
+            var closed = new HashSet<Vector2Int>();
+            var cameFrom = new Dictionary<Vector2Int, Vector2Int>();
+            var gScore = new Dictionary<Vector2Int, float> { [startCell] = 0f };
+            var fScore = new Dictionary<Vector2Int, float> { [startCell] = Vector2Int.Distance(startCell, goalCell) };
+
+            Vector2Int bestNode = startCell;
+            float bestDistToGoal = Vector2Int.Distance(startCell, goalCell);
+
+            Vector2Int[] dirs =
+            {
+                new Vector2Int(1, 0), new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(0, -1),
+                new Vector2Int(1, 1), new Vector2Int(1, -1), new Vector2Int(-1, 1), new Vector2Int(-1, -1)
+            };
+
+            int expansions = 0;
+            bool found = false;
+            while (open.Count > 0 && expansions < 1600)
+            {
+                int bestIdx = 0;
+                float lowestF = fScore.TryGetValue(open[0], out float f0) ? f0 : float.MaxValue;
+                for (int i = 1; i < open.Count; i++)
+                {
+                    float fi = fScore.TryGetValue(open[i], out float fv) ? fv : float.MaxValue;
+                    if (fi < lowestF) { lowestF = fi; bestIdx = i; }
+                }
+
+                Vector2Int cur = open[bestIdx];
+                open.RemoveAt(bestIdx);
+                if (cur == goalCell) { found = true; break; }
+
+                closed.Add(cur);
+                expansions++;
+
+                float dGoal = Vector2Int.Distance(cur, goalCell);
+                if (dGoal < bestDistToGoal)
+                {
+                    bestDistToGoal = dGoal;
+                    bestNode = cur;
+                }
+
+                for (int d = 0; d < dirs.Length; d++)
+                {
+                    Vector2Int nb = cur + dirs[d];
+                    if (nb.x < minX || nb.x > maxX || nb.y < minZ || nb.y > maxZ) continue;
+                    if (closed.Contains(nb)) continue;
+
+                    Vector3 nbWorld = new Vector3(nb.x * cellSize, start.y, nb.y * cellSize);
+                    if (nb != goalCell && IsCellBlocked(nbWorld, goal))
+                    {
+                        closed.Add(nb);
+                        continue;
+                    }
+
+                    // Prevent diagonal corner-cutting across blocked cardinal neighbors
+                    if (dirs[d].x != 0 && dirs[d].y != 0)
+                    {
+                        Vector3 adj1 = new Vector3((cur.x + dirs[d].x) * cellSize, start.y, cur.y * cellSize);
+                        Vector3 adj2 = new Vector3(cur.x * cellSize, start.y, (cur.y + dirs[d].y) * cellSize);
+                        if (IsCellBlocked(adj1, goal) || IsCellBlocked(adj2, goal)) continue;
+                    }
+
+                    float stepCost = (dirs[d].x != 0 && dirs[d].y != 0) ? 1.414f : 1f;
+                    float tentativeG = gScore[cur] + stepCost;
+                    if (!gScore.TryGetValue(nb, out float prevG) || tentativeG < prevG)
+                    {
+                        cameFrom[nb] = cur;
+                        gScore[nb] = tentativeG;
+                        fScore[nb] = tentativeG + Vector2Int.Distance(nb, goalCell);
+                        if (!open.Contains(nb)) open.Add(nb);
+                    }
+                }
+            }
+
+            Vector2Int trace = found ? goalCell : bestNode;
+            var rawPoints = new List<Vector3>();
+            while (cameFrom.TryGetValue(trace, out Vector2Int prev))
+            {
+                rawPoints.Add(trace == goalCell ? goal : new Vector3(trace.x * cellSize, start.y, trace.y * cellSize));
+                trace = prev;
+            }
+            rawPoints.Reverse();
+
+            if (rawPoints.Count == 0)
+            {
+                autoPath.Add(goal);
+                return;
+            }
+
+            // Smooth / string-pull waypoints so movement is natural and direct around obstacles
+            Vector3 anchor = start;
+            int idx = 0;
+            while (idx < rawPoints.Count)
+            {
+                int furthest = idx;
+                for (int j = rawPoints.Count - 1; j > idx; j--)
+                {
+                    if (HasClearPathSegment(anchor, rawPoints[j], goal))
+                    {
+                        furthest = j;
+                        break;
+                    }
+                }
+                autoPath.Add(rawPoints[furthest]);
+                anchor = rawPoints[furthest];
+                idx = furthest + 1;
+            }
         }
 
         private void HandleDash()
