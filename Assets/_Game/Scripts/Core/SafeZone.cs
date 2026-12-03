@@ -17,7 +17,10 @@ namespace Survival2D.Core
         public static bool IsInsideSafePlaza(Vector3 worldPos, float extraMargin = 0f)
         {
             float limit = PlazaHalfExtent + extraMargin;
-            return Mathf.Abs(worldPos.x) <= limit && Mathf.Abs(worldPos.z) <= limit;
+            if (Mathf.Abs(worldPos.x) <= limit && Mathf.Abs(worldPos.z) <= limit)
+                return true;
+
+            return Survival2D.World.WorldZoneRegistry.IsPositionInExtraSafeZone(worldPos, extraMargin);
         }
 
         /// <summary>
