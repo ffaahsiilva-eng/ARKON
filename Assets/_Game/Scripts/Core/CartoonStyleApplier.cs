@@ -1435,7 +1435,7 @@ namespace Survival2D.Core
             float parentScale = Mathf.Max(0.001f, anchor.lossyScale.x);
             Bounds sb = MeasureBounds(shieldPrefab);
             float maxDim = Mathf.Max(sb.size.x, Mathf.Max(sb.size.y, sb.size.z));
-            float worldScale = 0.72f / Mathf.Max(0.1f, maxDim);
+            float worldScale = 1.15f / Mathf.Max(0.1f, maxDim);
 
             shieldPivot.localScale = Vector3.one * (worldScale / parentScale);
             shieldPivot.localRotation = Quaternion.identity;
