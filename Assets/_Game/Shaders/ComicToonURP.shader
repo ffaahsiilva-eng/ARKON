@@ -311,6 +311,14 @@ Shader "Survival2D/ComicToonURP"
             Cull Front
             ZWrite On
 
+            Stencil
+            {
+                Ref [_StencilRef]
+                WriteMask [_StencilWriteMask]
+                Comp [_StencilComp]
+                Pass [_StencilPass]
+            }
+
             HLSLPROGRAM
             #pragma target 3.0
             #pragma vertex OutlineVert

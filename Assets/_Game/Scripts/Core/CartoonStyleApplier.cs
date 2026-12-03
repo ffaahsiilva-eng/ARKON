@@ -172,7 +172,7 @@ namespace Survival2D.Core
                     Destroy(occ);
                 }
                 RestoreOriginalOpaqueLit(player);
-                StylizeHierarchy(player, colorTint: new Color(1.48f, 1.38f, 1.28f, 1f), saturation: 1.90f, outlineWidth: 0.028f, rampSmooth: 0.015f);
+                StylizeHierarchy(player, colorTint: new Color(1.38f, 1.24f, 1.12f, 1f), saturation: 1.85f, outlineWidth: 0.024f, rampSmooth: 0.015f);
                 ApplyVibrantPlayerCartoonParams(player);
                 EnableCharacterOcclusionStencil(player);
             }
@@ -1267,10 +1267,10 @@ namespace Survival2D.Core
                 {
                     Material mat = mats[m];
                     if (mat == null || mat.shader != comicToonShader) continue;
-                    mat.SetFloat(ColorLiftId, 0.14f);
-                    mat.SetColor(ShadowColorId, new Color(0.32f, 0.42f, 0.72f, 1f));
+                    mat.SetFloat(ColorLiftId, 0.03f);
+                    mat.SetColor(ShadowColorId, new Color(0.28f, 0.22f, 0.34f, 1f));
                     mat.SetFloat(RampThresholdId, 0.34f);
-                    mat.SetFloat(SpecStrengthId, 0.35f);
+                    mat.SetFloat(SpecStrengthId, 0.26f);
                 }
             }
         }
