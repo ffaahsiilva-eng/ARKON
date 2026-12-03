@@ -18,12 +18,13 @@ namespace Survival2D.Editor
         private const string UnarmedFbxPath = "Assets/_Game/Models/HeroFBX/Anim_UnarmedCombo.fbx";
         private const string SafeWalkFbxPath = "Assets/_Game/Models/HeroFBX/Anim_SafeWalk.fbx";
         private const string SwordSlashFbxPath = "Assets/_Game/Animations/Anim_SwordSlash.fbx";
+        private const string OutSafeIdleFbxPath = "Assets/_Game/Models/HeroFBX/Anim_IdleOutSafe.fbx";
         private const string HeroFbxPath = "Assets/_Game/Models/HeroFBX/Hero_Paladin_Rigged.fbx";
         private const string HeroCtrlPath = "Assets/_Game/Animations/HeroAnimator.controller";
         private const string EnemyBaseFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_BaseAttack.fbx";
         private const string EnemyDeathFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_Death.fbx";
         private const string EnemyCtrlPath = "Assets/_Game/Animations/EnemyAnimator.controller";
-        private const string PrefKey = "Survival2D_IdleLookingSetup_v14";
+        private const string PrefKey = "Survival2D_IdleLookingSetup_v15";
 
         static IdleLookingAutoSetup()
         {
@@ -49,6 +50,7 @@ namespace Survival2D.Editor
             AnimationClip unarmedClip = ImportAndExtractClip(UnarmedFbxPath, loop: false, keepOriginalY: false);
             AnimationClip safeWalkClip = ImportAndExtractClip(SafeWalkFbxPath, loop: true, keepOriginalY: false);
             AnimationClip swordSlashClip = ImportAndExtractClip(SwordSlashFbxPath, loop: false, keepOriginalY: false);
+            AnimationClip outSafeIdleClip = ImportAndExtractClip(OutSafeIdleFbxPath, loop: true, keepOriginalY: false);
 
             var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(HeroCtrlPath);
             if (ctrl == null || ctrl.layers.Length == 0) return;
@@ -171,6 +173,63 @@ namespace Survival2D.Editor
                         var t = safeWalkState.AddTransition(runState);
                         t.hasExitTime = false;
                         t.duration = 0.14f;
+                        t.AddCondition(AnimatorConditionMode.IfNot, 0f, "InSafe");
+                        t.AddCondition(AnimatorConditionMode.Greater, 0.25f, "Speed");
+                    }
+                }
+
+                dirty = true;
+            }
+
+            if (outSafeIdleClip != null)
+            {
+                EnsureParameter(ctrl, "InSafe", AnimatorControllerParameterType.Bool);
+                AnimatorState idleState = FindState(sm, "Idle");
+                AnimatorState runState = FindRunState(sm);
+                AnimatorState combatIdleState = GetOrCreateState(sm, "CombatIdle", new Vector3(260f, -150f, 0f));
+                combatIdleState.motion = outSafeIdleClip;
+
+                if (idleState != null)
+                {
+                    if (!HasTransitionTo(idleState, combatIdleState))
+                    {
+                        var t = idleState.AddTransition(combatIdleState);
+                        t.hasExitTime = false;
+                        t.duration = 0.12f;
+                        t.AddCondition(AnimatorConditionMode.IfNot, 0f, "InSafe");
+                    }
+                    if (!HasTransitionTo(combatIdleState, idleState))
+                    {
+                        var t = combatIdleState.AddTransition(idleState);
+                        t.hasExitTime = false;
+                        t.duration = 0.12f;
+                        t.AddCondition(AnimatorConditionMode.If, 0f, "InSafe");
+                    }
+                }
+
+                if (runState != null)
+                {
+                    foreach (var t in runState.transitions)
+                    {
+                        if (idleState != null && t.destinationState == idleState && !HasCondition(t, "InSafe"))
+                        {
+                            t.AddCondition(AnimatorConditionMode.If, 0f, "InSafe");
+                        }
+                    }
+
+                    if (!HasTransitionTo(runState, combatIdleState))
+                    {
+                        var t = runState.AddTransition(combatIdleState);
+                        t.hasExitTime = false;
+                        t.duration = 0.12f;
+                        t.AddCondition(AnimatorConditionMode.IfNot, 0f, "InSafe");
+                        t.AddCondition(AnimatorConditionMode.Less, 0.25f, "Speed");
+                    }
+                    if (!HasTransitionTo(combatIdleState, runState))
+                    {
+                        var t = combatIdleState.AddTransition(runState);
+                        t.hasExitTime = false;
+                        t.duration = 0.10f;
                         t.AddCondition(AnimatorConditionMode.IfNot, 0f, "InSafe");
                         t.AddCondition(AnimatorConditionMode.Greater, 0.25f, "Speed");
                     }

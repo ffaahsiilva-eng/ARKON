@@ -230,10 +230,12 @@ namespace Survival2D.Player
             }
             else
             {
-                bool isIdleState = anim != null && anim.GetCurrentAnimatorStateInfo(0).IsName("Idle") && !anim.IsInTransition(0);
+                bool isIdleState = anim != null && !anim.IsInTransition(0) &&
+                    (anim.GetCurrentAnimatorStateInfo(0).IsName("Idle") ||
+                     anim.GetCurrentAnimatorStateInfo(0).IsName("CombatIdle"));
                 if (isIdleState)
                 {
-                    // Let Anim_IdleLooking.fbx drive the character's idle pose naturally
+                    // Let Idle / CombatIdle Humanoid animations drive the character's idle pose naturally
                     if (swordPivot != null && rightHand != null)
                     {
                         swordPivot.localRotation = Quaternion.identity;
