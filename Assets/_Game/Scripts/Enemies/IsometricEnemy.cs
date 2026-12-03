@@ -28,7 +28,7 @@ namespace Survival2D.Enemies
         [SerializeField] private float patrolWaypointTimeout = 6.5f;
 
         [Header("Attack")]
-        [SerializeField] private int contactDamage = 5;
+        [SerializeField] private int contactDamage = 2;
         [SerializeField] private float attackCooldown = 1.15f;
         [SerializeField] private float attackRange = 1.55f;
 
@@ -95,6 +95,7 @@ namespace Survival2D.Enemies
             aggroRadius = Mathf.Min(aggroRadius, 6.5f);
             loseAggroDistance = Mathf.Min(loseAggroDistance > 0f ? loseAggroDistance : 6.5f, 6.5f);
             patrolSpeedMultiplier = 1.0f;
+            contactDamage = Mathf.Min(contactDamage, 2);
             rb = GetComponent<Rigidbody>();
             rb.useGravity = true;
             rb.constraints = RigidbodyConstraints.FreezeRotation;

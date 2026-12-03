@@ -10,7 +10,7 @@ namespace Survival2D.Enemies
         [SerializeField] private float moveSpeed = 3.2f;
 
         [Header("Attack Settings")]
-        [SerializeField] private int contactDamage = 5;
+        [SerializeField] private int contactDamage = 2;
         [SerializeField] private float attackCooldown = 1.15f;
 
         [Header("Score on Death")]

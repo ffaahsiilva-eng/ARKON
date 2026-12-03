@@ -9,8 +9,10 @@ namespace Survival2D.UI
     public class WorldHealthBar : MonoBehaviour
     {
         [SerializeField] private float width = 1.0f;
-        [SerializeField] private float height = 0.14f;
+        [SerializeField] private float height = 0.065f;
         [SerializeField] private Vector3 offset = new Vector3(0f, 1.9f, 0f);
+        [SerializeField] private string monsterName = "Tetel";
+        [SerializeField] private int monsterLevel = 1;
 
         private Transform fillTransform;
         private Transform barRoot;
@@ -19,6 +21,9 @@ namespace Survival2D.UI
 
         private void Awake()
         {
+            height = Mathf.Min(height, 0.065f);
+            if (string.IsNullOrWhiteSpace(monsterName)) monsterName = "Tetel";
+            if (monsterLevel < 1) monsterLevel = 1;
             mainCamera = Camera.main;
             BuildBarVisuals();
         }
@@ -64,13 +69,16 @@ namespace Survival2D.UI
             GameObject bg = GameObject.CreatePrimitive(PrimitiveType.Quad);
             bg.name = "BG";
             bg.transform.SetParent(barRoot, false);
-            bg.transform.localScale = new Vector3(width + 0.08f, height + 0.08f, 1f);
+            bg.transform.localScale = new Vector3(width + 0.04f, height + 0.035f, 1f);
             var colBg = bg.GetComponent<Collider>();
             if (colBg != null) { if (Application.isPlaying) Destroy(colBg); else DestroyImmediate(colBg); }
             var bgMat = new Material(unlitShader);
             bgMat.SetColor("_BaseColor", new Color(0.06f, 0.06f, 0.08f, 0.95f));
             bgMat.color = new Color(0.06f, 0.06f, 0.08f, 0.95f);
-            bg.GetComponent<Renderer>().sharedMaterial = bgMat;
+            var bgRend = bg.GetComponent<Renderer>();
+            bgRend.sharedMaterial = bgMat;
+            bgRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            bgRend.receiveShadows = false;
 
             // Red health fill
             GameObject fill = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -84,9 +92,43 @@ namespace Survival2D.UI
             Color redCol = new Color(0.9f, 0.2f, 0.22f, 1f);
             fillMat.SetColor("_BaseColor", redCol);
             fillMat.color = redCol;
-            fill.GetComponent<Renderer>().sharedMaterial = fillMat;
+            var fillRend = fill.GetComponent<Renderer>();
+            fillRend.sharedMaterial = fillMat;
+            fillRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            fillRend.receiveShadows = false;
 
             fillTransform = fill.transform;
+
+            // Monster name and level label above the health bar
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            string labelText = $"Nv. {monsterLevel}  {monsterName}";
+            float labelY = height * 0.5f + 0.14f;
+
+            GameObject shadowObj = new GameObject("LabelShadow");
+            shadowObj.transform.SetParent(barRoot, false);
+            shadowObj.transform.localPosition = new Vector3(0.015f, labelY - 0.015f, 0.01f);
+            var shadowTm = shadowObj.AddComponent<TextMesh>();
+            shadowTm.text = labelText;
+            shadowTm.font = font;
+            shadowTm.fontSize = 32;
+            shadowTm.characterSize = 0.045f;
+            shadowTm.anchor = TextAnchor.LowerCenter;
+            shadowTm.alignment = TextAlignment.Center;
+            shadowTm.fontStyle = FontStyle.Bold;
+            shadowTm.color = new Color(0.04f, 0.04f, 0.06f, 0.95f);
+
+            GameObject labelObj = new GameObject("Label");
+            labelObj.transform.SetParent(barRoot, false);
+            labelObj.transform.localPosition = new Vector3(0f, labelY, -0.01f);
+            var labelTm = labelObj.AddComponent<TextMesh>();
+            labelTm.text = labelText;
+            labelTm.font = font;
+            labelTm.fontSize = 32;
+            labelTm.characterSize = 0.045f;
+            labelTm.anchor = TextAnchor.LowerCenter;
+            labelTm.alignment = TextAlignment.Center;
+            labelTm.fontStyle = FontStyle.Bold;
+            labelTm.color = new Color(1f, 0.94f, 0.78f, 1f);
         }
     }
 }
