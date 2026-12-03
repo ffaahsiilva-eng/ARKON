@@ -62,6 +62,8 @@ namespace Survival2D.Inventory
 
         private int selectedBagIndex = -1;
         private EquipSlotType selectedEquipType = EquipSlotType.None;
+        private int hoveredBagIndex = -1;
+        private EquipSlotType hoveredEquipType = EquipSlotType.None;
         private bool isDragging;
         private bool dragFromEquip;
         private int dragBagIndex = -1;
@@ -464,23 +466,38 @@ namespace Survival2D.Inventory
                 }
             }
 
-            Texture swordTex = studio != null ? studio.SwordTexture : null;
-            Texture shieldTex = studio != null ? studio.ShieldTexture : null;
+            Texture swordLiveTex = studio != null ? studio.SwordTexture : null;
+            Texture swordStaticTex = studio != null ? studio.SwordStaticTexture : null;
+            Texture shieldLiveTex = studio != null ? studio.ShieldTexture : null;
+            Texture shieldStaticTex = studio != null ? studio.ShieldStaticTexture : null;
             if (studio != null) studio.SetSwordEquipped(equipMgr.HasWeaponEquipped());
 
             foreach (var kvp in equipSlots)
             {
                 bool sel = selectedEquipType == kvp.Key;
+                bool hov = hoveredEquipType == kvp.Key;
                 bool hideDrag = isDragging && dragFromEquip && dragEquipType == kvp.Key;
-                kvp.Value.Refresh(equipMgr.GetEquipped(kvp.Key), swordTex, shieldTex, sel, hideDrag);
+                kvp.Value.Refresh(
+                    equipMgr.GetEquipped(kvp.Key),
+                    hov ? swordLiveTex : swordStaticTex,
+                    hov ? shieldLiveTex : shieldStaticTex,
+                    sel,
+                    hideDrag);
             }
 
             for (int i = 0; i < bagSlots.Count; i++)
             {
                 InventoryItem item = invMgr.GetSlot(i);
                 bool sel = selectedBagIndex == i;
+                bool hov = hoveredBagIndex == i;
                 bool hideDrag = isDragging && !dragFromEquip && dragBagIndex == i;
-                bagSlots[i].Refresh(item, swordTex, shieldTex, sel, false, hideDrag);
+                bagSlots[i].Refresh(
+                    item,
+                    hov ? swordLiveTex : swordStaticTex,
+                    hov ? shieldLiveTex : shieldStaticTex,
+                    sel,
+                    false,
+                    hideDrag);
             }
         }
 
@@ -510,39 +527,50 @@ namespace Survival2D.Inventory
 
         public void OnHoverBagSlot(int idx)
         {
+            hoveredBagIndex = idx;
+            hoveredEquipType = EquipSlotType.None;
             var item = invMgr.GetSlot(idx);
             if (item == null || !item.IsValid)
             {
                 studio?.SetSwordHoverSpin(false);
                 studio?.SetShieldHoverSpin(false);
                 tooltip.Hide();
+                RefreshAllUI();
                 return;
             }
             studio?.SetSwordHoverSpin(item.Data.usesLiveSword3DIcon);
             studio?.SetShieldHoverSpin(item.Data.usesLiveShield3DIcon);
+            RefreshAllUI();
             InventoryItem equippedCompare = item.Data.IsEquippable ? equipMgr.GetEquipped(item.Data.equipSlot) : null;
             tooltip.Show(item, equippedCompare);
         }
 
         public void OnHoverEquipSlot(EquipSlotType type)
         {
+            hoveredBagIndex = -1;
+            hoveredEquipType = type;
             var item = equipMgr.GetEquipped(type);
             if (item == null || !item.IsValid)
             {
                 studio?.SetSwordHoverSpin(false);
                 studio?.SetShieldHoverSpin(false);
                 tooltip.Hide();
+                RefreshAllUI();
                 return;
             }
             studio?.SetSwordHoverSpin(item.Data.usesLiveSword3DIcon);
             studio?.SetShieldHoverSpin(item.Data.usesLiveShield3DIcon);
+            RefreshAllUI();
             tooltip.Show(item, null);
         }
 
         public void OnHoverExit()
         {
+            hoveredBagIndex = -1;
+            hoveredEquipType = EquipSlotType.None;
             studio?.SetSwordHoverSpin(false);
             studio?.SetShieldHoverSpin(false);
+            RefreshAllUI();
             tooltip?.Hide();
         }
 
@@ -591,6 +619,8 @@ namespace Survival2D.Inventory
             dragFromEquip = fromEquip;
             dragBagIndex = bagIdx;
             dragEquipType = eqType;
+            hoveredBagIndex = -1;
+            hoveredEquipType = EquipSlotType.None;
 
             HideContextMenu();
             tooltip.Hide();

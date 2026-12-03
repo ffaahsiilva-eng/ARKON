@@ -11,7 +11,9 @@ namespace Survival2D.UI
     {
         public RenderTexture HeroTexture { get; private set; }
         public RenderTexture SwordTexture { get; private set; }
+        public RenderTexture SwordStaticTexture { get; private set; }
         public RenderTexture ShieldTexture { get; private set; }
+        public RenderTexture ShieldStaticTexture { get; private set; }
 
         private GameObject stageRoot;
         private GameObject heroClone;
@@ -60,8 +62,14 @@ namespace Survival2D.UI
             SwordTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
             SwordTexture.Create();
 
+            SwordStaticTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
+            SwordStaticTexture.Create();
+
             ShieldTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
             ShieldTexture.Create();
+
+            ShieldStaticTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
+            ShieldStaticTexture.Create();
 
             // Studio lighting
             var keyLightGo = new GameObject("StudioKeyLight");
@@ -294,6 +302,7 @@ namespace Survival2D.UI
             swordCam.transform.position = sb.center + new Vector3(0f, 0f, dist);
             swordCam.transform.LookAt(sb.center);
             swordCam.Render();
+            if (SwordStaticTexture != null) Graphics.CopyTexture(SwordTexture, SwordStaticTexture);
         }
 
         private void BuildShieldIconSnapshot()
@@ -332,6 +341,7 @@ namespace Survival2D.UI
             shieldCam.transform.position = sb.center + new Vector3(0f, 0f, dist);
             shieldCam.transform.LookAt(sb.center);
             shieldCam.Render();
+            if (ShieldStaticTexture != null) Graphics.CopyTexture(ShieldTexture, ShieldStaticTexture);
         }
 
         public void SetSwordHoverSpin(bool hovering)
@@ -453,10 +463,20 @@ namespace Survival2D.UI
                 SwordTexture.Release();
                 Destroy(SwordTexture);
             }
+            if (SwordStaticTexture != null)
+            {
+                SwordStaticTexture.Release();
+                Destroy(SwordStaticTexture);
+            }
             if (ShieldTexture != null)
             {
                 ShieldTexture.Release();
                 Destroy(ShieldTexture);
+            }
+            if (ShieldStaticTexture != null)
+            {
+                ShieldStaticTexture.Release();
+                Destroy(ShieldStaticTexture);
             }
         }
     }
