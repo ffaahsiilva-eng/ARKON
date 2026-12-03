@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
 using Survival2D.Enemies;
 
 namespace Survival2D.Core
@@ -59,6 +60,26 @@ namespace Survival2D.Core
             comicToonShader = Shader.Find("Survival2D/ComicToonURP");
             RenderSettings.ambientSkyColor = new Color(0.54f, 0.60f, 0.76f);
             CreateRoundShadowMaterial();
+            ApplyToAllSceneEntities();
+            SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+
+        private void OnDestroy()
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+        }
+
+        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            stylizedObjects.Clear();
+            lampHalos.Clear();
+            playerTransform = null;
+            rescanTimer = 1.0f;
+
+            OptimizeForHighFps();
+            if (comicToonShader == null) comicToonShader = Shader.Find("Survival2D/ComicToonURP");
+            RenderSettings.ambientSkyColor = new Color(0.54f, 0.60f, 0.76f);
+            if (shadowMat == null) CreateRoundShadowMaterial();
             ApplyToAllSceneEntities();
         }
 
