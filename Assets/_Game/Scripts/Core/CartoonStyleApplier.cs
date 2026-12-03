@@ -747,7 +747,8 @@ namespace Survival2D.Core
                 inst.name = $"CartoonGrass_{idx++}";
                 inst.transform.localScale = Vector3.one * s;
                 inst.transform.rotation = Quaternion.Euler(0f, rng.Next(0, 4) * 90f, 0f);
-                inst.transform.position = new Vector3(px, baseY - b.min.y * s - 0.03f, pz);
+                // Sink the brown dirt base (~48% of height) underneath the ground plane so only grass blades show
+                inst.transform.position = new Vector3(px, baseY - (b.min.y + b.size.y * 0.48f) * s, pz);
 
                 foreach (var col in inst.GetComponentsInChildren<Collider>(true))
                 {
@@ -756,7 +757,7 @@ namespace Survival2D.Core
 
                 if (sharedGrassMats == null)
                 {
-                    StylizeHierarchy(inst, colorTint: new Color(1.42f, 1.72f, 1.12f, 1f), saturation: 1.75f, outlineWidth: 0.020f, rampSmooth: 0.020f);
+                    StylizeHierarchy(inst, colorTint: new Color(1.68f, 1.72f, 0.88f, 1f), saturation: 1.75f, outlineWidth: 0.020f, rampSmooth: 0.020f);
                     var firstRend = inst.GetComponentInChildren<Renderer>();
                     if (firstRend != null)
                     {
@@ -767,9 +768,11 @@ namespace Survival2D.Core
                             if (gm == null) continue;
                             gm.enableInstancing = true;
                             if (gm.HasProperty(ColorLiftId)) gm.SetFloat(ColorLiftId, 0.10f);
-                            if (gm.HasProperty(ShadowColorId)) gm.SetColor(ShadowColorId, new Color(0.28f, 0.62f, 0.34f, 1f));
+                            if (gm.HasProperty(ShadowColorId)) gm.SetColor(ShadowColorId, new Color(0.42f, 0.64f, 0.24f, 1f));
                             if (gm.HasProperty(RampThresholdId)) gm.SetFloat(RampThresholdId, 0.36f);
                             if (gm.HasProperty(SpecStrengthId)) gm.SetFloat(SpecStrengthId, 0.12f);
+                            if (gm.HasProperty("_WindStrength")) gm.SetFloat("_WindStrength", 0.085f);
+                            if (gm.HasProperty("_WindSpeed")) gm.SetFloat("_WindSpeed", 2.1f);
                         }
                     }
                 }

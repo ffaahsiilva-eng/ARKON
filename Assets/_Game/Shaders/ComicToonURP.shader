@@ -16,6 +16,10 @@ Shader "Survival2D/ComicToonURP"
         _OutlineWidth ("Outline Width", Range(0.0, 0.15)) = 0.035
         _OutlineColor ("Outline Color", Color) = (0.04, 0.04, 0.06, 1)
 
+        [Header(Wind Sway)]
+        _WindStrength ("Wind Strength", Range(0.0, 0.5)) = 0.0
+        _WindSpeed ("Wind Speed", Range(0.0, 8.0)) = 2.0
+
         [HideInInspector] _Cutoff ("Alpha Cutoff", Range(0.0, 1.0)) = 0.5
         [HideInInspector] _StencilRef ("Stencil Reference", Float) = 0
         [HideInInspector] _StencilWriteMask ("Stencil Write Mask", Float) = 0
@@ -50,8 +54,22 @@ Shader "Survival2D/ComicToonURP"
             half4 _EmissionColor;
             float _OutlineWidth;
             half4 _OutlineColor;
+            float _WindStrength;
+            float _WindSpeed;
             half _Cutoff;
         CBUFFER_END
+
+        inline void ApplyComicWind(inout float3 positionWS, float localY)
+        {
+            if (_WindStrength > 0.0001)
+            {
+                float swayMask = saturate((localY + 0.005) * 10.0);
+                float wave = sin(_Time.y * _WindSpeed + positionWS.x * 0.55 + positionWS.z * 0.42) * 0.65
+                           + cos(_Time.y * (_WindSpeed * 0.73) + positionWS.z * 0.80) * 0.35;
+                positionWS.x += wave * _WindStrength * swayMask;
+                positionWS.z += wave * (_WindStrength * 0.55) * swayMask;
+            }
+        }
         ENDHLSL
 
         // ====================================================================
@@ -113,15 +131,16 @@ Shader "Survival2D/ComicToonURP"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
 
-                VertexPositionInputs posInputs = GetVertexPositionInputs(input.positionOS.xyz);
+                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                ApplyComicWind(positionWS, input.positionOS.y);
                 VertexNormalInputs normInputs = GetVertexNormalInputs(input.normalOS);
 
-                output.positionCS = posInputs.positionCS;
-                output.positionWS = posInputs.positionWS;
+                output.positionCS = TransformWorldToHClip(positionWS);
+                output.positionWS = positionWS;
                 output.normalWS = normInputs.normalWS;
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
-                output.shadowCoord = GetShadowCoord(posInputs);
-                output.fogFactor = ComputeFogFactor(posInputs.positionCS.z);
+                output.shadowCoord = TransformWorldToShadowCoord(positionWS);
+                output.fogFactor = ComputeFogFactor(output.positionCS.z);
 
                 return output;
             }
@@ -320,6 +339,7 @@ Shader "Survival2D/ComicToonURP"
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
 
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                ApplyComicWind(positionWS, input.positionOS.y);
                 float3 nOS = dot(input.smoothNorm, input.smoothNorm) > 0.01 ? input.smoothNorm : input.normalOS;
                 float3 normalWS = normalize(TransformObjectToWorldNormal(nOS));
 
