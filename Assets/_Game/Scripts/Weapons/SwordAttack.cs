@@ -16,7 +16,7 @@ namespace Survival2D.Weapons
         [SerializeField] private int slashDamage = 25;
         [SerializeField] private float attackRange = 2.4f;
         [SerializeField] private float attackArcAngle = 135f;
-        [SerializeField] private float attackCooldown = 0.28f;
+        [SerializeField] private float attackCooldown = 0.48f;
         [SerializeField] private string targetTag = "Enemy";
 
         [Header("Thrust Settings (Right Click)")]
@@ -77,8 +77,14 @@ namespace Survival2D.Weapons
                 }
                 else
                 {
+                    heroAnimator.ResetTrigger(AttackHash);
                     heroAnimator.SetTrigger(SlashHash);
                     heroAnimator.SetTrigger(AttackHash);
+                    var cur = heroAnimator.GetCurrentAnimatorStateInfo(0);
+                    if (cur.IsName("SlashAttack"))
+                    {
+                        heroAnimator.CrossFadeInFixedTime("SlashAttack", 0.05f, 0, 0f);
+                    }
                 }
             }
 
@@ -113,10 +119,10 @@ namespace Survival2D.Weapons
                 return;
             }
 
-            bool leftPressed = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+            bool leftPressed = Mouse.current != null && Mouse.current.leftButton.isPressed;
             if (!leftPressed && Keyboard.current != null)
             {
-                leftPressed = Keyboard.current.jKey.wasPressedThisFrame || Keyboard.current.zKey.wasPressedThisFrame;
+                leftPressed = Keyboard.current.jKey.isPressed || Keyboard.current.zKey.isPressed;
             }
 
             bool rightPressed = Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;
@@ -226,7 +232,7 @@ namespace Survival2D.Weapons
 
         private void PerformSlash()
         {
-            slashCooldownTimer = attackCooldown;
+            slashCooldownTimer = Mathf.Max(attackCooldown, 0.48f);
             swingFlip = !swingFlip;
 
             Vector3 forward = ResolveAttackForward();
