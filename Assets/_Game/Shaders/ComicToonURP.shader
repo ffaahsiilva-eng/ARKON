@@ -289,12 +289,12 @@ Shader "Survival2D/ComicToonURP"
                 half3 normalWS = normalize(input.normalWS);
                 half3 viewDirWS = normalize(GetWorldSpaceViewDir(input.positionWS));
 
-                // Translucent ghosted silhouette + crisp fresnel rim contrast so characters clearly read as behind objects
-                half fresnel = pow(1.0 - saturate(dot(normalWS, viewDirWS)), 1.8);
-                half3 baseGhost = lerp(texColor.rgb * _BaseColor.rgb * 0.45, half3(0.32, 0.56, 0.85), 0.55);
-                half3 rimGlow = half3(0.55, 0.85, 1.0) * fresnel;
-                half3 color = baseGhost + rimGlow * 0.85;
-                half alpha = saturate(0.24 + fresnel * 0.42);
+                // Translucent ghosted silhouette + crisp fresnel rim contrast so characters clearly read behind trees, houses, and walls
+                half fresnel = pow(1.0 - saturate(dot(normalWS, viewDirWS)), 1.6);
+                half3 baseGhost = lerp(texColor.rgb * _BaseColor.rgb * 0.40, half3(0.38, 0.72, 1.0), 0.68);
+                half3 rimGlow = half3(0.65, 0.92, 1.0) * fresnel;
+                half3 color = baseGhost + rimGlow * 0.95;
+                half alpha = saturate(0.42 + fresnel * 0.46);
                 return half4(color, alpha);
             }
             ENDHLSL

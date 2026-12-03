@@ -220,14 +220,14 @@ namespace Survival2D.Core
                 }
                 else if (n == "VillageMeadow" || n == "BackdropBase")
                 {
-                    StylizeHierarchy(t.gameObject, colorTint: new Color(1.75f, 1.55f, 0.92f, 1f), saturation: 0.25f, outlineWidth: 0f, rampSmooth: 0.025f);
+                    StylizeHierarchy(t.gameObject, colorTint: new Color(1.65f, 1.48f, 0.42f, 1f), saturation: 1.25f, outlineWidth: 0f, rampSmooth: 0.025f);
                     var r = t.GetComponent<Renderer>();
                     if (r != null)
                     {
                         r.shadowCastingMode = ShadowCastingMode.Off;
                         foreach (var gm in r.sharedMaterials)
                         {
-                            if (gm != null && gm.HasProperty(ColorLiftId)) gm.SetFloat(ColorLiftId, 0.20f);
+                            if (gm != null && gm.HasProperty(ColorLiftId)) gm.SetFloat(ColorLiftId, 0f);
                         }
                     }
                 }
@@ -1117,7 +1117,7 @@ namespace Survival2D.Core
             // 1. Fill all 4 inner green quadrants (including under all houses) right up to road & plaza edges without overlapping floors
             const float innerTileWidth = 4.40f;
             const float halfInner = innerTileWidth * 0.5f;
-            float[] innerCoords = { 5.26f, 8.85f, 12.55f, 16.05f, 19.55f, 23.05f, 26.55f };
+            float[] innerCoords = { 5.10f, 8.85f, 12.55f, 16.05f, 19.55f, 23.05f, 26.55f };
             for (int ix = 0; ix < innerCoords.Length; ix++)
             {
                 float ax = innerCoords[ix];
@@ -1353,12 +1353,12 @@ namespace Survival2D.Core
             }
 
             float parentScale = Mathf.Max(0.001f, rightHand.lossyScale.x);
-            // HeroSword_Tripo spans ~1.22m diagonally from hilt (-Y,-Z) to blade tip (+Y,+Z)
-            Vector3 hiltLocal = new Vector3(0f, -0.34f, -0.25f);
-            Vector3 tipLocal = new Vector3(0f, 0.50f, 0.365f);
+            Bounds sb = MeasureBounds(swordPrefab);
+            Vector3 hiltLocal = new Vector3(sb.center.x, sb.min.y + sb.size.y * 0.16f, sb.min.z + sb.size.z * 0.16f);
+            Vector3 tipLocal = new Vector3(sb.center.x, sb.max.y - sb.size.y * 0.05f, sb.max.z - sb.size.z * 0.05f);
             Vector3 hiltToTip = tipLocal - hiltLocal;
             float swordLen = Mathf.Max(0.1f, hiltToTip.magnitude);
-            float worldScale = 1.30f / swordLen;
+            float worldScale = 1.45f / swordLen;
 
             swordPivot.localScale = Vector3.one * (worldScale / parentScale);
             swordPivot.localRotation = Quaternion.identity;
@@ -1384,6 +1384,7 @@ namespace Survival2D.Core
                 arcMod.SetCustomSwordAxis(swordPivot, Vector3.zero, Vector3.down);
             }
 
+            Survival2D.UI.ArkonInventoryWindow.SetSwordEquippedState(true);
             Survival2D.Inventory.EquipmentManager.Instance?.SyncPlayerAppearance();
         }
 
