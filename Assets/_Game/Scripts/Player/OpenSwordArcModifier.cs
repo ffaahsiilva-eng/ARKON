@@ -211,7 +211,7 @@ namespace Survival2D.Player
                         Vector3 lateral = Vector3.ProjectOnPlane(desiredSlashDir, pFwd);
                         desiredSlashDir = (pFwd * 0.88f + lateral * 0.65f).normalized;
                     }
-                    AimSwordBlade(desiredSlashDir);
+                    AimSwordBlade(desiredSlashDir, pUp);
                 }
             }
             else if (thrustTimer > 0f)
@@ -237,7 +237,7 @@ namespace Survival2D.Player
                     rightHand.Rotate(pRight, -45f * env, Space.World);
                 }
 
-                AimSwordBlade((pFwd * 0.96f + pUp * 0.16f).normalized);
+                AimSwordBlade((pFwd * 0.96f + pUp * 0.16f).normalized, pRight);
             }
             else
             {
@@ -248,7 +248,7 @@ namespace Survival2D.Player
                 if (isIdleState)
                 {
                     // Let Parado_com_arma / IdleLooking drive the arm pose while aiming the blade forward in combat idle
-                    AimSwordBlade((pFwd * 0.90f + pUp * 0.36f + pRight * 0.16f).normalized);
+                    AimSwordBlade((pFwd * 0.90f + pUp * 0.36f + pRight * 0.16f).normalized, pRight);
                 }
                 else
                 {
@@ -261,7 +261,7 @@ namespace Survival2D.Player
                     }
 
                     Vector3 guardBladeDir = (pFwd * 0.88f + pUp * 0.42f + pRight * 0.20f).normalized;
-                    AimSwordBlade(guardBladeDir);
+                    AimSwordBlade(guardBladeDir, pRight);
                 }
             }
         }
@@ -301,16 +301,17 @@ namespace Survival2D.Player
             swordPivot.position = hiltBackPos - swordPivot.TransformVector(localGripInPivot);
         }
 
-        private void AimSwordBlade(Vector3 desiredWorldDir)
+        private void AimSwordBlade(Vector3 desiredWorldDir, Vector3 worldFlatRef)
         {
             if (swordPivot == null || rightHand == null || desiredWorldDir.sqrMagnitude < 0.001f) return;
 
-            // Flip 180 deg around Z first so localBladeDir (-Y) faces outward (+Y) out of the Mixamo hand and avoids 180-deg FromToRotation flips
-            Quaternion forwardGripBase = rightHand.rotation * Quaternion.AngleAxis(180f, Vector3.forward);
-            Vector3 naturalWorldDir = (forwardGripBase * localBladeDir).normalized;
-            if (naturalWorldDir.sqrMagnitude > 0.001f)
+            Vector3 desired = desiredWorldDir.normalized;
+            Vector3 flatRef = Vector3.ProjectOnPlane(worldFlatRef, desired);
+            if (flatRef.sqrMagnitude > 0.001f)
             {
-                swordPivot.rotation = Quaternion.FromToRotation(naturalWorldDir, desiredWorldDir.normalized) * forwardGripBase;
+                Quaternion localFrame = Quaternion.LookRotation(localBladeDir, localFlatNormal);
+                Quaternion worldFrame = Quaternion.LookRotation(desired, flatRef.normalized);
+                swordPivot.rotation = worldFrame * Quaternion.Inverse(localFrame);
                 swordPivot.position = rightHand.position - swordPivot.TransformVector(localGripInPivot);
             }
         }
