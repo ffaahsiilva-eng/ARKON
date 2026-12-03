@@ -193,25 +193,30 @@ namespace Survival2D.Player
                 return;
             }
 
-            if (slashTimer > 0f)
+            bool inSlashState = anim != null &&
+                (anim.GetCurrentAnimatorStateInfo(0).IsName("SlashAttack") ||
+                 anim.GetNextAnimatorStateInfo(0).IsName("SlashAttack"));
+
+            if (slashTimer > 0f || inSlashState)
             {
-                slashTimer -= Time.deltaTime;
+                if (slashTimer > 0f) slashTimer -= Time.deltaTime;
                 if (swordPivot != null && rightHand != null)
                 {
-                    // Follow the animated hand swing while keeping the blade aimed forward in front of the hero
+                    // Follow the Great Sword Slash hand swing while keeping the blade cutting forward through the arc
                     Vector3 handOut = rightHand.TransformDirection(-localBladeDir).normalized;
                     Transform pivotOrigin = chest != null ? chest : playerRoot;
-                    Vector3 radial = rightHand.position - (pivotOrigin.position + pUp * 0.25f);
-                    radial.y *= 0.35f;
+                    Vector3 radial = rightHand.position - (pivotOrigin.position + pUp * 0.20f);
+                    radial.y *= 0.55f;
                     Vector3 desiredSlashDir = radial.sqrMagnitude > 0.001f
-                        ? (handOut * 0.55f + radial.normalized * 0.45f).normalized
+                        ? (radial.normalized * 0.58f + handOut * 0.42f).normalized
                         : handOut;
-                    if (Vector3.Dot(desiredSlashDir, pFwd) < 0.42f)
+                    if (Vector3.Dot(desiredSlashDir, pFwd) < 0.15f)
                     {
                         Vector3 lateral = Vector3.ProjectOnPlane(desiredSlashDir, pFwd);
-                        desiredSlashDir = (pFwd * 0.88f + lateral * 0.65f).normalized;
+                        desiredSlashDir = (pFwd * 0.72f + lateral.normalized * 0.68f).normalized;
                     }
-                    AimSwordBlade(desiredSlashDir, pUp);
+                    Vector3 slashFlatRef = (pUp * 0.72f + pRight * 0.38f).normalized;
+                    AimSwordBlade(desiredSlashDir, slashFlatRef);
                 }
             }
             else if (thrustTimer > 0f)
