@@ -68,6 +68,32 @@ namespace Survival2D.NPC
             root.transform.position = pos;
             root.transform.rotation = Quaternion.Euler(euler);
 
+            if (objName == "NPC_CapitaoRowan")
+            {
+                GameObject rowanPrefab = Resources.Load<GameObject>("NPCs/Npc_CapitaoRowan");
+                if (rowanPrefab != null)
+                {
+                    GameObject model = Instantiate(rowanPrefab, root.transform, false);
+                    model.name = "RowanModel";
+
+                    Bounds b = CalculateBounds(model);
+                    float height = Mathf.Max(0.1f, b.size.y);
+                    float scale = 2.05f / height;
+                    model.transform.localScale = Vector3.one * scale;
+                    model.transform.localPosition = new Vector3(-b.center.x * scale, -b.min.y * scale, -b.center.z * scale);
+
+                    var anim = model.GetComponentInChildren<Animator>();
+                    if (anim == null) anim = model.AddComponent<Animator>();
+                    var ctrl = Resources.Load<RuntimeAnimatorController>("NPCs/CapitaoRowanAnimator");
+                    if (ctrl != null) anim.runtimeAnimatorController = ctrl;
+                    anim.applyRootMotion = false;
+
+                    var npcComp = root.AddComponent<NpcInteractable>();
+                    npcComp.Initialize(npcName, title, role, greeting);
+                    return;
+                }
+            }
+
             Shader toonShader = Shader.Find("Survival2D/ComicToonURP") ?? Shader.Find("Universal Render Pipeline/Lit");
             Material bodyMat = new Material(toonShader);
             bodyMat.SetColor("_BaseColor", cloakColor);
@@ -97,6 +123,21 @@ namespace Survival2D.NPC
 
             var npc = root.AddComponent<NpcInteractable>();
             npc.Initialize(npcName, title, role, greeting);
+        }
+
+        private static Bounds CalculateBounds(GameObject go)
+        {
+            var renderers = go.GetComponentsInChildren<Renderer>(true);
+            Bounds b = new Bounds(go.transform.position, Vector3.zero);
+            bool has = false;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null) continue;
+                if (!has) { b = renderers[i].bounds; has = true; }
+                else b.Encapsulate(renderers[i].bounds);
+            }
+            if (!has) b = new Bounds(go.transform.position, new Vector3(1f, 2f, 1f));
+            return b;
         }
     }
 }
