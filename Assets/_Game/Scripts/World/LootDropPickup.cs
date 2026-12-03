@@ -14,11 +14,14 @@ namespace Survival2D.World
         private Transform player;
         private float elapsed;
         private float startY;
+        private Vector3 dropStartPos;
+        private Vector3 dropEndPos;
+        private bool hasDropArc;
 
+        private const float DropDuration = 0.55f;
         private const float MagnetRadius = 2.6f;
-        private const float CollectRadius = 0.65f;
+        private const float CollectRadius = 0.70f;
         private const float MagnetSpeed = 9.5f;
-        private const float Lifetime = 45f;
 
         private static Material sharedCoinMat;
 
@@ -26,30 +29,61 @@ namespace Survival2D.World
         {
             if (amount <= 0) return;
 
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            go.name = "ZenCoinDrop";
-            Destroy(go.GetComponent<Collider>());
+            GameObject prefab = Resources.Load<GameObject>("Models/BetaCoin_Tripo");
+            GameObject go = prefab != null
+                ? Instantiate(prefab)
+                : GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = "BetaCoinDrop";
+            foreach (var c in go.GetComponentsInChildren<Collider>(true)) Destroy(c);
 
-            Vector3 spawnPos = new Vector3(
-                worldPos.x + Random.Range(-0.35f, 0.35f),
-                0.35f,
-                worldPos.z + Random.Range(-0.35f, 0.35f)
-            );
-            go.transform.position = spawnPos;
-            go.transform.localScale = new Vector3(0.32f, 0.045f, 0.32f);
-            go.transform.rotation = Quaternion.Euler(75f, Random.Range(0f, 360f), 0f);
+            float groundY = worldPos.y;
+            if (Physics.Raycast(worldPos + Vector3.up * 4f, Vector3.down, out RaycastHit hit, 12f, ~0, QueryTriggerInteraction.Ignore))
+                groundY = hit.point.y;
 
-            var mr = go.GetComponent<MeshRenderer>();
-            if (mr != null)
+            Vector3 startPos = new Vector3(worldPos.x, groundY + 0.9f, worldPos.z);
+            Vector2 offset = Random.insideUnitCircle.normalized * Random.Range(0.55f, 1.05f);
+            Vector3 endPos = new Vector3(worldPos.x + offset.x, groundY + 0.34f, worldPos.z + offset.y);
+
+            go.transform.position = startPos;
+            go.transform.localScale = Vector3.one;
+
+            if (prefab != null)
             {
-                mr.sharedMaterial = GetCoinMaterial();
-                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                mr.receiveShadows = false;
+                Bounds b = new Bounds(go.transform.position, Vector3.zero);
+                bool hasB = false;
+                foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null) continue;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                    if (!hasB) { b = r.bounds; hasB = true; }
+                    else b.Encapsulate(r.bounds);
+                }
+                if (hasB && b.size.y > 0.001f)
+                {
+                    float s = 0.55f / Mathf.Max(b.size.y, Mathf.Max(b.size.x, b.size.z));
+                    go.transform.localScale = Vector3.one * s;
+                }
+            }
+            else
+            {
+                go.transform.localScale = new Vector3(0.32f, 0.045f, 0.32f);
+                go.transform.rotation = Quaternion.Euler(75f, Random.Range(0f, 360f), 0f);
+                var mr = go.GetComponent<MeshRenderer>();
+                if (mr != null)
+                {
+                    mr.sharedMaterial = GetCoinMaterial();
+                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    mr.receiveShadows = false;
+                }
             }
 
             var pickup = go.AddComponent<LootDropPickup>();
             pickup.zenAmount = amount;
-            pickup.startY = spawnPos.y;
+            pickup.startY = endPos.y;
+            pickup.dropStartPos = startPos;
+            pickup.dropEndPos = endPos;
+            pickup.hasDropArc = true;
         }
 
         public static void SpawnElixir(Vector3 worldPos)
@@ -136,13 +170,20 @@ namespace Survival2D.World
         private void Update()
         {
             elapsed += Time.deltaTime;
-            if (elapsed >= Lifetime)
+            transform.Rotate(0f, 140f * Time.deltaTime, 0f, Space.World);
+
+            if (hasDropArc && elapsed < DropDuration)
             {
-                Destroy(gameObject);
+                float u = Mathf.Clamp01(elapsed / DropDuration);
+                Vector3 pos = Vector3.Lerp(dropStartPos, dropEndPos, u);
+                // Parabolic pop-up arc + small landing bounce
+                float arc = u < 0.72f
+                    ? Mathf.Sin((u / 0.72f) * Mathf.PI) * 1.15f
+                    : Mathf.Sin(((u - 0.72f) / 0.28f) * Mathf.PI) * 0.28f;
+                pos.y += arc;
+                transform.position = pos;
                 return;
             }
-
-            transform.Rotate(0f, 140f * Time.deltaTime, 0f, Space.World);
 
             if (player == null)
             {
