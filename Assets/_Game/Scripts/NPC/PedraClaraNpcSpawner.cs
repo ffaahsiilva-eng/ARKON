@@ -75,7 +75,7 @@ namespace Survival2D.NPC
             if (objName == "NPC_CapitaoRowan" && TrySpawnModelNpc(root, "NPCs/Npc_CapitaoRowan", "NPCs/CapitaoRowanAnimator", 2.55f, npcName, title, role, greeting))
                 return;
 
-            if (objName == "NPC_MercadoraElara" && TrySpawnModelNpc(root, "NPCs/Npc_MercadoraElara", "NPCs/MercadoraElaraAnimator", 1.90f, npcName, title, role, greeting))
+            if (objName == "NPC_MercadoraElara" && TrySpawnModelNpc(root, "NPCs/Npc_MercadoraElara", "NPCs/MercadoraElaraAnimator", 2.65f, npcName, title, role, greeting))
                 return;
 
             Shader toonShader = Shader.Find("Survival2D/ComicToonURP") ?? Shader.Find("Universal Render Pipeline/Lit");

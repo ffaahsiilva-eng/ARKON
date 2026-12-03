@@ -74,7 +74,7 @@ namespace Survival2D.NPC
                 float top = renderers[i].bounds.max.y - transform.position.y;
                 if (top > maxLocalY) maxLocalY = top;
             }
-            return Mathf.Max(2.55f, maxLocalY + 0.68f);
+            return Mathf.Max(2.85f, maxLocalY + 0.85f);
         }
 
         private void BuildNameplate()
