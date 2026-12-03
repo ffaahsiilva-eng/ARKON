@@ -411,7 +411,12 @@ namespace Survival2D.Player
             Vector3 radialOut = armMid - bodyOrigin.position;
             radialOut.y = 0f;
             Vector3 outDir = radialOut.sqrMagnitude > 0.001f ? radialOut.normalized : -pRight;
-            Vector3 shieldOutNormal = (outDir * 0.78f + pFwd * 0.22f).normalized;
+            bool isBlocking = anim != null && (anim.GetBool("IsBlocking") ||
+                anim.GetCurrentAnimatorStateInfo(0).IsName("ShieldImpact") ||
+                anim.GetCurrentAnimatorStateInfo(0).IsName("ShieldBlockIdle"));
+            Vector3 shieldOutNormal = isBlocking
+                ? (pFwd * 0.85f - pRight * 0.25f).normalized
+                : (outDir * 0.78f + pFwd * 0.22f).normalized;
 
             Quaternion localFrame = Quaternion.LookRotation(localShieldNormal, localShieldUp);
             Quaternion worldFrame = Quaternion.LookRotation(shieldOutNormal, pUp);

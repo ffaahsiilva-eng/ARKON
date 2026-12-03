@@ -277,6 +277,10 @@ namespace Survival2D.Player
             float activeSpeed = inSafe
                 ? moveSpeed * 0.56f
                 : moveSpeed * (isSprinting ? sprintSpeedMultiplier : 1f);
+            if (playerHealth != null && playerHealth.IsBlocking)
+            {
+                activeSpeed = moveSpeed * 0.4f;
+            }
             rb.linearVelocity = new Vector3(moveInput.x * activeSpeed, rb.linearVelocity.y, moveInput.z * activeSpeed);
         }
 
@@ -380,6 +384,7 @@ namespace Survival2D.Player
         private void CancelAttackIfMoving()
         {
             if (moveInput.sqrMagnitude <= 0.01f) return;
+            if (playerHealth != null && playerHealth.IsBlocking) return;
 
             bool wasAttackLocked = attackMoveLockTimer > 0f || attackFacingLockTimer > 0f;
             bool inAttackState = false;

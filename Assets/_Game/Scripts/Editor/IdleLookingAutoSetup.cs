@@ -20,12 +20,14 @@ namespace Survival2D.Editor
         private const string SwordSlashFbxPath = "Assets/_Game/Animations/Anim_SwordSlash.fbx";
         private const string OutSafeIdleFbxPath = "Assets/_Game/Models/HeroFBX/Anim_IdleOutSafe.fbx";
         private const string ArmedIdleOutSafeFbxPath = "Assets/_Game/Models/HeroFBX/Anim_ArmedIdleOutSafe.fbx";
+        private const string ShieldImpactFbxPath = "Assets/_Game/Models/HeroFBX/Anim_ShieldImpact.fbx";
+        private const string ShieldBlockIdleFbxPath = "Assets/_Game/Models/HeroFBX/Anim_ShieldBlockIdle.fbx";
         private const string HeroFbxPath = "Assets/_Game/Models/HeroFBX/Hero_Paladin_Rigged.fbx";
         private const string HeroCtrlPath = "Assets/_Game/Animations/HeroAnimator.controller";
         private const string EnemyBaseFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_BaseAttack.fbx";
         private const string EnemyDeathFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_Death.fbx";
         private const string EnemyCtrlPath = "Assets/_Game/Animations/EnemyAnimator.controller";
-        private const string PrefKey = "Survival2D_IdleLookingSetup_v20";
+        private const string PrefKey = "Survival2D_IdleLookingSetup_v21";
 
         static IdleLookingAutoSetup()
         {
@@ -53,6 +55,8 @@ namespace Survival2D.Editor
             AnimationClip swordSlashClip = ImportAndExtractClip(SwordSlashFbxPath, loop: false, keepOriginalY: false);
             AnimationClip outSafeIdleClip = ImportAndExtractClip(OutSafeIdleFbxPath, loop: true, keepOriginalY: false);
             AnimationClip armedOutSafeIdleClip = ImportAndExtractClip(ArmedIdleOutSafeFbxPath, loop: true, keepOriginalY: false);
+            AnimationClip shieldImpactClip = ImportAndExtractClip(ShieldImpactFbxPath, loop: false, keepOriginalY: false);
+            AnimationClip shieldBlockIdleClip = ImportAndExtractClip(ShieldBlockIdleFbxPath, loop: true, keepOriginalY: false);
 
             var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(HeroCtrlPath);
             if (ctrl == null || ctrl.layers.Length == 0) return;
@@ -121,6 +125,78 @@ namespace Survival2D.Editor
                     exitT.exitTime = 0.88f;
                     exitT.duration = 0.10f;
                 }
+                dirty = true;
+            }
+
+            if (shieldImpactClip != null || shieldBlockIdleClip != null)
+            {
+                EnsureParameter(ctrl, "BlockImpact", AnimatorControllerParameterType.Trigger);
+                EnsureParameter(ctrl, "IsBlocking", AnimatorControllerParameterType.Bool);
+
+                AnimatorState idleState = FindState(sm, "Idle");
+                AnimatorState impactState = null;
+                AnimatorState blockIdleState = null;
+
+                if (shieldImpactClip != null)
+                {
+                    impactState = GetOrCreateState(sm, "ShieldImpact", new Vector3(560f, 150f, 0f));
+                    impactState.motion = shieldImpactClip;
+                    impactState.speed = 1.25f;
+
+                    if (!HasAnyStateTransitionTo(sm, impactState))
+                    {
+                        var t = sm.AddAnyStateTransition(impactState);
+                        t.hasExitTime = false;
+                        t.duration = 0.05f;
+                        t.canTransitionToSelf = true;
+                        t.AddCondition(AnimatorConditionMode.If, 0f, "BlockImpact");
+                    }
+                }
+
+                if (shieldBlockIdleClip != null)
+                {
+                    blockIdleState = GetOrCreateState(sm, "ShieldBlockIdle", new Vector3(560f, 240f, 0f));
+                    blockIdleState.motion = shieldBlockIdleClip;
+                    blockIdleState.speed = 1.0f;
+
+                    if (idleState != null && !HasTransitionTo(blockIdleState, idleState))
+                    {
+                        var exitHold = blockIdleState.AddTransition(idleState);
+                        exitHold.hasExitTime = false;
+                        exitHold.duration = 0.08f;
+                        exitHold.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsBlocking");
+                    }
+
+                    if (idleState != null && !HasTransitionTo(idleState, blockIdleState))
+                    {
+                        var enterHold = idleState.AddTransition(blockIdleState);
+                        enterHold.hasExitTime = false;
+                        enterHold.duration = 0.08f;
+                        enterHold.AddCondition(AnimatorConditionMode.If, 0f, "IsBlocking");
+                    }
+                }
+
+                if (impactState != null)
+                {
+                    if (blockIdleState != null && !HasTransitionTo(impactState, blockIdleState))
+                    {
+                        var toHold = impactState.AddTransition(blockIdleState);
+                        toHold.hasExitTime = true;
+                        toHold.exitTime = 0.78f;
+                        toHold.duration = 0.08f;
+                        toHold.AddCondition(AnimatorConditionMode.If, 0f, "IsBlocking");
+                    }
+
+                    if (idleState != null && !HasTransitionTo(impactState, idleState))
+                    {
+                        var toIdle = impactState.AddTransition(idleState);
+                        toIdle.hasExitTime = true;
+                        toIdle.exitTime = 0.88f;
+                        toIdle.duration = 0.10f;
+                        toIdle.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsBlocking");
+                    }
+                }
+
                 dirty = true;
             }
 

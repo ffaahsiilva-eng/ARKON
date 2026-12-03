@@ -27,6 +27,7 @@ namespace Survival2D.Core
         public int CurrentHealth => currentHealth;
         public int MaxHealth => maxHealth;
         public bool IsDead => currentHealth <= 0;
+        public bool IsBlocking { get; set; }
 
         public void SetMaxHealth(int newMax, bool refill = true)
         {
@@ -57,7 +58,7 @@ namespace Survival2D.Core
 
         public void TakeDamage(int damage)
         {
-            if (IsDead || isInvulnerable) return;
+            if (IsDead || isInvulnerable || IsBlocking) return;
 
             currentHealth = Mathf.Max(0, currentHealth - damage);
             onHealthChanged?.Invoke(currentHealth, maxHealth);

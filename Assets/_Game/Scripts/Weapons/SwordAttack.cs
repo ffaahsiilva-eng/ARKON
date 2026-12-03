@@ -38,8 +38,10 @@ namespace Survival2D.Weapons
 
         private LineRenderer slashLineRenderer;
         private Animator heroAnimator;
+        private Health playerHealth;
         private float slashCooldownTimer;
         private float thrustCooldownTimer;
+        private float blockTapTimer;
         private bool swingFlip;
         private Coroutine vfxRoutine;
 
@@ -47,11 +49,14 @@ namespace Survival2D.Weapons
         private static readonly int SlashHash  = Animator.StringToHash("Slash");
         private static readonly int ThrustHash = Animator.StringToHash("Thrust");
         private static readonly int UnarmedAttackHash = Animator.StringToHash("UnarmedAttack");
+        private static readonly int BlockImpactHash = Animator.StringToHash("BlockImpact");
+        private static readonly int IsBlockingHash = Animator.StringToHash("IsBlocking");
 
         private void Awake()
         {
             SetupLineRenderer();
             heroAnimator = GetComponentInChildren<Animator>();
+            playerHealth = GetComponent<Health>();
             if (slashFlipbookMat == null)
                 slashFlipbookMat = Resources.Load<Material>("VFX/Mat_VFX_CortePersonagem");
             if (thrustFlipbookMat == null)
@@ -100,9 +105,13 @@ namespace Survival2D.Weapons
         {
             slashCooldownTimer = Mathf.Max(0f, slashCooldownTimer - Time.deltaTime);
             thrustCooldownTimer = Mathf.Max(0f, thrustCooldownTimer - Time.deltaTime);
+            blockTapTimer = Mathf.Max(0f, blockTapTimer - Time.deltaTime);
 
-            if (Time.timeScale <= 0f) return;
-            if (SafeZone.IsInsideSafePlaza(transform.position, -0.15f)) return;
+            if (Time.timeScale <= 0f || SafeZone.IsInsideSafePlaza(transform.position, -0.15f))
+            {
+                SetBlockingState(false);
+                return;
+            }
 
             bool leftPressed = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
             if (!leftPressed && Keyboard.current != null)
@@ -111,27 +120,65 @@ namespace Survival2D.Weapons
             }
 
             bool rightPressed = Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;
-            if (!rightPressed && Keyboard.current != null)
+            bool rightHeld = Mouse.current != null && Mouse.current.rightButton.isPressed;
+            if (Keyboard.current != null)
             {
-                rightPressed = Keyboard.current.kKey.wasPressedThisFrame || Keyboard.current.xKey.wasPressedThisFrame || Keyboard.current.qKey.wasPressedThisFrame;
+                if (!rightPressed)
+                    rightPressed = Keyboard.current.kKey.wasPressedThisFrame || Keyboard.current.xKey.wasPressedThisFrame || Keyboard.current.qKey.wasPressedThisFrame;
+                if (!rightHeld)
+                    rightHeld = Keyboard.current.kKey.isPressed || Keyboard.current.xKey.isPressed || Keyboard.current.qKey.isPressed;
+            }
+
+            if (ArkonInventoryWindow.IsShieldEquipped)
+            {
+                if (rightPressed)
+                {
+                    ResolveAttackForward();
+                    if (heroAnimator == null) heroAnimator = GetComponentInChildren<Animator>();
+                    heroAnimator?.SetTrigger(BlockImpactHash);
+                    blockTapTimer = 0.42f;
+                    SetBlockingState(true);
+                }
+                else if (rightHeld)
+                {
+                    SetBlockingState(true);
+                }
+                else if (blockTapTimer <= 0f)
+                {
+                    SetBlockingState(false);
+                }
+            }
+            else
+            {
+                SetBlockingState(false);
             }
 
             if (!ArkonInventoryWindow.IsSwordEquipped)
             {
-                if (leftPressed && slashCooldownTimer <= 0f)
+                if (leftPressed && slashCooldownTimer <= 0f && !(playerHealth != null && playerHealth.IsBlocking))
                 {
                     PerformUnarmedAttack();
                 }
                 return;
             }
 
-            if (leftPressed && slashCooldownTimer <= 0f)
+            if (leftPressed && slashCooldownTimer <= 0f && !(playerHealth != null && playerHealth.IsBlocking))
             {
                 PerformSlash();
             }
-            else if (rightPressed && thrustCooldownTimer <= 0f)
+            else if (!ArkonInventoryWindow.IsShieldEquipped && rightPressed && thrustCooldownTimer <= 0f)
             {
                 PerformThrust();
+            }
+        }
+
+        private void SetBlockingState(bool blocking)
+        {
+            if (playerHealth != null) playerHealth.IsBlocking = blocking;
+            if (heroAnimator == null) heroAnimator = GetComponentInChildren<Animator>();
+            if (heroAnimator != null)
+            {
+                heroAnimator.SetBool(IsBlockingHash, blocking);
             }
         }
 
