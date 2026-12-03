@@ -79,13 +79,17 @@ namespace Survival2D.Weapons
                 }
                 else
                 {
-                    heroAnimator.ResetTrigger(AttackHash);
-                    heroAnimator.SetTrigger(SlashHash);
-                    heroAnimator.SetTrigger(AttackHash);
                     var cur = heroAnimator.GetCurrentAnimatorStateInfo(0);
                     if (cur.IsName("SlashAttack"))
                     {
-                        heroAnimator.CrossFadeInFixedTime("SlashAttack", 0.05f, 0, 0f);
+                        heroAnimator.ResetTrigger(AttackHash);
+                        heroAnimator.CrossFadeInFixedTime("SlashAttack", 0.08f, 0, 0.04f);
+                    }
+                    else
+                    {
+                        heroAnimator.ResetTrigger(AttackHash);
+                        heroAnimator.SetTrigger(SlashHash);
+                        heroAnimator.SetTrigger(AttackHash);
                     }
                 }
             }
@@ -187,7 +191,7 @@ namespace Survival2D.Weapons
 
                 heroAnimator.speed = (isRapidMode && inSlashOrUnarmed) ? 1.65f : 1f;
 
-                float completeThreshold = (isRapidMode && leftJustPressed) ? 0.45f : 0.95f;
+                float completeThreshold = (isRapidMode && leftJustPressed) ? 0.45f : 0.86f;
                 isAttackAnimBusy = (cur.IsName("SlashAttack") && cur.normalizedTime < completeThreshold)
                                 || nxt.IsName("SlashAttack")
                                 || (cur.IsName("UnarmedAttack") && cur.normalizedTime < completeThreshold)
