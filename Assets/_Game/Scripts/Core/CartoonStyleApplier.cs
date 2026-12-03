@@ -35,11 +35,13 @@ namespace Survival2D.Core
 
         private Shader comicToonShader;
         private Material shadowMat;
+        private Material playerCircleMat;
         private Material lampCoreMat;
         private Material lampHaloMat;
         private Material lampGroundPoolMat;
         private Transform playerTransform;
         private Transform playerShadow;
+        private Transform playerGroundCircle;
         private readonly HashSet<GameObject> stylizedObjects = new HashSet<GameObject>();
         private readonly List<Transform> lampHalos = new List<Transform>();
         private readonly Dictionary<string, Material> toonMatCache = new Dictionary<string, Material>();
@@ -122,6 +124,7 @@ namespace Survival2D.Core
                 {
                     playerTransform = p.transform;
                     EnsureRoundShadow(playerTransform, "PlayerRoundShadow", 1.65f, ref playerShadow);
+                    EnsurePlayerGroundCircle();
                 }
             }
 
@@ -134,6 +137,10 @@ namespace Survival2D.Core
                     if (!hit.collider.CompareTag("Player")) groundY = hit.point.y;
                 }
                 playerShadow.position = new Vector3(pos.x, groundY + 0.035f, pos.z);
+                if (playerGroundCircle != null)
+                {
+                    playerGroundCircle.Rotate(0f, 0f, -52f * Time.deltaTime, Space.Self);
+                }
             }
 
             if (lampHalos.Count > 0)
@@ -163,6 +170,7 @@ namespace Survival2D.Core
             {
                 playerTransform = player.transform;
                 EnsureRoundShadow(playerTransform, "PlayerRoundShadow", 1.65f, ref playerShadow);
+                EnsurePlayerGroundCircle();
                 foreach (var occ in player.GetComponentsInChildren<CharacterOcclusionSilhouette>(true))
                 {
                     Destroy(occ);
@@ -1673,6 +1681,97 @@ namespace Survival2D.Core
             }
 
             shadowOut = quad.transform;
+        }
+
+        private void EnsurePlayerGroundCircle()
+        {
+            if (playerShadow == null || playerGroundCircle != null) return;
+
+            if (playerCircleMat == null)
+            {
+                const int size = 256;
+                var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+                {
+                    wrapMode = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Bilinear
+                };
+
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float nx = (x / (float)(size - 1)) * 2f - 1f;
+                        float ny = (y / (float)(size - 1)) * 2f - 1f;
+                        float r = Mathf.Sqrt(nx * nx + ny * ny);
+                        float theta = Mathf.Atan2(ny, nx);
+
+                        // Outer brush-stroke ring
+                        float ringNoise = 0.03f * Mathf.Sin(theta * 5f) + 0.018f * Mathf.Cos(theta * 11f);
+                        float outerRing = Mathf.Exp(-Mathf.Pow((r - (0.83f + ringNoise)) / 0.055f, 2f));
+                        float midRing = Mathf.Exp(-Mathf.Pow((r - (0.68f - ringNoise * 0.6f)) / 0.035f, 2f)) * 0.65f;
+
+                        // Inner 4-point sweeping diamond / petal strokes
+                        float diamondDist = Mathf.Abs(nx) + Mathf.Abs(ny);
+                        float diamondArc = Mathf.Exp(-Mathf.Pow((diamondDist - 0.72f) / 0.075f, 2f)) * (0.55f + 0.45f * Mathf.Sin(theta * 4f + 1.2f));
+
+                        // 4 corner nodes
+                        float node1 = Mathf.Exp(-((nx - 0.68f) * (nx - 0.68f) + ny * ny) / 0.004f);
+                        float node2 = Mathf.Exp(-((nx + 0.68f) * (nx + 0.68f) + ny * ny) / 0.004f);
+                        float node3 = Mathf.Exp(-(nx * nx + (ny - 0.68f) * (ny - 0.68f)) / 0.004f);
+                        float node4 = Mathf.Exp(-(nx * nx + (ny + 0.68f) * (ny + 0.68f)) / 0.004f);
+                        float nodes = Mathf.Clamp01(node1 + node2 + node3 + node4);
+
+                        // Inner center swirl ring
+                        float innerRing = Mathf.Exp(-Mathf.Pow((r - 0.25f) / 0.045f, 2f)) * (0.5f + 0.5f * Mathf.Cos(theta * 2f));
+
+                        float strokeAlpha = Mathf.Clamp01(outerRing + midRing + diamondArc * 0.85f + nodes * 0.9f + innerRing * 0.75f);
+                        float softShadowFill = Mathf.Clamp01(1f - Mathf.SmoothStep(0.35f, 0.94f, r)) * 0.28f;
+
+                        // Dark shadow tint + crisp silver-smoke painted strokes matching g72-circulo-no-chao
+                        Color strokeCol = new Color(0.78f, 0.84f, 0.94f, strokeAlpha * 0.78f);
+                        Color shadowCol = new Color(0.03f, 0.03f, 0.05f, softShadowFill);
+                        Color finalCol = Color.Lerp(shadowCol, strokeCol, strokeAlpha);
+                        finalCol.a = Mathf.Clamp01(Mathf.Max(softShadowFill, strokeAlpha * 0.80f));
+                        if (r > 0.97f) finalCol.a = 0f;
+
+                        tex.SetPixel(x, y, finalCol);
+                    }
+                }
+                tex.Apply();
+
+                Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
+                if (unlitShader == null) unlitShader = Shader.Find("Unlit/Transparent");
+                playerCircleMat = new Material(unlitShader) { name = "Mat_PlayerGroundCircle" };
+                playerCircleMat.SetFloat("_Surface", 1f);
+                playerCircleMat.SetFloat("_Blend", 0f);
+                playerCircleMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                playerCircleMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                playerCircleMat.SetInt("_ZWrite", 0);
+                playerCircleMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                playerCircleMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 12;
+                playerCircleMat.SetTexture(BaseMapId, tex);
+                playerCircleMat.SetColor(BaseColorId, Color.white);
+                playerCircleMat.mainTexture = tex;
+                playerCircleMat.color = Color.white;
+            }
+
+            var circleQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            circleQuad.name = "PlayerGroundCircleEffect";
+            if (circleQuad.TryGetComponent<Collider>(out var cCol)) Destroy(cCol);
+            circleQuad.transform.SetParent(playerShadow, false);
+            circleQuad.transform.localPosition = new Vector3(0f, 0f, -0.006f);
+            circleQuad.transform.localRotation = Quaternion.identity;
+            circleQuad.transform.localScale = new Vector3(1.55f, 1.55f, 1f);
+
+            var rend = circleQuad.GetComponent<MeshRenderer>();
+            if (rend != null)
+            {
+                rend.sharedMaterial = playerCircleMat;
+                rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                rend.receiveShadows = false;
+            }
+
+            playerGroundCircle = circleQuad.transform;
         }
     }
 }
