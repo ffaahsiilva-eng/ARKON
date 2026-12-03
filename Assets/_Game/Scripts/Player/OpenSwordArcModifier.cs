@@ -199,24 +199,36 @@ namespace Survival2D.Player
 
             if (slashTimer > 0f || inSlashState)
             {
-                if (slashTimer > 0f) slashTimer -= Time.deltaTime;
+                float p = 1f;
+                if (slashTimer > 0f)
+                {
+                    slashTimer = Mathf.Max(0f, slashTimer - Time.deltaTime);
+                    p = Mathf.Clamp01(1f - (slashTimer / Mathf.Max(0.01f, slashDuration)));
+                }
+
+                float eased = Mathf.SmoothStep(0f, 1f, p);
+                float startAng = slashFlip ? slashEndAngle : slashStartAngle;
+                float endAng = slashFlip ? slashStartAngle : slashEndAngle;
+                float sweepAngle = Mathf.Lerp(startAng, endAng, eased);
+                float env = Mathf.Sin(p * Mathf.PI);
+
+                Vector3 horizontalSweepDir = Quaternion.AngleAxis(sweepAngle, pUp) * pFwd;
+                Vector3 armTargetDir = (horizontalSweepDir * 0.92f + pUp * 0.16f).normalized;
+
+                if (rightUpperArm != null && rightLowerArm != null)
+                {
+                    Vector3 curUpperDir = (rightLowerArm.position - rightUpperArm.position).normalized;
+                    if (curUpperDir.sqrMagnitude > 0.001f)
+                    {
+                        Quaternion targetArmRot = Quaternion.FromToRotation(curUpperDir, armTargetDir) * rightUpperArm.rotation;
+                        rightUpperArm.rotation = Quaternion.Slerp(rightUpperArm.rotation, targetArmRot, Mathf.Clamp01(0.45f + 0.55f * env));
+                    }
+                }
+
                 if (swordPivot != null && rightHand != null)
                 {
-                    // Follow the Great Sword Slash hand swing while keeping the blade cutting forward through the arc
-                    Vector3 handOut = rightHand.TransformDirection(-localBladeDir).normalized;
-                    Transform pivotOrigin = chest != null ? chest : playerRoot;
-                    Vector3 radial = rightHand.position - (pivotOrigin.position + pUp * 0.20f);
-                    radial.y *= 0.55f;
-                    Vector3 desiredSlashDir = radial.sqrMagnitude > 0.001f
-                        ? (radial.normalized * 0.58f + handOut * 0.42f).normalized
-                        : handOut;
-                    if (Vector3.Dot(desiredSlashDir, pFwd) < 0.15f)
-                    {
-                        Vector3 lateral = Vector3.ProjectOnPlane(desiredSlashDir, pFwd);
-                        desiredSlashDir = (pFwd * 0.72f + lateral.normalized * 0.68f).normalized;
-                    }
-                    Vector3 slashFlatRef = (pUp * 0.72f + pRight * 0.38f).normalized;
-                    AimSwordBlade(desiredSlashDir, slashFlatRef);
+                    Vector3 desiredSlashDir = (horizontalSweepDir * 0.96f + pUp * 0.14f).normalized;
+                    AimSwordBlade(desiredSlashDir, pUp);
                 }
             }
             else if (thrustTimer > 0f)
