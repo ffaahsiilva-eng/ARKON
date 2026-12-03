@@ -247,5 +247,12 @@ namespace Survival2D.Player
                 swordPivot.position = rightHand.position - swordPivot.TransformVector(localGripInPivot);
             }
         }
+
+        public void SetCustomSwordAxis(Transform customPivot, Vector3 gripLocalInPivot, Vector3 bladeDirLocalInPivot)
+        {
+            swordPivot = customPivot;
+            localGripInPivot = gripLocalInPivot;
+            localBladeDir = bladeDirLocalInPivot.sqrMagnitude > 0.001f ? bladeDirLocalInPivot.normalized : Vector3.down;
+        }
     }
 }

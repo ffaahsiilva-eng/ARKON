@@ -163,14 +163,11 @@ namespace Survival2D.Core
             {
                 playerTransform = player.transform;
                 EnsureRoundShadow(playerTransform, "PlayerRoundShadow", 1.65f, ref playerShadow);
-                foreach (Transform pt in player.GetComponentsInChildren<Transform>(true))
-                {
-                    if (pt.name == "SwordAttachPivot") pt.gameObject.SetActive(false);
-                }
                 foreach (var occ in player.GetComponentsInChildren<CharacterOcclusionSilhouette>(true))
                 {
                     Destroy(occ);
                 }
+                AttachHeroSword(player);
                 RestoreOriginalOpaqueLit(player);
                 StylizeHierarchy(player, colorTint: new Color(1.38f, 1.24f, 1.12f, 1f), saturation: 1.85f, outlineWidth: 0.024f, rampSmooth: 0.015f);
                 ApplyVibrantPlayerCartoonParams(player);
@@ -1303,6 +1300,69 @@ namespace Survival2D.Core
                 {
                     EnsureRoundShadow(e.transform, "EnemyRoundShadow", 1.35f, ref dummy, parentToTarget: true);
                 }
+            }
+        }
+
+        private void AttachHeroSword(GameObject player)
+        {
+            if (player == null) return;
+            GameObject swordPrefab = Resources.Load<GameObject>("Models/HeroSword_Tripo");
+            if (swordPrefab == null) return;
+
+            Animator anim = player.GetComponentInChildren<Animator>();
+            Transform rightHand = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.RightHand) : null;
+            Transform swordPivot = null;
+            foreach (Transform t in player.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "SwordAttachPivot") { swordPivot = t; break; }
+            }
+
+            if (rightHand == null && swordPivot != null) rightHand = swordPivot.parent;
+            if (rightHand == null) return;
+
+            if (swordPivot == null)
+            {
+                var pGo = new GameObject("SwordAttachPivot");
+                swordPivot = pGo.transform;
+                swordPivot.SetParent(rightHand, false);
+            }
+
+            swordPivot.gameObject.SetActive(true);
+            for (int c = swordPivot.childCount - 1; c >= 0; c--)
+            {
+                Destroy(swordPivot.GetChild(c).gameObject);
+            }
+
+            float parentScale = Mathf.Max(0.001f, rightHand.lossyScale.x);
+            // HeroSword_Tripo spans ~1.22m diagonally from hilt (-Y,-Z) to blade tip (+Y,+Z)
+            Vector3 hiltLocal = new Vector3(0f, -0.34f, -0.25f);
+            Vector3 tipLocal = new Vector3(0f, 0.50f, 0.365f);
+            Vector3 hiltToTip = tipLocal - hiltLocal;
+            float swordLen = Mathf.Max(0.1f, hiltToTip.magnitude);
+            float worldScale = 1.30f / swordLen;
+
+            swordPivot.localScale = Vector3.one * (worldScale / parentScale);
+            swordPivot.localRotation = Quaternion.identity;
+            swordPivot.localPosition = Vector3.zero;
+
+            GameObject swordInst = Instantiate(swordPrefab, swordPivot, false);
+            swordInst.name = "HeroSwordMesh";
+            swordInst.transform.localScale = Vector3.one;
+            // Align hilt->tip along -Y in SwordAttachPivot so OpenSwordArcModifier aims the tip cleanly
+            Quaternion alignRot = Quaternion.FromToRotation(hiltToTip.normalized, Vector3.down);
+            swordInst.transform.localRotation = alignRot;
+            swordInst.transform.localPosition = -(alignRot * hiltLocal);
+
+            foreach (var col in swordInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
+            foreach (var r in swordInst.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r != null) r.gameObject.layer = player.layer;
+            }
+
+            var arcMod = player.GetComponentInChildren<Survival2D.Player.OpenSwordArcModifier>(true);
+            if (arcMod != null)
+            {
+                arcMod.SetCustomSwordAxis(swordPivot, Vector3.zero, Vector3.down);
             }
         }
 
