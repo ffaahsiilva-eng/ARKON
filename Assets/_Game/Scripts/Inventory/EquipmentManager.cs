@@ -44,11 +44,7 @@ namespace Survival2D.Inventory
         public void InitializeDefaults()
         {
             equipped.Clear();
-            ItemData starterSword = ItemDatabase.Get(ItemDatabase.MainSwordId);
-            if (starterSword != null)
-            {
-                equipped[EquipSlotType.Arma] = new InventoryItem(ItemDatabase.MainSwordId, 1);
-            }
+            EnsureStarterSwordEquipped();
             SyncPlayerAppearance();
             CharacterStats.Instance?.Recalculate(this);
             OnEquipmentChanged?.Invoke(EquipSlotType.Arma);
@@ -64,9 +60,20 @@ namespace Survival2D.Inventory
                     equipped[entries[i].slot] = entries[i].item;
                 }
             }
+            EnsureStarterSwordEquipped();
             SyncPlayerAppearance();
             CharacterStats.Instance?.Recalculate(this);
             OnEquipmentChanged?.Invoke(EquipSlotType.None);
+        }
+
+        private void EnsureStarterSwordEquipped()
+        {
+            if (HasWeaponEquipped()) return;
+            ItemDatabase.EnsureInitialized();
+            if (ItemDatabase.Get(ItemDatabase.MainSwordId) != null)
+            {
+                equipped[EquipSlotType.Arma] = new InventoryItem(ItemDatabase.MainSwordId, 1);
+            }
         }
 
         public bool IsCompatible(InventoryItem item, EquipSlotType targetSlot)

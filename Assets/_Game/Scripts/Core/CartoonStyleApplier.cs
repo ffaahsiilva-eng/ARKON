@@ -1328,10 +1328,13 @@ namespace Survival2D.Core
                 swordPivot.SetParent(rightHand, false);
             }
 
+            swordPivot.gameObject.layer = player.layer;
             swordPivot.gameObject.SetActive(true);
             for (int c = swordPivot.childCount - 1; c >= 0; c--)
             {
-                Destroy(swordPivot.GetChild(c).gameObject);
+                GameObject oldChild = swordPivot.GetChild(c).gameObject;
+                oldChild.SetActive(false);
+                Destroy(oldChild);
             }
 
             float parentScale = Mathf.Max(0.001f, rightHand.lossyScale.x);
@@ -1365,6 +1368,8 @@ namespace Survival2D.Core
             {
                 arcMod.SetCustomSwordAxis(swordPivot, Vector3.zero, Vector3.down);
             }
+
+            Survival2D.Inventory.EquipmentManager.Instance?.SyncPlayerAppearance();
         }
 
         private void ApplyVibrantPlayerCartoonParams(GameObject player)

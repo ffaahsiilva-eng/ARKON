@@ -276,7 +276,7 @@ namespace Survival2D.Inventory
                 {
                     var entry = data.bagItems[i];
                     int tab = Mathf.Clamp(entry.tab, 0, TabCount - 1);
-                    if (entry.index >= 0 && entry.index < tabSlots[tab].Count && entry.item != null && entry.item.IsValid && entry.item.itemId != ItemDatabase.MainSwordId)
+                    if (entry.index >= 0 && entry.index < tabSlots[tab].Count && entry.item != null && entry.item.IsValid)
                     {
                         tabSlots[tab][entry.index] = entry.item;
                     }
@@ -293,7 +293,7 @@ namespace Survival2D.Inventory
                     for (int i = 0; i < data.equippedItems.Count; i++)
                     {
                         var e = data.equippedItems[i];
-                        if (e.item != null && e.item.itemId != ItemDatabase.MainSwordId)
+                        if (e.item != null && e.item.IsValid)
                         {
                             filtered.Add(((EquipSlotType)e.slotType, e.item));
                         }
