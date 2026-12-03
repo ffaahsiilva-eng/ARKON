@@ -14,6 +14,7 @@ namespace Survival2D.UI
         private Canvas plateCanvas;
         private Text nameText;
         private Camera mainCam;
+        private float headHeightOffset = 2.95f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -85,11 +86,15 @@ namespace Survival2D.UI
             if (player == null)
             {
                 var p = GameObject.FindGameObjectWithTag("Player");
+                if (p == null)
+                {
+                    var ctrl = FindAnyObjectByType<Survival2D.Player.IsometricPlayerController>();
+                    if (ctrl != null) p = ctrl.gameObject;
+                }
                 if (p != null)
                 {
                     player = p.transform;
-                    plateRoot.SetParent(player, false);
-                    plateRoot.localScale = Vector3.one * 0.0085f;
+                    headHeightOffset = ComputeHeadHeight(player);
                 }
                 if (player == null) return;
             }
@@ -100,7 +105,8 @@ namespace Survival2D.UI
                 plateCanvas.worldCamera = mainCam;
             }
 
-            plateRoot.position = player.position + new Vector3(0f, 2.25f, 0f);
+            Vector3 camPull = mainCam != null ? -mainCam.transform.forward * 0.15f : Vector3.zero;
+            plateRoot.position = player.position + new Vector3(0f, headHeightOffset, 0f) + camPull;
             if (mainCam != null)
             {
                 plateRoot.rotation = mainCam.transform.rotation;
@@ -111,8 +117,22 @@ namespace Survival2D.UI
                 string desired = CharacterStats.Instance != null
                     ? CharacterStats.Instance.GetHeroName()
                     : ArkonCharacterSelectScreen.SelectedCharacterName;
+                if (string.IsNullOrWhiteSpace(desired)) desired = "FabregasZ";
                 if (nameText.text != desired) nameText.text = desired;
             }
+        }
+
+        private static float ComputeHeadHeight(Transform target)
+        {
+            float maxLocalY = 0f;
+            var renderers = target.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null) continue;
+                float top = renderers[i].bounds.max.y - target.position.y;
+                if (top > maxLocalY) maxLocalY = top;
+            }
+            return Mathf.Max(2.95f, maxLocalY + 0.55f);
         }
     }
 }
