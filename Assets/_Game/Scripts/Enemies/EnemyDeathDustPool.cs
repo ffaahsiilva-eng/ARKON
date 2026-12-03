@@ -56,7 +56,7 @@ namespace Survival2D.Enemies
             Instance = this;
             mainCamera = Camera.main;
 
-            if (dustClip == null) dustClip = Resources.Load<VideoClip>("VFX/EnemyDeathDust");
+            if (dustClip == null) dustClip = Resources.Load<VideoClip>("VFX/EnemyDeathSkull");
             if (dustMaterialTemplate == null) dustMaterialTemplate = Resources.Load<Material>("VFX/Mat_EnemyDeathDust");
             fallbackShader = Shader.Find("Survival2D/DustVideoChromaKeyURP");
 
