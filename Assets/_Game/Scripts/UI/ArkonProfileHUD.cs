@@ -46,12 +46,7 @@ namespace Survival2D.UI
 
         private void OnScoreChanged(int newScore)
         {
-            int delta = newScore - lastScore;
             lastScore = newScore;
-            if (delta > 0 && CharacterStats.Instance != null)
-            {
-                CharacterStats.Instance.AddXP(delta);
-            }
             RefreshProfile();
         }
 
@@ -100,21 +95,24 @@ namespace Survival2D.UI
             }
             StretchFull(frameImg.rectTransform);
 
-            // Live level directly inside the crimson shield
-            levelText = CreateText("LiveLevelText", hudRoot.transform, "Nv.\n1", 15, FontStyle.Bold, new Color(0.98f, 0.90f, 0.62f, 1f));
-            levelText.lineSpacing = 0.85f;
-            levelText.rectTransform.anchorMin = new Vector2(0.300f, 0.365f);
-            levelText.rectTransform.anchorMax = new Vector2(0.388f, 0.640f);
+            // Live level directly centered inside the crimson shield
+            levelText = CreateText("LiveLevelText", hudRoot.transform, "Nv. 1", 14, FontStyle.Bold, new Color(0.98f, 0.90f, 0.62f, 1f));
+            levelText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            levelText.verticalOverflow = VerticalWrapMode.Overflow;
+            levelText.rectTransform.anchorMin = new Vector2(0.312f, 0.390f);
+            levelText.rectTransform.anchorMax = new Vector2(0.392f, 0.620f);
             levelText.rectTransform.offsetMin = Vector2.zero;
             levelText.rectTransform.offsetMax = Vector2.zero;
             var lvlShadow = levelText.gameObject.AddComponent<Shadow>();
             lvlShadow.effectColor = Color.black;
             lvlShadow.effectDistance = new Vector2(1.5f, -1.5f);
 
-            // Live hero name directly inside the ornate nameplate
+            // Live hero name directly centered inside the ornate nameplate
             nameText = CreateText("LiveNameText", hudRoot.transform, "ARKON01", 20, FontStyle.Bold, new Color(0.98f, 0.86f, 0.44f, 1f));
-            nameText.rectTransform.anchorMin = new Vector2(0.415f, 0.405f);
-            nameText.rectTransform.anchorMax = new Vector2(0.865f, 0.610f);
+            nameText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            nameText.verticalOverflow = VerticalWrapMode.Overflow;
+            nameText.rectTransform.anchorMin = new Vector2(0.425f, 0.435f);
+            nameText.rectTransform.anchorMax = new Vector2(0.900f, 0.635f);
             nameText.rectTransform.offsetMin = Vector2.zero;
             nameText.rectTransform.offsetMax = Vector2.zero;
             var nameShadow = nameText.gameObject.AddComponent<Shadow>();
@@ -127,7 +125,7 @@ namespace Survival2D.UI
             int lvl = CharacterStats.Instance != null ? CharacterStats.Instance.Level : 1;
             string heroName = CharacterStats.Instance != null ? CharacterStats.Instance.GetHeroName() : "ARKON01";
 
-            if (levelText != null) levelText.text = $"Nv.\n{lvl}";
+            if (levelText != null) levelText.text = $"Nv. {lvl}";
             if (nameText != null) nameText.text = heroName;
         }
 
