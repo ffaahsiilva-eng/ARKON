@@ -47,6 +47,7 @@ namespace Survival2D.UI
         private Text statusPrompt;
         private CanvasGroup startButtonGroup;
         private HeroPreviewStudio studio;
+        private AudioSource lobbyMusicSource;
 
         private int selectedIndex = -1;
         private bool startingGame;
@@ -70,6 +71,18 @@ namespace Survival2D.UI
             EnsureEventSystem();
             studio = HeroPreviewStudio.Create(new Vector3(450f, -200f, 450f), 640, 860, "CharSelectIdle");
             BuildUI();
+
+            AudioClip lobbyClip = Resources.Load<AudioClip>("Audio/LobbyTheme");
+            if (lobbyClip != null)
+            {
+                lobbyMusicSource = gameObject.AddComponent<AudioSource>();
+                lobbyMusicSource.clip = lobbyClip;
+                lobbyMusicSource.loop = true;
+                lobbyMusicSource.spatialBlend = 0f;
+                lobbyMusicSource.volume = 0.65f;
+                lobbyMusicSource.ignoreListenerPause = true;
+                lobbyMusicSource.Play();
+            }
         }
 
         public static bool IsShowing { get; private set; }
@@ -272,9 +285,12 @@ namespace Survival2D.UI
             if (startingGame)
             {
                 fadeOutTimer += dt;
-                rootGroup.alpha = 1f - Mathf.Clamp01(fadeOutTimer / FadeOutDuration);
+                float a = 1f - Mathf.Clamp01(fadeOutTimer / FadeOutDuration);
+                rootGroup.alpha = a;
+                if (lobbyMusicSource != null) lobbyMusicSource.volume = 0.65f * a;
                 if (fadeOutTimer >= FadeOutDuration)
                 {
+                    if (lobbyMusicSource != null) lobbyMusicSource.Stop();
                     Time.timeScale = prevTimeScale;
                     Destroy(gameObject);
                 }
