@@ -38,6 +38,10 @@ namespace Survival2D.Player
 
         private static readonly int SpeedHash = Animator.StringToHash("Speed");
         private static readonly int InSafeHash = Animator.StringToHash("InSafe");
+        private static readonly int AttackHash = Animator.StringToHash("Attack");
+        private static readonly int UnarmedAttackHash = Animator.StringToHash("UnarmedAttack");
+        private static readonly int RunStateHash = Animator.StringToHash("Run");
+        private static readonly int IdleStateHash = Animator.StringToHash("Idle");
         private static readonly int DashHash = Animator.StringToHash("Dash");
         private static readonly int HitHash = Animator.StringToHash("Hit");
         private static readonly int DieHash = Animator.StringToHash("Die");
@@ -124,6 +128,7 @@ namespace Survival2D.Player
             if (attackFacingLockTimer > 0f) attackFacingLockTimer -= Time.deltaTime;
             if (attackMoveLockTimer > 0f) attackMoveLockTimer -= Time.deltaTime;
             ReadMoveInput();
+            CancelAttackIfMoving();
             HandleDash();
             HandleFacing();
 
@@ -355,6 +360,40 @@ namespace Survival2D.Player
             if (heroAnimator != null)
             {
                 heroAnimator.SetFloat(SpeedHash, 0f);
+            }
+        }
+
+        private void CancelAttackIfMoving()
+        {
+            if (moveInput.sqrMagnitude <= 0.01f) return;
+
+            bool wasAttackLocked = attackMoveLockTimer > 0f || attackFacingLockTimer > 0f;
+            bool inAttackState = false;
+            if (heroAnimator != null)
+            {
+                var cur = heroAnimator.GetCurrentAnimatorStateInfo(0);
+                var nxt = heroAnimator.GetNextAnimatorStateInfo(0);
+                inAttackState = cur.IsName("UnarmedAttack") || cur.IsName("SlashAttack") || cur.IsName("ThrustAttack") || cur.IsName("Attack")
+                             || nxt.IsName("UnarmedAttack") || nxt.IsName("SlashAttack") || nxt.IsName("ThrustAttack") || nxt.IsName("Attack");
+            }
+
+            if (!wasAttackLocked && !inAttackState) return;
+
+            attackMoveLockTimer = 0f;
+            attackFacingLockTimer = 0f;
+
+            var arcMod = GetComponentInChildren<OpenSwordArcModifier>(true);
+            if (arcMod != null) arcMod.CancelAttack();
+
+            if (heroAnimator != null)
+            {
+                heroAnimator.ResetTrigger(AttackHash);
+                heroAnimator.ResetTrigger(UnarmedAttackHash);
+                if (inAttackState)
+                {
+                    if (heroAnimator.HasState(0, RunStateHash)) heroAnimator.CrossFadeInFixedTime(RunStateHash, 0.05f, 0);
+                    else if (heroAnimator.HasState(0, IdleStateHash)) heroAnimator.CrossFadeInFixedTime(IdleStateHash, 0.05f, 0);
+                }
             }
         }
 

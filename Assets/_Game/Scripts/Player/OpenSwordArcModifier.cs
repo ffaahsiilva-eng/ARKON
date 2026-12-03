@@ -248,6 +248,12 @@ namespace Survival2D.Player
             }
         }
 
+        public void CancelAttack()
+        {
+            slashTimer = 0f;
+            thrustTimer = 0f;
+        }
+
         public void SetCustomSwordAxis(Transform customPivot, Vector3 gripLocalInPivot, Vector3 bladeDirLocalInPivot)
         {
             swordPivot = customPivot;
