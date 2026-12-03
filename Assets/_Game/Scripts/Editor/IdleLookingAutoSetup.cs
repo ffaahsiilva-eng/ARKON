@@ -20,7 +20,10 @@ namespace Survival2D.Editor
         private const string SwordSlashFbxPath = "Assets/_Game/Animations/Anim_SwordSlash.fbx";
         private const string HeroFbxPath = "Assets/_Game/Models/HeroFBX/Hero_Paladin_Rigged.fbx";
         private const string HeroCtrlPath = "Assets/_Game/Animations/HeroAnimator.controller";
-        private const string PrefKey = "Survival2D_IdleLookingSetup_v8";
+        private const string EnemyBaseFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_BaseAttack.fbx";
+        private const string EnemyDeathFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_Death.fbx";
+        private const string EnemyCtrlPath = "Assets/_Game/Animations/EnemyAnimator.controller";
+        private const string PrefKey = "Survival2D_IdleLookingSetup_v9";
 
         static IdleLookingAutoSetup()
         {
@@ -182,9 +185,42 @@ namespace Survival2D.Editor
                 AssetDatabase.SaveAssets();
                 Debug.Log("[IdleLookingAutoSetup] Animacoes Idle, CharSelectIdle, SafeWalk e UnarmedAttack atualizadas no HeroAnimator.controller!");
             }
+
+            ApplyEnemyDeathClip();
         }
 
-        private static AnimationClip ImportAndExtractClip(string fbxPath, bool loop)
+        private static void ApplyEnemyDeathClip()
+        {
+            if (!File.Exists(EnemyCtrlPath) || !File.Exists(EnemyDeathFbxPath)) return;
+
+            AnimationClip enemyDeathClip = ImportAndExtractClip(EnemyDeathFbxPath, loop: false, avatarSourceFbxPath: EnemyBaseFbxPath);
+            if (enemyDeathClip == null) return;
+
+            var enemyCtrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(EnemyCtrlPath);
+            if (enemyCtrl == null || enemyCtrl.layers.Length == 0) return;
+
+            var sm = enemyCtrl.layers[0].stateMachine;
+            EnsureParameter(enemyCtrl, "Die", AnimatorControllerParameterType.Trigger);
+            AnimatorState deathState = GetOrCreateState(sm, "Death", new Vector3(540f, 200f, 0f));
+            deathState.motion = enemyDeathClip;
+            deathState.speed = 1.0f;
+
+            if (!HasAnyStateTransitionTo(sm, deathState))
+            {
+                var trans = sm.AddAnyStateTransition(deathState);
+                trans.hasExitTime = false;
+                trans.hasFixedDuration = true;
+                trans.duration = 0.05f;
+                trans.canTransitionToSelf = false;
+                trans.AddCondition(AnimatorConditionMode.If, 0f, "Die");
+            }
+
+            EditorUtility.SetDirty(enemyCtrl);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[IdleLookingAutoSetup] Animacao Death atualizada no EnemyAnimator.controller!");
+        }
+
+        private static AnimationClip ImportAndExtractClip(string fbxPath, bool loop, string avatarSourceFbxPath = HeroFbxPath)
         {
             if (!File.Exists(fbxPath)) return null;
 
@@ -194,11 +230,16 @@ namespace Survival2D.Editor
                 imp.animationType = ModelImporterAnimationType.Human;
                 imp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
 
-                var heroImp = AssetImporter.GetAtPath(HeroFbxPath) as ModelImporter;
-                if (heroImp != null && heroImp.sourceAvatar != null)
+                var avatarImp = AssetImporter.GetAtPath(avatarSourceFbxPath) as ModelImporter;
+                Avatar sourceAvatar = avatarImp != null ? avatarImp.sourceAvatar : null;
+                if (sourceAvatar == null)
+                {
+                    sourceAvatar = AssetDatabase.LoadAssetAtPath<Avatar>(avatarSourceFbxPath);
+                }
+                if (sourceAvatar != null)
                 {
                     imp.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
-                    imp.sourceAvatar = heroImp.sourceAvatar;
+                    imp.sourceAvatar = sourceAvatar;
                 }
 
                 var clips = imp.defaultClipAnimations;

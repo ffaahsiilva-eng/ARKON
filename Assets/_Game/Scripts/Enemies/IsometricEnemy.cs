@@ -481,7 +481,10 @@ namespace Survival2D.Enemies
             {
                 hasAggro = true;
             }
-            ApplyDamageFlash();
+            if (current > 0)
+            {
+                ApplyDamageFlash();
+            }
             proceduralAnim?.TriggerHit();
 
             if (playerTarget != null)
@@ -531,6 +534,9 @@ namespace Survival2D.Enemies
             if (isDead) return;
             isDead = true;
 
+            flashTimer = 0f;
+            ClearDamageFlash();
+
             if (enemyAnimator == null && proceduralAnim == null) RefreshVisualRefs();
             enemyAnimator?.SetTrigger(DieHash);
 
@@ -548,27 +554,13 @@ namespace Survival2D.Enemies
             var hpBar = GetComponentInChildren<WorldHealthBar>();
             if (hpBar != null) hpBar.gameObject.SetActive(false);
 
-            Material deathMat = Resources.Load<Material>("VFX/Mat_VFX_MorteNPC");
-            if (deathMat != null)
-            {
-                Survival2D.Weapons.FlipbookVfxInstance.Spawn(
-                    deathMat,
-                    transform.position + Vector3.up * 1.35f,
-                    Quaternion.identity,
-                    new Vector2(2.5f, 2.5f),
-                    duration: 0.85f,
-                    billboard: true,
-                    velocity: Vector3.up * 0.45f
-                );
-            }
-
             GameManager.Instance?.AddScore(scoreValue);
             StartCoroutine(EnemyDeathRoutine());
         }
 
         private System.Collections.IEnumerator EnemyDeathRoutine()
         {
-            yield return new WaitForSeconds(1.85f);
+            yield return new WaitForSeconds(20f);
             EnemyDeathDustPool.SpawnAt(transform.position);
             Destroy(gameObject);
         }
