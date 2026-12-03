@@ -29,6 +29,7 @@ namespace Survival2D.Player
         private Transform rightHand;
         private Transform swordPivot;
         private Vector3 localBladeDir = Vector3.down;
+        private Vector3 localFlatNormal = Vector3.right;
         private Vector3 localGripInPivot = Vector3.zero;
         private Vector3 localTipInPivot = Vector3.down * 1.15f;
         private Survival2D.Weapons.SwordWindSlashVfx windVfx;
@@ -126,6 +127,34 @@ namespace Survival2D.Player
             {
                 localBladeDir = bladeVec.normalized;
             }
+            localFlatNormal = ComputeFlatNormalFromMesh(swordPivot, mf, localBladeDir);
+        }
+
+        private static Vector3 ComputeFlatNormalFromMesh(Transform pivot, MeshFilter mf, Vector3 bladeDirLocal)
+        {
+            Vector3 orthoA = Vector3.Cross(bladeDirLocal, Mathf.Abs(Vector3.Dot(bladeDirLocal, Vector3.forward)) > 0.9f ? Vector3.right : Vector3.forward).normalized;
+            Vector3 orthoB = Vector3.Cross(bladeDirLocal, orthoA).normalized;
+
+            if (pivot == null || mf == null || mf.sharedMesh == null) return orthoA;
+            Vector3[] verts = mf.sharedMesh.vertices;
+            if (verts == null || verts.Length == 0) return orthoA;
+
+            Matrix4x4 meshToPivot = pivot.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+            float minA = float.MaxValue, maxA = float.MinValue;
+            float minB = float.MaxValue, maxB = float.MinValue;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 p = meshToPivot.MultiplyPoint3x4(verts[i]);
+                float a = Vector3.Dot(p, orthoA);
+                float b = Vector3.Dot(p, orthoB);
+                if (a < minA) minA = a;
+                if (a > maxA) maxA = a;
+                if (b < minB) minB = b;
+                if (b > maxB) maxB = b;
+            }
+
+            // The flat face normal is the axis with the smallest thickness
+            return (maxA - minA) <= (maxB - minB) ? orthoA : orthoB;
         }
 
         public void TriggerSlash(bool flip)
@@ -222,14 +251,16 @@ namespace Survival2D.Player
             Transform backAnchor = chest != null ? chest : spine;
             if (backAnchor == null) return;
 
-            Vector3 backBladeDir = (pUp * 0.82f + pRight * 0.52f - pFwd * 0.15f).normalized;
-            Vector3 baseWorldDir = playerRoot.TransformDirection(localBladeDir).normalized;
-            if (baseWorldDir.sqrMagnitude > 0.001f)
+            Vector3 backBladeDir = (pUp * 0.82f + pRight * 0.52f - pFwd * 0.10f).normalized;
+            Vector3 backNormal = Vector3.ProjectOnPlane(-pFwd, backBladeDir);
+            if (backNormal.sqrMagnitude > 0.001f)
             {
-                swordPivot.rotation = Quaternion.FromToRotation(baseWorldDir, backBladeDir) * playerRoot.rotation;
+                Quaternion localFrame = Quaternion.LookRotation(localBladeDir, localFlatNormal);
+                Quaternion worldFrame = Quaternion.LookRotation(backBladeDir, backNormal.normalized);
+                swordPivot.rotation = worldFrame * Quaternion.Inverse(localFrame);
             }
 
-            Vector3 hiltBackPos = backAnchor.position - pFwd * 0.18f - pUp * 0.22f - pRight * 0.14f;
+            Vector3 hiltBackPos = backAnchor.position - pFwd * 0.22f - pUp * 0.20f - pRight * 0.16f;
             swordPivot.position = hiltBackPos - swordPivot.TransformVector(localGripInPivot);
         }
 
@@ -278,6 +309,11 @@ namespace Survival2D.Player
                         if (best > 0.1f) maxProj = best;
                     }
                 }
+                localFlatNormal = ComputeFlatNormalFromMesh(swordPivot, mf, localBladeDir);
+            }
+            else
+            {
+                localFlatNormal = ComputeFlatNormalFromMesh(null, null, localBladeDir);
             }
             localTipInPivot = localGripInPivot + localBladeDir * maxProj;
         }
