@@ -210,24 +210,36 @@ namespace Survival2D.Player
                 float startAng = slashFlip ? slashEndAngle : slashStartAngle;
                 float endAng = slashFlip ? slashStartAngle : slashEndAngle;
                 float sweepAngle = Mathf.Lerp(startAng, endAng, eased);
-                float env = Mathf.Sin(p * Mathf.PI);
 
                 Vector3 horizontalSweepDir = Quaternion.AngleAxis(sweepAngle, pUp) * pFwd;
-                Vector3 armTargetDir = (horizontalSweepDir * 0.92f + pUp * 0.16f).normalized;
+                Vector3 armTargetDir = (horizontalSweepDir * 0.96f + pUp * 0.08f).normalized;
+
+                if (spine != null)
+                {
+                    spine.Rotate(pUp, sweepAngle * 0.25f, Space.World);
+                }
 
                 if (rightUpperArm != null && rightLowerArm != null)
                 {
                     Vector3 curUpperDir = (rightLowerArm.position - rightUpperArm.position).normalized;
                     if (curUpperDir.sqrMagnitude > 0.001f)
                     {
-                        Quaternion targetArmRot = Quaternion.FromToRotation(curUpperDir, armTargetDir) * rightUpperArm.rotation;
-                        rightUpperArm.rotation = Quaternion.Slerp(rightUpperArm.rotation, targetArmRot, Mathf.Clamp01(0.45f + 0.55f * env));
+                        rightUpperArm.rotation = Quaternion.FromToRotation(curUpperDir, armTargetDir) * rightUpperArm.rotation;
+                    }
+
+                    if (rightHand != null)
+                    {
+                        Vector3 curForearmDir = (rightHand.position - rightLowerArm.position).normalized;
+                        if (curForearmDir.sqrMagnitude > 0.001f)
+                        {
+                            rightLowerArm.rotation = Quaternion.FromToRotation(curForearmDir, armTargetDir) * rightLowerArm.rotation;
+                        }
                     }
                 }
 
                 if (swordPivot != null && rightHand != null)
                 {
-                    Vector3 desiredSlashDir = (horizontalSweepDir * 0.96f + pUp * 0.14f).normalized;
+                    Vector3 desiredSlashDir = (horizontalSweepDir * 0.97f + pUp * 0.08f).normalized;
                     AimSwordBlade(desiredSlashDir, pUp);
                 }
             }

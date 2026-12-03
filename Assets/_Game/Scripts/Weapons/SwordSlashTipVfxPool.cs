@@ -17,9 +17,9 @@ namespace Survival2D.Weapons
         [SerializeField] private VideoClip slashClip;
         [SerializeField] private Material materialTemplate;
         [SerializeField] private int poolSize = 4;
-        [SerializeField] private float effectScale = 2.4f;
-        [SerializeField] private float playbackSpeed = 1.6f;
-        [SerializeField] private float maxDuration = 0.85f;
+        [SerializeField] private float effectScale = 4.2f;
+        [SerializeField] private float playbackSpeed = 1.45f;
+        [SerializeField] private float maxDuration = 0.9f;
 
         private class SlashSlot
         {
@@ -87,7 +87,7 @@ namespace Survival2D.Weapons
             quad.transform.localScale = new Vector3(effectScale, effectScale, 1f);
             Destroy(quad.GetComponent<Collider>());
 
-            var rt = new RenderTexture(256, 256, 0, RenderTextureFormat.ARGB32);
+            var rt = new RenderTexture(512, 512, 0, RenderTextureFormat.ARGB32);
             rt.Create();
             ClearRenderTexture(rt);
 
