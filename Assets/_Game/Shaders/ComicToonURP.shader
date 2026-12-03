@@ -262,6 +262,7 @@ Shader "Survival2D/ComicToonURP"
                 float4 positionCS : SV_POSITION;
                 float2 uv         : TEXCOORD0;
                 float3 normalWS   : TEXCOORD1;
+                float3 positionWS : TEXCOORD2;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -276,6 +277,7 @@ Shader "Survival2D/ComicToonURP"
 
                 output.positionCS = posInputs.positionCS;
                 output.normalWS = normInputs.normalWS;
+                output.positionWS = posInputs.positionWS;
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 return output;
             }
@@ -284,17 +286,16 @@ Shader "Survival2D/ComicToonURP"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 half4 texColor = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
-                half3 albedo = lerp(texColor.rgb, half3(1.0, 1.0, 1.0), _ColorLift * 0.35) * _BaseColor.rgb;
                 half3 normalWS = normalize(input.normalWS);
+                half3 viewDirWS = normalize(GetWorldSpaceViewDir(input.positionWS));
 
-                Light mainLight = GetMainLight();
-                half ndl = saturate(dot(normalWS, mainLight.direction));
-                half band = smoothstep(_RampThreshold - _RampSmooth, _RampThreshold + _RampSmooth, ndl);
-                half3 ambient = max(SampleSH(normalWS), _ShadowColor.rgb * 0.65);
-                half3 direct = lerp(_ShadowColor.rgb * mainLight.color, mainLight.color, band);
-
-                half3 color = albedo * (ambient + direct * 0.72) * 1.12 + _EmissionColor.rgb;
-                return half4(color, 0.88);
+                // Translucent ghosted silhouette + crisp fresnel rim contrast so characters clearly read as behind objects
+                half fresnel = pow(1.0 - saturate(dot(normalWS, viewDirWS)), 1.8);
+                half3 baseGhost = lerp(texColor.rgb * _BaseColor.rgb * 0.45, half3(0.32, 0.56, 0.85), 0.55);
+                half3 rimGlow = half3(0.55, 0.85, 1.0) * fresnel;
+                half3 color = baseGhost + rimGlow * 0.85;
+                half alpha = saturate(0.24 + fresnel * 0.42);
+                return half4(color, alpha);
             }
             ENDHLSL
         }
