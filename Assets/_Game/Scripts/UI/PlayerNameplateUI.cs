@@ -11,6 +11,7 @@ namespace Survival2D.UI
     {
         private Transform player;
         private Transform plateRoot;
+        private Canvas plateCanvas;
         private Text nameText;
         private Camera mainCam;
 
@@ -35,12 +36,12 @@ namespace Survival2D.UI
             go.transform.localScale = Vector3.one * 0.0085f;
             plateRoot = go.transform;
 
-            var canvas = go.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = 32;
+            plateCanvas = go.AddComponent<Canvas>();
+            plateCanvas.renderMode = RenderMode.WorldSpace;
+            plateCanvas.sortingOrder = 32;
 
             var rt = go.GetComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(400f, 70f);
+            rt.sizeDelta = new Vector2(420f, 80f);
 
             var txtGo = new GameObject("NameText");
             txtGo.transform.SetParent(go.transform, false);
@@ -53,10 +54,10 @@ namespace Survival2D.UI
             nameText = txtGo.AddComponent<Text>();
             nameText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             nameText.text = ArkonCharacterSelectScreen.SelectedCharacterName;
-            nameText.fontSize = 34;
+            nameText.fontSize = 36;
             nameText.fontStyle = FontStyle.Bold;
             nameText.alignment = TextAnchor.MiddleCenter;
-            nameText.color = new Color(0.85f, 0.97f, 1f, 1f);
+            nameText.color = Color.white;
             nameText.horizontalOverflow = HorizontalWrapMode.Overflow;
             nameText.verticalOverflow = VerticalWrapMode.Overflow;
             nameText.raycastTarget = false;
@@ -64,6 +65,10 @@ namespace Survival2D.UI
             var outline = txtGo.AddComponent<Outline>();
             outline.effectColor = Color.black;
             outline.effectDistance = new Vector2(2.2f, -2.2f);
+
+            var shadow = txtGo.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.9f);
+            shadow.effectDistance = new Vector2(2f, -2f);
         }
 
         private void LateUpdate()
@@ -80,13 +85,22 @@ namespace Survival2D.UI
             if (player == null)
             {
                 var p = GameObject.FindGameObjectWithTag("Player");
-                if (p != null) player = p.transform;
+                if (p != null)
+                {
+                    player = p.transform;
+                    plateRoot.SetParent(player, false);
+                    plateRoot.localScale = Vector3.one * 0.0085f;
+                }
                 if (player == null) return;
             }
 
             if (mainCam == null) mainCam = Camera.main;
+            if (plateCanvas != null && plateCanvas.worldCamera == null && mainCam != null)
+            {
+                plateCanvas.worldCamera = mainCam;
+            }
 
-            plateRoot.position = player.position + new Vector3(0f, 2.38f, 0f);
+            plateRoot.position = player.position + new Vector3(0f, 2.25f, 0f);
             if (mainCam != null)
             {
                 plateRoot.rotation = mainCam.transform.rotation;
