@@ -333,7 +333,7 @@ namespace Survival2D.Player
         {
             if (isDashing) return;
 
-            isSprinting = Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed;
+            isSprinting = false;
 
             Vector2 rawInput = Vector2.zero;
             if (Keyboard.current != null)
