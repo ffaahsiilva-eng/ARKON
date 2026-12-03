@@ -36,7 +36,6 @@ namespace Survival2D.Player
         private Vector3 localFlatNormal = Vector3.right;
         private Vector3 localGripInPivot = Vector3.zero;
         private Vector3 localTipInPivot = Vector3.down * 1.15f;
-        private Survival2D.Weapons.SwordWindSlashVfx windVfx;
 
         private float slashTimer;
         private bool slashFlip;
@@ -65,12 +64,6 @@ namespace Survival2D.Player
                 rightHand = anim.GetBoneTransform(HumanBodyBones.RightHand);
                 leftFoot = anim.GetBoneTransform(HumanBodyBones.LeftFoot);
                 rightFoot = anim.GetBoneTransform(HumanBodyBones.RightFoot);
-            }
-
-            if (playerRoot != null && windVfx == null)
-            {
-                windVfx = playerRoot.GetComponent<Survival2D.Weapons.SwordWindSlashVfx>();
-                if (windVfx == null) windVfx = playerRoot.gameObject.AddComponent<Survival2D.Weapons.SwordWindSlashVfx>();
             }
 
             CacheSwordPivot();
@@ -172,11 +165,6 @@ namespace Survival2D.Player
         {
             slashFlip = flip;
             slashTimer = slashDuration;
-            if (windVfx == null && playerRoot != null)
-            {
-                windVfx = playerRoot.GetComponent<Survival2D.Weapons.SwordWindSlashVfx>() ?? playerRoot.gameObject.AddComponent<Survival2D.Weapons.SwordWindSlashVfx>();
-            }
-            windVfx?.PlaySlash(slashDuration);
         }
 
         public void TriggerThrust()
@@ -201,7 +189,6 @@ namespace Survival2D.Player
             {
                 slashTimer = 0f;
                 thrustTimer = 0f;
-                windVfx?.StopVfx();
                 SheatheSwordOnBack(pRight, pUp, pFwd);
                 return;
             }
@@ -214,9 +201,6 @@ namespace Survival2D.Player
                 {
                     swordPivot.localRotation = Quaternion.identity;
                     swordPivot.position = rightHand.position - swordPivot.TransformVector(localGripInPivot);
-                    Vector3 tipWorld = swordPivot.TransformPoint(localTipInPivot);
-                    Vector3 bladeWorld = swordPivot.TransformDirection(localBladeDir).normalized;
-                    windVfx?.SyncToSwordTip(tipWorld, bladeWorld);
                 }
             }
             else if (thrustTimer > 0f)
@@ -324,7 +308,6 @@ namespace Survival2D.Player
         {
             slashTimer = 0f;
             thrustTimer = 0f;
-            windVfx?.StopVfx();
         }
 
         public void SetCustomSwordAxis(Transform customPivot, Vector3 gripLocalInPivot, Vector3 bladeDirLocalInPivot)
