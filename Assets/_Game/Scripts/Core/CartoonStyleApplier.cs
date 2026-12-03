@@ -736,6 +736,57 @@ namespace Survival2D.Core
             return mat;
         }
 
+        private static void SplitWallColliderForGate(Transform wall, bool worldAlongX, float worldLen, float halfGap)
+        {
+            var oldCol = wall.GetComponent<BoxCollider>();
+            if (oldCol == null) return;
+            Bounds cb = oldCol.bounds;
+            Destroy(oldCol);
+
+            float sideLen = (worldLen * 0.5f) - halfGap;
+            if (sideLen <= 0.25f) return;
+
+            float sideOffset = halfGap + sideLen * 0.5f;
+            float thick = Mathf.Max(0.8f, worldAlongX ? cb.size.z : cb.size.x);
+            float height = Mathf.Max(1.5f, cb.size.y);
+
+            for (int dir = -1; dir <= 1; dir += 2)
+            {
+                var sideObj = new GameObject($"{wall.name}_Col{(dir < 0 ? "L" : "R")}");
+                sideObj.transform.SetParent(wall.parent, false);
+                sideObj.transform.position = cb.center + (worldAlongX ? new Vector3(dir * sideOffset, 0f, 0f) : new Vector3(0f, 0f, dir * sideOffset));
+                var bc = sideObj.AddComponent<BoxCollider>();
+                bc.size = worldAlongX ? new Vector3(sideLen, height, thick) : new Vector3(thick, height, sideLen);
+            }
+        }
+
+        private void SpawnPerimeterGateAtCenter(Transform parent, string wallName, Bounds wb, bool worldAlongX, float groundY)
+        {
+            string gateName = wallName + "_PortaoEntrada";
+            if (parent != null && parent.Find(gateName) != null) return;
+
+            GameObject gatePrefab = Resources.Load<GameObject>("Models/PortaoEntrada");
+            if (gatePrefab == null) return;
+
+            Bounds gb = MeasureBounds(gatePrefab);
+            float modelSpan = Mathf.Max(0.2f, Mathf.Max(gb.size.x, gb.size.z));
+            float targetSpan = 6.8f;
+            float scale = targetSpan / modelSpan;
+
+            var gate = Instantiate(gatePrefab, parent, false);
+            gate.name = gateName;
+            bool modelAlongZ = gb.size.z >= gb.size.x;
+            bool rotate90 = (worldAlongX && modelAlongZ) || (!worldAlongX && !modelAlongZ);
+            gate.transform.localScale = Vector3.one * scale;
+            gate.transform.rotation = rotate90 ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
+
+            Vector3 centerOff = gate.transform.rotation * new Vector3(-gb.center.x * scale, 0f, -gb.center.z * scale);
+            gate.transform.position = new Vector3(wb.center.x + centerOff.x, groundY - gb.min.y * scale, wb.center.z + centerOff.z);
+
+            foreach (var col in gate.GetComponentsInChildren<Collider>(true)) Destroy(col);
+            StylizeHierarchy(gate, colorTint: new Color(1.16f, 1.10f, 1.06f, 1f), saturation: 1.58f, outlineWidth: 0.022f, rampSmooth: 0.022f);
+        }
+
         private void ReplaceWallsWithMuroBaixo()
         {
             GameObject wallPrefab = Resources.Load<GameObject>("Models/MuroBaixo");
@@ -794,9 +845,22 @@ namespace Survival2D.Core
                 float scaleThick = worldThick / modelThick;
                 float scaleH = worldHeight / modelHeight;
 
+                bool isOuterPerimeter = wall.name.StartsWith("CastleWall_");
+                float gateHalfGap = isOuterPerimeter ? 3.2f : 0f;
+
+                if (isOuterPerimeter)
+                {
+                    SplitWallColliderForGate(wall, worldAlongX, worldLen, gateHalfGap);
+                    SpawnPerimeterGateAtCenter(wall.parent, wall.name, wb, worldAlongX, wallBottomY);
+                }
+
                 for (int s = 0; s < segments; s++)
                 {
                     float offset = -worldLen * 0.5f + segLen * (s + 0.5f);
+                    if (isOuterPerimeter && Mathf.Abs(offset) <= gateHalfGap)
+                    {
+                        continue;
+                    }
                     GameObject seg = Instantiate(wallPrefab, holder.transform, false);
                     seg.name = $"MuroSeg_{s}";
 
