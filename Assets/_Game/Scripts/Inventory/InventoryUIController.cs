@@ -513,10 +513,13 @@ namespace Survival2D.Inventory
             var item = invMgr.GetSlot(idx);
             if (item == null || !item.IsValid)
             {
+                studio?.SetSwordHoverSpin(false);
+                studio?.SetShieldHoverSpin(false);
                 tooltip.Hide();
                 return;
             }
-            if (item.Data.usesLiveSword3DIcon) studio?.SetSwordHoverSpin(true);
+            studio?.SetSwordHoverSpin(item.Data.usesLiveSword3DIcon);
+            studio?.SetShieldHoverSpin(item.Data.usesLiveShield3DIcon);
             InventoryItem equippedCompare = item.Data.IsEquippable ? equipMgr.GetEquipped(item.Data.equipSlot) : null;
             tooltip.Show(item, equippedCompare);
         }
@@ -526,16 +529,20 @@ namespace Survival2D.Inventory
             var item = equipMgr.GetEquipped(type);
             if (item == null || !item.IsValid)
             {
+                studio?.SetSwordHoverSpin(false);
+                studio?.SetShieldHoverSpin(false);
                 tooltip.Hide();
                 return;
             }
-            if (item.Data.usesLiveSword3DIcon) studio?.SetSwordHoverSpin(true);
+            studio?.SetSwordHoverSpin(item.Data.usesLiveSword3DIcon);
+            studio?.SetShieldHoverSpin(item.Data.usesLiveShield3DIcon);
             tooltip.Show(item, null);
         }
 
         public void OnHoverExit()
         {
             studio?.SetSwordHoverSpin(false);
+            studio?.SetShieldHoverSpin(false);
             tooltip?.Hide();
         }
 
@@ -588,8 +595,11 @@ namespace Survival2D.Inventory
             HideContextMenu();
             tooltip.Hide();
             studio?.SetSwordHoverSpin(false);
+            studio?.SetShieldHoverSpin(false);
 
-            dragGhost.texture = studio != null ? studio.SwordTexture : null;
+            dragGhost.texture = studio != null
+                ? (item.Data.usesLiveShield3DIcon ? (Texture)studio.ShieldTexture : studio.SwordTexture)
+                : null;
             dragGhost.gameObject.SetActive(true);
             UpdateDrag(screenPos);
             RefreshAllUI();

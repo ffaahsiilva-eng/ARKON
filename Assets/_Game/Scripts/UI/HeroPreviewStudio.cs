@@ -33,6 +33,9 @@ namespace Survival2D.UI
         private Camera shieldCam;
         private Transform shieldShowcase;
         private GameObject shieldIconClone;
+        private Quaternion shieldBaseLocalRot;
+        private Vector3 shieldCenterWorld;
+        private bool isShieldHoverSpinning;
 
         private string initialAnimState = "Idle";
 
@@ -310,16 +313,19 @@ namespace Survival2D.UI
             shieldIconClone = Instantiate(shieldPrefab, shieldShowcase);
             shieldIconClone.SetActive(true);
             shieldIconClone.transform.localPosition = Vector3.zero;
-            shieldIconClone.transform.localRotation = Quaternion.Euler(0f, 18f, 0f);
+            shieldBaseLocalRot = Quaternion.Euler(0f, 18f, 0f);
+            shieldIconClone.transform.localRotation = shieldBaseLocalRot;
             shieldIconClone.transform.localScale = Vector3.one;
 
             Bounds testB = CalculateBounds(shieldIconClone);
             if (testB.size.x < testB.size.z)
             {
-                shieldIconClone.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                shieldBaseLocalRot = Quaternion.Euler(0f, 90f, 0f);
+                shieldIconClone.transform.localRotation = shieldBaseLocalRot;
             }
 
             Bounds sb = CalculateBounds(shieldIconClone);
+            shieldCenterWorld = sb.center;
             float halfExtent = Mathf.Max(0.22f, Mathf.Max(sb.extents.x, sb.extents.y));
             float dist = (halfExtent * 1.15f) / Mathf.Tan(shieldCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
 
@@ -340,12 +346,29 @@ namespace Survival2D.UI
             }
         }
 
+        public void SetShieldHoverSpin(bool hovering)
+        {
+            if (isShieldHoverSpinning == hovering) return;
+            isShieldHoverSpinning = hovering;
+            if (!hovering && shieldIconClone != null && shieldCam != null)
+            {
+                shieldIconClone.transform.localPosition = Vector3.zero;
+                shieldIconClone.transform.localRotation = shieldBaseLocalRot;
+                shieldCam.Render();
+            }
+        }
+
         private void Update()
         {
             if (isSwordHoverSpinning && swordIconClone != null && swordCam != null)
             {
                 swordIconClone.transform.RotateAround(swordCenterWorld, Vector3.up, Time.unscaledDeltaTime * 55f);
                 swordCam.Render();
+            }
+            if (isShieldHoverSpinning && shieldIconClone != null && shieldCam != null)
+            {
+                shieldIconClone.transform.RotateAround(shieldCenterWorld, Vector3.up, Time.unscaledDeltaTime * 55f);
+                shieldCam.Render();
             }
         }
 
