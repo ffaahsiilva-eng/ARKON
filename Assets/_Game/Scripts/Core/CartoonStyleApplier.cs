@@ -1727,11 +1727,11 @@ namespace Survival2D.Core
                         float strokeAlpha = Mathf.Clamp01(outerRing + midRing + diamondArc * 0.85f + nodes * 0.9f + innerRing * 0.75f);
                         float softShadowFill = Mathf.Clamp01(1f - Mathf.SmoothStep(0.35f, 0.94f, r)) * 0.28f;
 
-                        // Dark shadow tint + crisp silver-smoke painted strokes matching g72-circulo-no-chao
-                        Color strokeCol = new Color(0.78f, 0.84f, 0.94f, strokeAlpha * 0.78f);
-                        Color shadowCol = new Color(0.03f, 0.03f, 0.05f, softShadowFill);
+                        // Black shadow strokes matching g72-circulo-no-chao
+                        Color strokeCol = new Color(0.02f, 0.02f, 0.03f, strokeAlpha * 0.90f);
+                        Color shadowCol = new Color(0.01f, 0.01f, 0.02f, softShadowFill);
                         Color finalCol = Color.Lerp(shadowCol, strokeCol, strokeAlpha);
-                        finalCol.a = Mathf.Clamp01(Mathf.Max(softShadowFill, strokeAlpha * 0.80f));
+                        finalCol.a = Mathf.Clamp01(Mathf.Max(softShadowFill, strokeAlpha * 0.90f));
                         if (r > 0.97f) finalCol.a = 0f;
 
                         tex.SetPixel(x, y, finalCol);
@@ -1761,7 +1761,7 @@ namespace Survival2D.Core
             circleQuad.transform.SetParent(playerShadow, false);
             circleQuad.transform.localPosition = new Vector3(0f, 0f, -0.006f);
             circleQuad.transform.localRotation = Quaternion.identity;
-            circleQuad.transform.localScale = new Vector3(1.55f, 1.55f, 1f);
+            circleQuad.transform.localScale = new Vector3(1.18f, 1.18f, 1f);
 
             var rend = circleQuad.GetComponent<MeshRenderer>();
             if (rend != null)
