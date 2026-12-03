@@ -15,6 +15,7 @@ namespace Survival2D.NPC
 
         private GameObject panelRoot;
         private GameObject rowanFirstDialogRoot;
+        private GameObject rowanFirstRewardRoot;
         private Text headerText;
         private Text bodyText;
         private Transform actionsContainer;
@@ -46,7 +47,8 @@ namespace Survival2D.NPC
         private void Update()
         {
             bool anyOpen = (panelRoot != null && panelRoot.activeSelf) ||
-                           (rowanFirstDialogRoot != null && rowanFirstDialogRoot.activeSelf);
+                           (rowanFirstDialogRoot != null && rowanFirstDialogRoot.activeSelf) ||
+                           (rowanFirstRewardRoot != null && rowanFirstRewardRoot.activeSelf);
             if (anyOpen && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 Close();
@@ -63,6 +65,7 @@ namespace Survival2D.NPC
         {
             if (panelRoot != null) panelRoot.SetActive(false);
             if (rowanFirstDialogRoot != null) rowanFirstDialogRoot.SetActive(false);
+            if (rowanFirstRewardRoot != null) rowanFirstRewardRoot.SetActive(false);
             currentNpc = null;
         }
 
@@ -73,15 +76,27 @@ namespace Survival2D.NPC
             if (currentNpc.role == NpcRole.QuestGiver)
             {
                 var firstQ = QuestManager.Instance != null ? QuestManager.Instance.GetCurrentOfferOrActiveQuest() : null;
-                if (firstQ != null && firstQ.questId == "pedra_clara_tetel_1" && firstQ.state == QuestState.Available && rowanFirstDialogRoot != null)
+                if (firstQ != null && firstQ.questId == "pedra_clara_tetel_1")
                 {
-                    panelRoot.SetActive(false);
-                    rowanFirstDialogRoot.SetActive(true);
-                    return;
+                    if (firstQ.state == QuestState.Available && rowanFirstDialogRoot != null)
+                    {
+                        panelRoot.SetActive(false);
+                        if (rowanFirstRewardRoot != null) rowanFirstRewardRoot.SetActive(false);
+                        rowanFirstDialogRoot.SetActive(true);
+                        return;
+                    }
+                    if (firstQ.state == QuestState.ReadyToTurnIn && rowanFirstRewardRoot != null)
+                    {
+                        panelRoot.SetActive(false);
+                        if (rowanFirstDialogRoot != null) rowanFirstDialogRoot.SetActive(false);
+                        rowanFirstRewardRoot.SetActive(true);
+                        return;
+                    }
                 }
             }
 
             if (rowanFirstDialogRoot != null) rowanFirstDialogRoot.SetActive(false);
+            if (rowanFirstRewardRoot != null) rowanFirstRewardRoot.SetActive(false);
             panelRoot.SetActive(true);
 
             headerText.text = $"{currentNpc.npcName} — {currentNpc.npcTitle}";
@@ -269,6 +284,54 @@ namespace Survival2D.NPC
 
             panelRoot.SetActive(false);
             BuildRowanFirstDialog();
+            BuildRowanFirstReward();
+        }
+
+        private void BuildRowanFirstReward()
+        {
+            Texture2D tex = Resources.Load<Texture2D>("UI/RowanQuestReward1");
+            if (tex == null) return;
+
+            rowanFirstRewardRoot = new GameObject("RowanFirstRewardRoot");
+            rowanFirstRewardRoot.transform.SetParent(transform, false);
+            var rt = rowanFirstRewardRoot.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+
+            float width = 960f;
+            float height = width * ((float)tex.height / Mathf.Max(1, tex.width));
+            rt.sizeDelta = new Vector2(width, height);
+
+            var raw = rowanFirstRewardRoot.AddComponent<RawImage>();
+            raw.texture = tex;
+            raw.color = Color.white;
+
+            // Claim reward button hotspot ("Receber Recompensa")
+            CreateHotspotButton(
+                "ClaimRewardHotspot",
+                rowanFirstRewardRoot.transform,
+                new Vector2(0.20f, 0.08f),
+                new Vector2(0.82f, 0.20f),
+                () =>
+                {
+                    if (QuestManager.Instance != null)
+                        QuestManager.Instance.TurnInQuest("pedra_clara_tetel_1");
+                    RefreshContent();
+                }
+            );
+
+            // Close (X) button hotspot
+            CreateHotspotButton(
+                "CloseHotspot",
+                rowanFirstRewardRoot.transform,
+                new Vector2(0.87f, 0.78f),
+                new Vector2(0.93f, 0.87f),
+                Close
+            );
+
+            rowanFirstRewardRoot.SetActive(false);
         }
 
         private void BuildRowanFirstDialog()
