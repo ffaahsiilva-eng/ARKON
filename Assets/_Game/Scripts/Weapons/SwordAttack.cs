@@ -39,6 +39,7 @@ namespace Survival2D.Weapons
         private LineRenderer slashLineRenderer;
         private Animator heroAnimator;
         private Health playerHealth;
+        private AudioSource slashAudioSource;
         private float slashCooldownTimer;
         private float thrustCooldownTimer;
         private float blockTapTimer;
@@ -59,6 +60,17 @@ namespace Survival2D.Weapons
             SetupLineRenderer();
             heroAnimator = GetComponentInChildren<Animator>();
             playerHealth = GetComponent<Health>();
+
+            AudioClip slashClip = Resources.Load<AudioClip>("Audio/SwordSlash");
+            if (slashClip != null)
+            {
+                slashAudioSource = gameObject.AddComponent<AudioSource>();
+                slashAudioSource.clip = slashClip;
+                slashAudioSource.loop = false;
+                slashAudioSource.playOnAwake = false;
+                slashAudioSource.spatialBlend = 0f;
+                slashAudioSource.volume = 0.85f;
+            }
             if (slashFlipbookMat == null)
                 slashFlipbookMat = Resources.Load<Material>("VFX/Mat_VFX_CortePersonagem");
             if (thrustFlipbookMat == null)
@@ -283,6 +295,7 @@ namespace Survival2D.Weapons
                 ctrl.LockMovementForAttack(0.34f);
             }
             TriggerAttackVisuals(false);
+            PlaySwordSlashSound();
 
             Vector3 origin = transform.position + Vector3.up * 1.15f;
             var arcMod = heroAnimator != null ? heroAnimator.GetComponent<Survival2D.Player.OpenSwordArcModifier>() : null;
@@ -445,6 +458,14 @@ namespace Survival2D.Weapons
 
         public void SetWeaponPivot(Transform pivot) => weaponPivot = pivot;
 
+        private void PlaySwordSlashSound()
+        {
+            if (slashAudioSource == null || slashAudioSource.clip == null) return;
+            slashAudioSource.Stop();
+            slashAudioSource.time = 0f;
+            slashAudioSource.Play();
+        }
+
         public bool TriggerSkillThrust()
         {
             if (!ArkonInventoryWindow.IsSwordEquipped) return false;
@@ -463,6 +484,7 @@ namespace Survival2D.Weapons
                 ctrl.LockMovementForAttack(0.32f);
             }
             TriggerAttackVisuals(false);
+            PlaySwordSlashSound();
 
             Vector3 origin = transform.position + Vector3.up * 1.15f;
             var arcMod = heroAnimator != null ? heroAnimator.GetComponent<Survival2D.Player.OpenSwordArcModifier>() : null;
