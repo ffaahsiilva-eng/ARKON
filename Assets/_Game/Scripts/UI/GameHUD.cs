@@ -162,6 +162,12 @@ namespace Survival2D.UI
             rawImg.texture = logoTex;
             rawImg.color = Color.white;
             rawImg.raycastTarget = false;
+
+            Shader shineShader = Shader.Find("Survival2D/UiLogoSwordShineURP");
+            if (shineShader != null)
+            {
+                rawImg.material = new Material(shineShader);
+            }
         }
 
         private void ReplaceBottomHudWithDragonBar()
