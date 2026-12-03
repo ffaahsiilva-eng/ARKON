@@ -46,6 +46,8 @@ namespace Survival2D.Enemies
         private MonsterProceduralAnimator proceduralAnim;
         private Animator enemyAnimator;
         private Renderer[] visualRenderers;
+        private Vector3 enemyVisualBaseLocalPos;
+        private bool hasVisualBaseLocalPos;
 
         private float nextAttackTime;
         private float flashTimer;
@@ -111,6 +113,11 @@ namespace Survival2D.Enemies
                 enemyAnimator.applyRootMotion = false;
                 enemyAnimator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
                 visualRenderers = enemyAnimator.GetComponentsInChildren<Renderer>(true);
+                if (enemyAnimator.transform != transform && !hasVisualBaseLocalPos)
+                {
+                    enemyVisualBaseLocalPos = enemyAnimator.transform.localPosition;
+                    hasVisualBaseLocalPos = true;
+                }
             }
             else if (proceduralAnim != null)
             {
@@ -563,6 +570,35 @@ namespace Survival2D.Enemies
             yield return new WaitForSeconds(20f);
             EnemyDeathDustPool.SpawnAt(transform.position);
             Destroy(gameObject);
+        }
+
+        private void LateUpdate()
+        {
+            if (enemyAnimator == null || enemyAnimator.transform == transform || visualRenderers == null || visualRenderers.Length == 0)
+            {
+                return;
+            }
+
+            if (hasVisualBaseLocalPos)
+            {
+                enemyAnimator.transform.localPosition = enemyVisualBaseLocalPos;
+            }
+
+            float minY = float.MaxValue;
+            for (int i = 0; i < visualRenderers.Length; i++)
+            {
+                var r = visualRenderers[i];
+                if (r != null && r.enabled)
+                {
+                    minY = Mathf.Min(minY, r.bounds.min.y);
+                }
+            }
+
+            float floorY = transform.position.y;
+            if (minY < float.MaxValue && minY < floorY - 0.01f)
+            {
+                enemyAnimator.transform.position += Vector3.up * (floorY - minY);
+            }
         }
 
         public void SetVisualConfig(Renderer rend, Color col, float speed)

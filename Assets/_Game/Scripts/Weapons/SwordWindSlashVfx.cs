@@ -84,17 +84,19 @@ namespace Survival2D.Weapons
             };
 
             videoPlayer.Prepare();
+            quadRoot.SetActive(false);
         }
 
         public void PlaySlash(float duration)
         {
-            if (windClip == null || videoPlayer == null || quadRenderer == null) return;
+            if (windClip == null || videoPlayer == null || quadRenderer == null || quadRoot == null) return;
 
             activeDuration = Mathf.Max(0.15f, duration);
             elapsed = 0f;
             isPlaying = true;
             waitingFirstFrame = true;
             quadRenderer.enabled = false;
+            quadRoot.SetActive(true);
 
             ClearRenderTexture(rt);
 
@@ -113,7 +115,6 @@ namespace Survival2D.Weapons
         {
             if (!isPlaying || quadRoot == null) return;
 
-            elapsed += Time.deltaTime;
             if (mainCamera == null) mainCamera = Camera.main;
 
             quadRoot.transform.position = tipWorldPos;
@@ -128,7 +129,13 @@ namespace Survival2D.Weapons
                 waitingFirstFrame = false;
                 if (quadRenderer != null) quadRenderer.enabled = true;
             }
+        }
 
+        private void LateUpdate()
+        {
+            if (!isPlaying) return;
+
+            elapsed += Time.deltaTime;
             if (elapsed >= activeDuration)
             {
                 StopVfx();
@@ -140,6 +147,7 @@ namespace Survival2D.Weapons
             isPlaying = false;
             waitingFirstFrame = false;
             if (quadRenderer != null) quadRenderer.enabled = false;
+            if (quadRoot != null) quadRoot.SetActive(false);
             if (videoPlayer != null && videoPlayer.isPlaying) videoPlayer.Stop();
         }
 

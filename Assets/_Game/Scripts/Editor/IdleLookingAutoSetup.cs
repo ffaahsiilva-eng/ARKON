@@ -23,7 +23,7 @@ namespace Survival2D.Editor
         private const string EnemyBaseFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_BaseAttack.fbx";
         private const string EnemyDeathFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_Death.fbx";
         private const string EnemyCtrlPath = "Assets/_Game/Animations/EnemyAnimator.controller";
-        private const string PrefKey = "Survival2D_IdleLookingSetup_v9";
+        private const string PrefKey = "Survival2D_IdleLookingSetup_v10";
 
         static IdleLookingAutoSetup()
         {
@@ -193,7 +193,7 @@ namespace Survival2D.Editor
         {
             if (!File.Exists(EnemyCtrlPath) || !File.Exists(EnemyDeathFbxPath)) return;
 
-            AnimationClip enemyDeathClip = ImportAndExtractClip(EnemyDeathFbxPath, loop: false, avatarSourceFbxPath: EnemyBaseFbxPath);
+            AnimationClip enemyDeathClip = ImportAndExtractClip(EnemyDeathFbxPath, loop: false, avatarSourceFbxPath: EnemyBaseFbxPath, keepOriginalY: false);
             if (enemyDeathClip == null) return;
 
             var enemyCtrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(EnemyCtrlPath);
@@ -220,7 +220,7 @@ namespace Survival2D.Editor
             Debug.Log("[IdleLookingAutoSetup] Animacao Death atualizada no EnemyAnimator.controller!");
         }
 
-        private static AnimationClip ImportAndExtractClip(string fbxPath, bool loop, string avatarSourceFbxPath = HeroFbxPath)
+        private static AnimationClip ImportAndExtractClip(string fbxPath, bool loop, string avatarSourceFbxPath = HeroFbxPath, bool keepOriginalY = true)
         {
             if (!File.Exists(fbxPath)) return null;
 
@@ -251,7 +251,7 @@ namespace Survival2D.Editor
                         clips[i].lockRootRotation = true;
                         clips[i].lockRootHeightY = true;
                         clips[i].keepOriginalOrientation = true;
-                        clips[i].keepOriginalPositionY = true;
+                        clips[i].keepOriginalPositionY = keepOriginalY;
                         clips[i].keepOriginalPositionXZ = true;
                     }
                     imp.clipAnimations = clips;
