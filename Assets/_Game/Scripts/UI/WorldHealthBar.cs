@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 using Survival2D.Core;
 
 namespace Survival2D.UI
@@ -99,36 +100,50 @@ namespace Survival2D.UI
 
             fillTransform = fill.transform;
 
-            // Monster name and level label above the health bar
+            // Monster name and level label above the health bar (crisp white text + black outline)
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             string labelText = $"Nv. {monsterLevel}  {monsterName}";
-            float labelY = height * 0.5f + 0.14f;
+            float labelY = height * 0.5f + 0.16f;
 
-            GameObject shadowObj = new GameObject("LabelShadow");
-            shadowObj.transform.SetParent(barRoot, false);
-            shadowObj.transform.localPosition = new Vector3(0.015f, labelY - 0.015f, 0.01f);
-            var shadowTm = shadowObj.AddComponent<TextMesh>();
-            shadowTm.text = labelText;
-            shadowTm.font = font;
-            shadowTm.fontSize = 32;
-            shadowTm.characterSize = 0.045f;
-            shadowTm.anchor = TextAnchor.LowerCenter;
-            shadowTm.alignment = TextAlignment.Center;
-            shadowTm.fontStyle = FontStyle.Bold;
-            shadowTm.color = new Color(0.04f, 0.04f, 0.06f, 0.95f);
+            GameObject canvasObj = new GameObject("LabelCanvas");
+            canvasObj.transform.SetParent(barRoot, false);
+            canvasObj.transform.localPosition = new Vector3(0f, labelY, -0.02f);
+            canvasObj.transform.localScale = Vector3.one * 0.0085f;
 
-            GameObject labelObj = new GameObject("Label");
-            labelObj.transform.SetParent(barRoot, false);
-            labelObj.transform.localPosition = new Vector3(0f, labelY, -0.01f);
-            var labelTm = labelObj.AddComponent<TextMesh>();
-            labelTm.text = labelText;
-            labelTm.font = font;
-            labelTm.fontSize = 32;
-            labelTm.characterSize = 0.045f;
-            labelTm.anchor = TextAnchor.LowerCenter;
-            labelTm.alignment = TextAlignment.Center;
-            labelTm.fontStyle = FontStyle.Bold;
-            labelTm.color = new Color(1f, 0.94f, 0.78f, 1f);
+            var canvas = canvasObj.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.sortingOrder = 25;
+
+            var canvasRect = canvasObj.GetComponent<RectTransform>();
+            canvasRect.sizeDelta = new Vector2(420f, 80f);
+
+            GameObject textObj = new GameObject("LabelText");
+            textObj.transform.SetParent(canvasObj.transform, false);
+            var textRect = textObj.AddComponent<RectTransform>();
+            textRect.anchorMin = Vector2.zero;
+            textRect.anchorMax = Vector2.one;
+            textRect.offsetMin = Vector2.zero;
+            textRect.offsetMax = Vector2.zero;
+
+            var uiText = textObj.AddComponent<Text>();
+            uiText.text = labelText;
+            uiText.font = font;
+            uiText.fontSize = 36;
+            uiText.fontStyle = FontStyle.Bold;
+            uiText.alignment = TextAnchor.MiddleCenter;
+            uiText.color = Color.white;
+            uiText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            uiText.verticalOverflow = VerticalWrapMode.Overflow;
+            uiText.raycastTarget = false;
+
+            var outline = textObj.AddComponent<Outline>();
+            outline.effectColor = new Color(0f, 0f, 0f, 1f);
+            outline.effectDistance = new Vector2(2.2f, -2.2f);
+            outline.useGraphicAlpha = true;
+
+            var shadow = textObj.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.9f);
+            shadow.effectDistance = new Vector2(2f, -2f);
         }
     }
 }
