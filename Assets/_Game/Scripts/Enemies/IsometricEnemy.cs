@@ -17,12 +17,12 @@ namespace Survival2D.Enemies
 
         [Header("Detection & Aggro")]
         [Tooltip("Distance from the player at which this NPC detects and starts following.")]
-        [SerializeField] private float aggroRadius = 11.5f;
+        [SerializeField] private float aggroRadius = 6.5f;
         [Tooltip("Distance at which this NPC stops chasing if the player moves far away (0 = uses aggroRadius).")]
-        [SerializeField] private float loseAggroDistance = 11.5f;
+        [SerializeField] private float loseAggroDistance = 6.5f;
 
         [Header("Patrol")]
-        [SerializeField] private float patrolSpeedMultiplier = 0.62f;
+        [SerializeField] private float patrolSpeedMultiplier = 1.0f;
         [SerializeField] private float patrolPauseMin = 0.6f;
         [SerializeField] private float patrolPauseMax = 2.0f;
         [SerializeField] private float patrolWaypointTimeout = 6.5f;
@@ -87,6 +87,9 @@ namespace Survival2D.Enemies
 
         private void Awake()
         {
+            aggroRadius = Mathf.Min(aggroRadius, 6.5f);
+            loseAggroDistance = Mathf.Min(loseAggroDistance > 0f ? loseAggroDistance : 6.5f, 6.5f);
+            patrolSpeedMultiplier = 1.0f;
             rb = GetComponent<Rigidbody>();
             rb.useGravity = true;
             rb.constraints = RigidbodyConstraints.FreezeRotation;
