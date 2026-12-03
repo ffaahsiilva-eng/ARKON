@@ -27,6 +27,10 @@ namespace Survival2D.Player
         private Transform rightUpperArm;
         private Transform rightLowerArm;
         private Transform rightHand;
+        private Transform leftFoot;
+        private Transform rightFoot;
+        private Vector3 visualBaseLocalPos;
+        private bool hasVisualBaseLocalPos;
         private Transform swordPivot;
         private Vector3 localBladeDir = Vector3.down;
         private Vector3 localFlatNormal = Vector3.right;
@@ -46,6 +50,11 @@ namespace Survival2D.Player
         public void CacheBones()
         {
             playerRoot = transform.parent != null ? transform.parent : transform;
+            if (playerRoot != transform && !hasVisualBaseLocalPos)
+            {
+                visualBaseLocalPos = transform.localPosition;
+                hasVisualBaseLocalPos = true;
+            }
             if (anim == null) anim = GetComponent<Animator>();
             if (anim != null && anim.isHuman)
             {
@@ -54,6 +63,8 @@ namespace Survival2D.Player
                 rightUpperArm = anim.GetBoneTransform(HumanBodyBones.RightUpperArm);
                 rightLowerArm = anim.GetBoneTransform(HumanBodyBones.RightLowerArm);
                 rightHand = anim.GetBoneTransform(HumanBodyBones.RightHand);
+                leftFoot = anim.GetBoneTransform(HumanBodyBones.LeftFoot);
+                rightFoot = anim.GetBoneTransform(HumanBodyBones.RightFoot);
             }
 
             if (playerRoot != null && windVfx == null)
@@ -175,9 +186,12 @@ namespace Survival2D.Player
 
         private void LateUpdate()
         {
-            if (!Survival2D.UI.ArkonInventoryWindow.IsSwordEquipped) return;
             if (anim == null || playerRoot == null) CacheBones();
             if (playerRoot == null) return;
+
+            KeepFeetAboveFloor();
+
+            if (!Survival2D.UI.ArkonInventoryWindow.IsSwordEquipped) return;
 
             Vector3 pRight = playerRoot.right;
             Vector3 pUp = playerRoot.up;
@@ -242,6 +256,22 @@ namespace Survival2D.Player
 
                 Vector3 guardBladeDir = (pFwd * 0.88f + pUp * 0.42f + pRight * 0.20f).normalized;
                 AimSwordBlade(guardBladeDir);
+            }
+        }
+
+        private void KeepFeetAboveFloor()
+        {
+            if (transform == playerRoot || (leftFoot == null && rightFoot == null)) return;
+            if (hasVisualBaseLocalPos) transform.localPosition = visualBaseLocalPos;
+
+            float minFootY = float.MaxValue;
+            if (leftFoot != null) minFootY = Mathf.Min(minFootY, leftFoot.position.y);
+            if (rightFoot != null) minFootY = Mathf.Min(minFootY, rightFoot.position.y);
+
+            float targetMinY = playerRoot.position.y + 0.08f;
+            if (minFootY < targetMinY)
+            {
+                transform.position += Vector3.up * (targetMinY - minFootY);
             }
         }
 

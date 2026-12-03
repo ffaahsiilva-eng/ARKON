@@ -23,7 +23,7 @@ namespace Survival2D.Editor
         private const string EnemyBaseFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_BaseAttack.fbx";
         private const string EnemyDeathFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_Death.fbx";
         private const string EnemyCtrlPath = "Assets/_Game/Animations/EnemyAnimator.controller";
-        private const string PrefKey = "Survival2D_IdleLookingSetup_v10";
+        private const string PrefKey = "Survival2D_IdleLookingSetup_v11";
 
         static IdleLookingAutoSetup()
         {
@@ -44,11 +44,11 @@ namespace Survival2D.Editor
         {
             if (!File.Exists(HeroCtrlPath)) return;
 
-            AnimationClip idleClip = ImportAndExtractClip(IdleFbxPath, loop: true);
-            AnimationClip charSelectClip = ImportAndExtractClip(CharSelectFbxPath, loop: true);
-            AnimationClip unarmedClip = ImportAndExtractClip(UnarmedFbxPath, loop: false);
-            AnimationClip safeWalkClip = ImportAndExtractClip(SafeWalkFbxPath, loop: true);
-            AnimationClip swordSlashClip = ImportAndExtractClip(SwordSlashFbxPath, loop: false);
+            AnimationClip idleClip = ImportAndExtractClip(IdleFbxPath, loop: true, keepOriginalY: false);
+            AnimationClip charSelectClip = ImportAndExtractClip(CharSelectFbxPath, loop: true, keepOriginalY: false);
+            AnimationClip unarmedClip = ImportAndExtractClip(UnarmedFbxPath, loop: false, keepOriginalY: false);
+            AnimationClip safeWalkClip = ImportAndExtractClip(SafeWalkFbxPath, loop: true, keepOriginalY: false);
+            AnimationClip swordSlashClip = ImportAndExtractClip(SwordSlashFbxPath, loop: false, keepOriginalY: false);
 
             var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(HeroCtrlPath);
             if (ctrl == null || ctrl.layers.Length == 0) return;
@@ -234,7 +234,15 @@ namespace Survival2D.Editor
                 Avatar sourceAvatar = avatarImp != null ? avatarImp.sourceAvatar : null;
                 if (sourceAvatar == null)
                 {
-                    sourceAvatar = AssetDatabase.LoadAssetAtPath<Avatar>(avatarSourceFbxPath);
+                    Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath(avatarSourceFbxPath);
+                    for (int i = 0; i < subAssets.Length; i++)
+                    {
+                        if (subAssets[i] is Avatar av)
+                        {
+                            sourceAvatar = av;
+                            break;
+                        }
+                    }
                 }
                 if (sourceAvatar != null)
                 {

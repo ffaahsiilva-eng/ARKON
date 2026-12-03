@@ -48,6 +48,7 @@ namespace Survival2D.Enemies
         private Renderer[] visualRenderers;
         private Vector3 enemyVisualBaseLocalPos;
         private bool hasVisualBaseLocalPos;
+        private Transform[] trackedBodyBones;
 
         private float nextAttackTime;
         private float flashTimer;
@@ -117,6 +118,22 @@ namespace Survival2D.Enemies
                 {
                     enemyVisualBaseLocalPos = enemyAnimator.transform.localPosition;
                     hasVisualBaseLocalPos = true;
+                }
+                if (enemyAnimator.isHuman)
+                {
+                    var boneIds = new[]
+                    {
+                        HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.Head,
+                        HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.LeftHand, HumanBodyBones.RightHand,
+                        HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg
+                    };
+                    var list = new System.Collections.Generic.List<Transform>(boneIds.Length);
+                    for (int i = 0; i < boneIds.Length; i++)
+                    {
+                        var b = enemyAnimator.GetBoneTransform(boneIds[i]);
+                        if (b != null) list.Add(b);
+                    }
+                    trackedBodyBones = list.ToArray();
                 }
             }
             else if (proceduralAnim != null)
@@ -545,7 +562,13 @@ namespace Survival2D.Enemies
             ClearDamageFlash();
 
             if (enemyAnimator == null && proceduralAnim == null) RefreshVisualRefs();
-            enemyAnimator?.SetTrigger(DieHash);
+            if (enemyAnimator != null)
+            {
+                enemyAnimator.ResetTrigger(AttackHash);
+                enemyAnimator.SetFloat(SpeedHash, 0f);
+                enemyAnimator.speed = 1f;
+                enemyAnimator.SetTrigger(DieHash);
+            }
 
             if (rb != null)
             {
@@ -574,7 +597,7 @@ namespace Survival2D.Enemies
 
         private void LateUpdate()
         {
-            if (enemyAnimator == null || enemyAnimator.transform == transform || visualRenderers == null || visualRenderers.Length == 0)
+            if (enemyAnimator == null || enemyAnimator.transform == transform)
             {
                 return;
             }
@@ -585,19 +608,29 @@ namespace Survival2D.Enemies
             }
 
             float minY = float.MaxValue;
-            for (int i = 0; i < visualRenderers.Length; i++)
+            if (trackedBodyBones != null && trackedBodyBones.Length > 0)
             {
-                var r = visualRenderers[i];
-                if (r != null && r.enabled)
+                for (int i = 0; i < trackedBodyBones.Length; i++)
                 {
-                    minY = Mathf.Min(minY, r.bounds.min.y);
+                    if (trackedBodyBones[i] != null)
+                    {
+                        minY = Mathf.Min(minY, trackedBodyBones[i].position.y);
+                    }
+                }
+            }
+            else if (visualRenderers != null)
+            {
+                for (int i = 0; i < visualRenderers.Length; i++)
+                {
+                    var r = visualRenderers[i];
+                    if (r != null && r.enabled) minY = Mathf.Min(minY, r.bounds.min.y);
                 }
             }
 
-            float floorY = transform.position.y;
-            if (minY < float.MaxValue && minY < floorY - 0.01f)
+            float targetMinY = transform.position.y + 0.12f;
+            if (minY < targetMinY)
             {
-                enemyAnimator.transform.position += Vector3.up * (floorY - minY);
+                enemyAnimator.transform.position += Vector3.up * (targetMinY - minY);
             }
         }
 
