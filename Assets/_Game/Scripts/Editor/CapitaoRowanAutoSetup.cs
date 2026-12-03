@@ -12,7 +12,7 @@ namespace Survival2D.Editor
     [InitializeOnLoad]
     public static class CapitaoRowanAutoSetup
     {
-        private const string RowanFbxPath = "Assets/_Game/Resources/NPCs/Npc_CapitaoRowan.fbx";
+        private const string RowanFbxPath = "Assets/_Game/Resources/NPCs/Npc_CapitaoRowan.glb";
         private const string RowanIdleFbxPath = "Assets/_Game/Models/HeroFBX/Anim_CapitaoRowan_Idle.fbx";
         private const string RowanCtrlPath = "Assets/_Game/Resources/NPCs/CapitaoRowanAnimator.controller";
 

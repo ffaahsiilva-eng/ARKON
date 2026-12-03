@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Survival2D.NPC
@@ -129,6 +130,11 @@ namespace Survival2D.NPC
 
             var anim = model.GetComponentInChildren<Animator>();
             if (anim == null) anim = model.AddComponent<Animator>();
+            if (anim.avatar == null || !anim.avatar.isHuman)
+            {
+                Avatar humanAvatar = TryBuildTripoHumanoidAvatar(anim.gameObject);
+                if (humanAvatar != null) anim.avatar = humanAvatar;
+            }
             var ctrl = Resources.Load<RuntimeAnimatorController>(animResource);
             if (ctrl != null) anim.runtimeAnimatorController = ctrl;
             anim.applyRootMotion = false;
@@ -166,6 +172,98 @@ namespace Survival2D.NPC
             var npcComp = root.AddComponent<NpcInteractable>();
             npcComp.Initialize(npcName, title, role, greeting);
             return true;
+        }
+
+        private static Avatar TryBuildTripoHumanoidAvatar(GameObject avatarRoot)
+        {
+            if (avatarRoot == null) return null;
+
+            var byName = new Dictionary<string, Transform>();
+            var allTransforms = avatarRoot.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < allTransforms.Length; i++)
+            {
+                Transform t = allTransforms[i];
+                if (!byName.ContainsKey(t.name))
+                    byName[t.name] = t;
+            }
+
+            if (!byName.ContainsKey("Hip") || !byName.ContainsKey("Head"))
+                return null;
+
+            string[,] map = new string[,]
+            {
+                { "Hip", "Hips" },
+                { "Waist", "Spine" },
+                { "Spine01", "Chest" },
+                { "Spine02", "UpperChest" },
+                { "NeckTwist01", "Neck" },
+                { "Head", "Head" },
+                { "L_Clavicle", "LeftShoulder" },
+                { "L_Upperarm", "LeftUpperArm" },
+                { "L_Forearm", "LeftLowerArm" },
+                { "L_Hand", "LeftHand" },
+                { "R_Clavicle", "RightShoulder" },
+                { "R_Upperarm", "RightUpperArm" },
+                { "R_Forearm", "RightLowerArm" },
+                { "R_Hand", "RightHand" },
+                { "L_Thigh", "LeftUpperLeg" },
+                { "L_Calf", "LeftLowerLeg" },
+                { "L_Foot", "LeftFoot" },
+                { "R_Thigh", "RightUpperLeg" },
+                { "R_Calf", "RightLowerLeg" },
+                { "R_Foot", "RightFoot" }
+            };
+
+            var humanBones = new List<HumanBone>();
+            for (int i = 0; i < map.GetLength(0); i++)
+            {
+                string boneName = map[i, 0];
+                string humanName = map[i, 1];
+                if (!byName.ContainsKey(boneName)) continue;
+
+                humanBones.Add(new HumanBone
+                {
+                    boneName = boneName,
+                    humanName = humanName,
+                    limit = new HumanLimit { useDefaultValues = true }
+                });
+            }
+
+            if (humanBones.Count < 15) return null;
+
+            var skelBones = new List<SkeletonBone>(byName.Count);
+            foreach (var kv in byName)
+            {
+                Transform t = kv.Value;
+                skelBones.Add(new SkeletonBone
+                {
+                    name = t.name,
+                    position = t.localPosition,
+                    rotation = t.localRotation,
+                    scale = t.localScale
+                });
+            }
+
+            var desc = new HumanDescription
+            {
+                human = humanBones.ToArray(),
+                skeleton = skelBones.ToArray(),
+                upperArmTwist = 0.5f,
+                lowerArmTwist = 0.5f,
+                upperLegTwist = 0.5f,
+                lowerLegTwist = 0.5f,
+                armStretch = 0.05f,
+                legStretch = 0.05f,
+                feetSpacing = 0.0f,
+                hasTranslationDoF = false
+            };
+
+            Avatar avatar = AvatarBuilder.BuildHumanAvatar(avatarRoot, desc);
+            if (avatar == null || !avatar.isValid || !avatar.isHuman)
+                return null;
+
+            avatar.name = "TripoRuntimeHumanAvatar";
+            return avatar;
         }
 
         private static Bounds CalculateBounds(GameObject go)
