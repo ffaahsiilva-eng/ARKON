@@ -22,11 +22,11 @@ namespace Survival2D.UI
 
         private static readonly List<AccountCharacterInfo> AccountCharacters = new List<AccountCharacterInfo>
         {
-            new AccountCharacterInfo { id = "arkon_pumpkin", name = "ARKON01", className = "Cavaleiro Abóbora" }
+            new AccountCharacterInfo { id = "arkon_pumpkin", name = "FabregasZ", className = "Cavaleiro Abóbora" }
         };
 
         public static int SelectedSlotIndex { get; private set; } = 0;
-        public static string SelectedCharacterName { get; private set; } = "ARKON01";
+        public static string SelectedCharacterName { get; private set; } = "FabregasZ";
         public static string SelectedCharacterClass { get; private set; } = "Cavaleiro Abóbora";
 
         public static void AddAccountCharacter(string id, string charName, string className)

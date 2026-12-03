@@ -96,11 +96,11 @@ namespace Survival2D.UI
             StretchFull(frameImg.rectTransform);
 
             // Live level directly centered inside the crimson shield
-            levelText = CreateText("LiveLevelText", hudRoot.transform, "Nv. 1", 14, FontStyle.Bold, new Color(0.98f, 0.90f, 0.62f, 1f));
+            levelText = CreateText("LiveLevelText", hudRoot.transform, "Nv. 1", 13, FontStyle.Bold, new Color(0.98f, 0.90f, 0.62f, 1f));
             levelText.horizontalOverflow = HorizontalWrapMode.Overflow;
             levelText.verticalOverflow = VerticalWrapMode.Overflow;
-            levelText.rectTransform.anchorMin = new Vector2(0.312f, 0.390f);
-            levelText.rectTransform.anchorMax = new Vector2(0.392f, 0.620f);
+            levelText.rectTransform.anchorMin = new Vector2(0.320f, 0.390f);
+            levelText.rectTransform.anchorMax = new Vector2(0.402f, 0.620f);
             levelText.rectTransform.offsetMin = Vector2.zero;
             levelText.rectTransform.offsetMax = Vector2.zero;
             var lvlShadow = levelText.gameObject.AddComponent<Shadow>();
@@ -108,7 +108,7 @@ namespace Survival2D.UI
             lvlShadow.effectDistance = new Vector2(1.5f, -1.5f);
 
             // Live hero name directly centered inside the ornate nameplate
-            nameText = CreateText("LiveNameText", hudRoot.transform, "ARKON01", 20, FontStyle.Bold, new Color(0.98f, 0.86f, 0.44f, 1f));
+            nameText = CreateText("LiveNameText", hudRoot.transform, "FabregasZ", 20, FontStyle.Bold, new Color(0.98f, 0.86f, 0.44f, 1f));
             nameText.horizontalOverflow = HorizontalWrapMode.Overflow;
             nameText.verticalOverflow = VerticalWrapMode.Overflow;
             nameText.rectTransform.anchorMin = new Vector2(0.425f, 0.435f);
@@ -123,7 +123,7 @@ namespace Survival2D.UI
         public void RefreshProfile()
         {
             int lvl = CharacterStats.Instance != null ? CharacterStats.Instance.Level : 1;
-            string heroName = CharacterStats.Instance != null ? CharacterStats.Instance.GetHeroName() : "ARKON01";
+            string heroName = CharacterStats.Instance != null ? CharacterStats.Instance.GetHeroName() : "FabregasZ";
 
             if (levelText != null) levelText.text = $"Nv. {lvl}";
             if (nameText != null) nameText.text = heroName;
