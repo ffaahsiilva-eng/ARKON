@@ -66,10 +66,13 @@ namespace Survival2D.UI
 
         private void Awake()
         {
+            IsShowing = true;
             EnsureEventSystem();
             studio = HeroPreviewStudio.Create(new Vector3(450f, -200f, 450f), 640, 860, "CharSelectIdle");
             BuildUI();
         }
+
+        public static bool IsShowing { get; private set; }
 
         private static void EnsureEventSystem()
         {
@@ -287,6 +290,7 @@ namespace Survival2D.UI
 
         private void OnDestroy()
         {
+            IsShowing = false;
             if (studio != null) Destroy(studio.gameObject);
         }
 

@@ -43,6 +43,7 @@ namespace Survival2D.Core
         private readonly HashSet<GameObject> stylizedObjects = new HashSet<GameObject>();
         private readonly List<Transform> lampHalos = new List<Transform>();
         private readonly Dictionary<string, Material> toonMatCache = new Dictionary<string, Material>();
+        private static readonly Dictionary<Mesh, Mesh> simplifiedMeshCache = new Dictionary<Mesh, Mesh>();
         private float rescanTimer = 1.5f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -88,14 +89,17 @@ namespace Survival2D.Core
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = 240;
             QualitySettings.antiAliasing = 0;
+            QualitySettings.shadows = UnityEngine.ShadowQuality.HardOnly;
+            QualitySettings.shadowResolution = UnityEngine.ShadowResolution.Medium;
             QualitySettings.shadowCascades = 1;
-            QualitySettings.shadowDistance = 36f;
+            QualitySettings.shadowDistance = 30f;
+            QualitySettings.pixelLightCount = 4;
 
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {
                 urp.msaaSampleCount = 1;
                 urp.shadowCascadeCount = 1;
-                urp.shadowDistance = 36f;
+                urp.shadowDistance = 30f;
             }
         }
 
@@ -193,10 +197,12 @@ namespace Survival2D.Core
                 string n = t.name;
                 if (n.StartsWith("MedievalHouse") || n.StartsWith("BackdropHouse") || n.Contains("CartoonHouse"))
                 {
+                    SimplifyHierarchyMeshes(t.gameObject, 44);
                     StylizeHierarchy(t.gameObject, colorTint: new Color(1.24f, 1.12f, 0.96f, 1f), saturation: 1.68f, outlineWidth: 0.028f, rampSmooth: 0.022f);
                 }
                 else if (n.StartsWith("MedievalTree") || n.StartsWith("OuterTree") || n.Contains("CartoonTree"))
                 {
+                    SimplifyHierarchyMeshes(t.gameObject, 44);
                     StylizeHierarchy(t.gameObject, colorTint: new Color(1.18f, 1.16f, 0.96f, 1f), saturation: 1.65f, outlineWidth: 0.026f, rampSmooth: 0.022f);
                 }
                 else if (n.StartsWith("CourtyardWall_") || n.StartsWith("CastleWall_") || n.StartsWith("Wall_"))
@@ -284,6 +290,7 @@ namespace Survival2D.Core
                 plazaHeight - fb.max.y * sy,
                 -fb.center.z * sz
             );
+            SimplifyHierarchyMeshes(floorInst, 54);
             StylizeHierarchy(floorInst, Color.white, 1.35f, 0.012f, 0.05f);
 
             float floorTopY = plazaHeight;
@@ -471,6 +478,7 @@ namespace Survival2D.Core
                 lampInst.transform.localScale = Vector3.one * scale;
                 lampInst.transform.localPosition = new Vector3(-lb.center.x * scale, -lb.min.y * scale, -lb.center.z * scale);
                 foreach (var col in lampInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
+                SimplifyHierarchyMeshes(lampInst, 40);
                 StylizeHierarchy(lampInst, Color.white, 1.25f, 0.015f, 0.05f);
 
                 // Clean trunk collider on brazier root
@@ -579,6 +587,7 @@ namespace Survival2D.Core
                 propInst.transform.localScale = Vector3.one * scale;
                 propInst.transform.localPosition = new Vector3(-cb.center.x * scale, -cb.min.y * scale, -cb.center.z * scale);
                 foreach (var col in propInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
+                SimplifyHierarchyMeshes(propInst, 36);
                 StylizeHierarchy(propInst, Color.white, 1.25f, 0.015f, 0.05f);
 
                 var box = crate.GetComponent<BoxCollider>();
@@ -631,6 +640,7 @@ namespace Survival2D.Core
                 Vector3 localOffset = benchInst.transform.localRotation * new Vector3(-bb.center.x * scale, 0f, -bb.center.z * scale);
                 benchInst.transform.localPosition = new Vector3(localOffset.x, -bb.min.y * scale, localOffset.z);
                 foreach (var col in benchInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
+                SimplifyHierarchyMeshes(benchInst, 38);
                 StylizeHierarchy(benchInst, Color.white, 1.25f, 0.015f, 0.05f);
 
                 var box = bench.GetComponent<BoxCollider>();
@@ -781,6 +791,8 @@ namespace Survival2D.Core
                     Destroy(col);
                 }
 
+                SimplifyHierarchyMeshes(inst, 26);
+
                 if (sharedGrassMats == null)
                 {
                     StylizeHierarchy(inst, colorTint: new Color(2.35f, 1.88f, 1.15f, 1f), saturation: 1.18f, outlineWidth: 0f, rampSmooth: 0.025f);
@@ -813,11 +825,11 @@ namespace Survival2D.Core
             }
 
             // 1. Fill all 4 inner green quadrants (including under all houses) right up to road & plaza edges
-            const float innerStep = 3.50f;
-            const float innerTileWidth = 4.10f;
-            for (float ax = 4.90f; ax <= 26.8f; ax += innerStep)
+            const float innerStep = 4.90f;
+            const float innerTileWidth = 5.60f;
+            for (float ax = 5.60f; ax <= 26.8f; ax += innerStep)
             {
-                for (float az = 4.90f; az <= 26.8f; az += innerStep)
+                for (float az = 5.60f; az <= 26.8f; az += innerStep)
                 {
                     if (ax < 10.1f && az < 10.1f) continue;
                     SpawnGrassTile( ax,  az, innerTileWidth, 0.010f);
@@ -828,8 +840,8 @@ namespace Survival2D.Core
             }
 
             // 2. Fill outer green backdrop around the perimeter walls (including under outer houses)
-            const float outerStep = 5.4f;
-            const float outerTileWidth = 6.20f;
+            const float outerStep = 7.40f;
+            const float outerTileWidth = 8.40f;
             for (float gx = -43.5f; gx <= 43.5f; gx += outerStep)
             {
                 for (float gz = -43.5f; gz <= 43.5f; gz += outerStep)
@@ -1014,9 +1026,117 @@ namespace Survival2D.Core
             mat.SetFloat(SaturationId, saturation);
             mat.SetFloat(OutlineWidthId, outlineWidth);
             mat.SetColor(OutlineColorId, new Color(0.03f, 0.03f, 0.05f, 1f));
+            mat.SetShaderPassEnabled("SRPDefaultUnlit", outlineWidth > 0.0001f);
 
             toonMatCache[cacheKey] = mat;
             return mat;
+        }
+
+        private static void SimplifyHierarchyMeshes(GameObject root, int gridResolution)
+        {
+            if (root == null) return;
+            var filters = root.GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < filters.Length; i++)
+            {
+                MeshFilter mf = filters[i];
+                if (mf == null || mf.sharedMesh == null) continue;
+                mf.sharedMesh = SimplifyMesh(mf.sharedMesh, gridResolution);
+            }
+        }
+
+        private static Mesh SimplifyMesh(Mesh src, int gridResolution)
+        {
+            if (src == null || !src.isReadable || src.vertexCount < 4500 || src.subMeshCount != 1) return src;
+            if (simplifiedMeshCache.TryGetValue(src, out Mesh cached) && cached != null) return cached;
+
+            Vector3[] verts = src.vertices;
+            Vector3[] norms = src.normals;
+            Vector2[] uvs = src.uv;
+            int[] tris = src.triangles;
+            if (verts == null || tris == null || tris.Length < 3) return src;
+
+            bool hasNorms = norms != null && norms.Length == verts.Length;
+            bool hasUvs = uvs != null && uvs.Length == verts.Length;
+
+            Bounds b = src.bounds;
+            float maxExtent = Mathf.Max(0.001f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
+            float invCell = gridResolution / maxExtent;
+            Vector3 bMin = b.min;
+
+            var cellToIndex = new Dictionary<long, int>(verts.Length / 4);
+            var sumPos = new List<Vector3>(verts.Length / 4);
+            var sumNorm = new List<Vector3>(verts.Length / 4);
+            var sumUv = new List<Vector2>(verts.Length / 4);
+            var counts = new List<int>(verts.Length / 4);
+            var remap = new int[verts.Length];
+
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 v = verts[i];
+                int cx = Mathf.Clamp((int)((v.x - bMin.x) * invCell), 0, 2047);
+                int cy = Mathf.Clamp((int)((v.y - bMin.y) * invCell), 0, 2047);
+                int cz = Mathf.Clamp((int)((v.z - bMin.z) * invCell), 0, 2047);
+                long key = ((long)cx << 24) | ((long)cy << 12) | (long)cz;
+
+                if (!cellToIndex.TryGetValue(key, out int newIdx))
+                {
+                    newIdx = sumPos.Count;
+                    cellToIndex[key] = newIdx;
+                    sumPos.Add(v);
+                    sumNorm.Add(hasNorms ? norms[i] : Vector3.up);
+                    sumUv.Add(hasUvs ? uvs[i] : Vector2.zero);
+                    counts.Add(1);
+                }
+                else
+                {
+                    sumPos[newIdx] += v;
+                    if (hasNorms) sumNorm[newIdx] += norms[i];
+                    if (hasUvs) sumUv[newIdx] += uvs[i];
+                    counts[newIdx]++;
+                }
+                remap[i] = newIdx;
+            }
+
+            int vCount = sumPos.Count;
+            var newVerts = new Vector3[vCount];
+            var newNorms = new Vector3[vCount];
+            var newUvs = new Vector2[vCount];
+            for (int i = 0; i < vCount; i++)
+            {
+                float inv = 1f / counts[i];
+                newVerts[i] = sumPos[i] * inv;
+                newNorms[i] = sumNorm[i].sqrMagnitude > 0.0001f ? sumNorm[i].normalized : Vector3.up;
+                newUvs[i] = sumUv[i] * inv;
+            }
+
+            var newTris = new List<int>(tris.Length / 2);
+            for (int i = 0; i < tris.Length; i += 3)
+            {
+                int i0 = remap[tris[i]];
+                int i1 = remap[tris[i + 1]];
+                int i2 = remap[tris[i + 2]];
+                if (i0 == i1 || i1 == i2 || i2 == i0) continue;
+                newTris.Add(i0);
+                newTris.Add(i1);
+                newTris.Add(i2);
+            }
+
+            if (newTris.Count < 3) return src;
+
+            var mesh = new Mesh
+            {
+                name = src.name + "_LOD",
+                indexFormat = vCount > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16
+            };
+            mesh.SetVertices(newVerts);
+            mesh.SetNormals(newNorms);
+            if (hasUvs) mesh.SetUVs(0, newUvs);
+            mesh.SetTriangles(newTris, 0);
+            mesh.RecalculateBounds();
+            mesh.UploadMeshData(true);
+
+            simplifiedMeshCache[src] = mesh;
+            return mesh;
         }
 
         private void CreateRoundShadowMaterial()

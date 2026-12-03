@@ -57,8 +57,7 @@ namespace Survival2D.UI
 
         private void Update()
         {
-            bool hideForScreens = FindAnyObjectByType<ArkonLoadingScreen>() != null ||
-                                  FindAnyObjectByType<ArkonCharacterSelectScreen>() != null;
+            bool hideForScreens = ArkonLoadingScreen.IsShowing || ArkonCharacterSelectScreen.IsShowing;
 
             if (hudRoot != null && hudRoot.activeSelf == hideForScreens)
             {

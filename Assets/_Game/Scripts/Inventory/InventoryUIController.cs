@@ -128,8 +128,7 @@ namespace Survival2D.Inventory
         {
             if (Keyboard.current != null)
             {
-                if (FindAnyObjectByType<ArkonLoadingScreen>() != null ||
-                    FindAnyObjectByType<ArkonCharacterSelectScreen>() != null)
+                if (ArkonLoadingScreen.IsShowing || ArkonCharacterSelectScreen.IsShowing)
                 {
                     if (isOpen) SetOpen(false);
                 }

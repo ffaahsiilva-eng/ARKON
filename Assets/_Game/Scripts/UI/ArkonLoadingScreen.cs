@@ -57,9 +57,17 @@ namespace Survival2D.UI
         {
             prevTimeScale = Time.timeScale > 0f ? Time.timeScale : 1f;
             Time.timeScale = 0f;
+            IsShowing = true;
 
             EnsureEventSystem();
             BuildUI();
+        }
+
+        public static bool IsShowing { get; private set; }
+
+        private void OnDestroy()
+        {
+            IsShowing = false;
         }
 
         private void EnsureEventSystem()
