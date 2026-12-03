@@ -24,7 +24,7 @@ namespace Survival2D.Editor
         private const string EnemyBaseFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_BaseAttack.fbx";
         private const string EnemyDeathFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_Death.fbx";
         private const string EnemyCtrlPath = "Assets/_Game/Animations/EnemyAnimator.controller";
-        private const string PrefKey = "Survival2D_IdleLookingSetup_v15";
+        private const string PrefKey = "Survival2D_IdleLookingSetup_v16";
 
         static IdleLookingAutoSetup()
         {
