@@ -70,7 +70,7 @@ namespace Survival2D.Inventory
             handler.InitBagSlot(ctrl, index);
         }
 
-        public void Refresh(InventoryItem item, Texture swordTex, Texture shieldTex, bool selected, bool dimmedByFilter, bool hideWhileDragging, Texture elixirTex = null)
+        public void Refresh(InventoryItem item, Texture swordTex, Texture shieldTex, bool selected, bool dimmedByFilter, bool hideWhileDragging, Texture elixirTex = null, Texture healthPotTex = null)
         {
             isSelected = selected;
             hasItem = item != null && item.IsValid && !hideWhileDragging;
@@ -111,6 +111,13 @@ namespace Survival2D.Inventory
             {
                 sword3DIcon.texture = elixirTex;
                 sword3DIcon.color = dimmedByFilter ? new Color(0.55f, 0.85f, 1f, 0.35f) : new Color(0.82f, 0.95f, 1f, 1f);
+                sword3DIcon.gameObject.SetActive(true);
+                fallbackBadge.gameObject.SetActive(false);
+            }
+            else if (item.Data.usesLiveHealthPotion3DIcon && healthPotTex != null)
+            {
+                sword3DIcon.texture = healthPotTex;
+                sword3DIcon.color = dimmedByFilter ? new Color(1f, 0.45f, 0.45f, 0.35f) : Color.white;
                 sword3DIcon.gameObject.SetActive(true);
                 fallbackBadge.gameObject.SetActive(false);
             }

@@ -76,6 +76,7 @@ namespace Survival2D.Inventory
         public bool usesLiveSword3DIcon;
         public bool usesLiveShield3DIcon;
         public bool usesLiveElixir3DIcon;
+        public bool usesLiveHealthPotion3DIcon;
 
         public bool IsEquippable => equipSlot != EquipSlotType.None;
 
@@ -233,10 +234,10 @@ namespace Survival2D.Inventory
 
             if (!catalog.ContainsKey("potion_health_small"))
             {
-                catalog["potion_health_small"] = ItemData.CreateRuntime(
+                var hpPot = ItemData.CreateRuntime(
                     id: "potion_health_small",
                     name: "Poção de Vida",
-                    desc: "Restaura 35 pontos de vida instantaneamente.",
+                    desc: "Pote alquímico vermelho que restaura 35 pontos de vida (sangue).",
                     rarity: ItemRarity.Comum,
                     category: ItemCategory.Consumivel,
                     slot: EquipSlotType.None,
@@ -247,6 +248,8 @@ namespace Survival2D.Inventory
                     tradeable: true,
                     atk: 0, def: 0, str: 0, agi: 0, hp: 35, mana: 0, crit: 0f
                 );
+                hpPot.usesLiveHealthPotion3DIcon = true;
+                catalog["potion_health_small"] = hpPot;
             }
 
             if (!catalog.ContainsKey("elixir_strength"))

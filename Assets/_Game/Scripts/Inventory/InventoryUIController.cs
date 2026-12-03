@@ -475,6 +475,7 @@ namespace Survival2D.Inventory
             Texture shieldLiveTex = studio != null ? studio.ShieldTexture : null;
             Texture shieldStaticTex = studio != null ? studio.ShieldStaticTexture : null;
             Texture elixirTex = studio != null ? studio.ElixirTexture : null;
+            Texture healthPotTex = studio != null ? studio.HealthPotionTexture : null;
             if (studio != null) studio.SetSwordEquipped(equipMgr.HasWeaponEquipped());
 
             foreach (var kvp in equipSlots)
@@ -503,7 +504,8 @@ namespace Survival2D.Inventory
                     sel,
                     false,
                     hideDrag,
-                    elixirTex);
+                    elixirTex,
+                    healthPotTex);
             }
         }
 

@@ -591,8 +591,11 @@ namespace Survival2D.Enemies
             GameManager.Instance?.AddScore(scoreValue);
             Survival2D.Inventory.CharacterStats.Instance?.AddXP(xpReward);
             Survival2D.World.LootDropPickup.SpawnZen(transform.position, Random.Range(12, 26));
-            if (Random.value <= 0.30f)
+            float potRoll = Random.value;
+            if (potRoll <= 0.25f)
                 Survival2D.World.LootDropPickup.SpawnElixir(transform.position);
+            else if (potRoll <= 0.50f)
+                Survival2D.World.LootDropPickup.SpawnHealthPotion(transform.position);
             OnAnyEnemyKilled?.Invoke();
             EnemyDeathSkullPool.SpawnAt(transform.position);
             StartCoroutine(EnemyDeathRoutine());

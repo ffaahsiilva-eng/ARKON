@@ -15,6 +15,7 @@ namespace Survival2D.UI
         public RenderTexture ShieldTexture { get; private set; }
         public RenderTexture ShieldStaticTexture { get; private set; }
         public RenderTexture ElixirTexture { get; private set; }
+        public RenderTexture HealthPotionTexture { get; private set; }
 
         private GameObject stageRoot;
         private GameObject heroClone;
@@ -43,6 +44,10 @@ namespace Survival2D.UI
         private Camera elixirCam;
         private Transform elixirShowcase;
         private GameObject elixirIconClone;
+
+        private Camera healthPotionCam;
+        private Transform healthPotionShowcase;
+        private GameObject healthPotionIconClone;
 
         private string initialAnimState = "Idle";
 
@@ -78,6 +83,9 @@ namespace Survival2D.UI
 
             ElixirTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
             ElixirTexture.Create();
+
+            HealthPotionTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
+            HealthPotionTexture.Create();
 
             // Local studio Point light (never affects the main arena lighting like a Directional light)
             var keyLightGo = new GameObject("StudioKeyLight");
@@ -137,6 +145,18 @@ namespace Survival2D.UI
             elixirCam.fieldOfView = 28f;
             elixirCam.targetTexture = ElixirTexture;
             elixirCam.enabled = false;
+
+            // Red Health/Blood Potion Icon Camera
+            var hpCamGo = new GameObject("HealthPotionPreviewCam");
+            hpCamGo.transform.SetParent(stageRoot.transform, false);
+            healthPotionCam = hpCamGo.AddComponent<Camera>();
+            healthPotionCam.clearFlags = CameraClearFlags.SolidColor;
+            healthPotionCam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            healthPotionCam.nearClipPlane = 0.05f;
+            healthPotionCam.farClipPlane = 12f;
+            healthPotionCam.fieldOfView = 28f;
+            healthPotionCam.targetTexture = HealthPotionTexture;
+            healthPotionCam.enabled = false;
 
             CloneFromPlayer();
         }
@@ -219,6 +239,7 @@ namespace Survival2D.UI
             BuildSwordIconSnapshot();
             BuildShieldIconSnapshot();
             BuildElixirIconSnapshot();
+            BuildHealthPotionIconSnapshot();
         }
 
         private void GroundCloneFeet()
@@ -430,6 +451,54 @@ namespace Survival2D.UI
             elixirCam.transform.position = eb.center + new Vector3(0f, 0f, dist);
             elixirCam.transform.LookAt(eb.center);
             elixirCam.Render();
+        }
+
+        private void BuildHealthPotionIconSnapshot()
+        {
+            if (healthPotionCam == null) return;
+
+            GameObject potPrefab = Resources.Load<GameObject>("Models/ElixirPower_Tripo");
+            if (potPrefab == null) return;
+
+            if (healthPotionShowcase != null) Destroy(healthPotionShowcase.gameObject);
+
+            var holder = new GameObject("HealthPotionShowcase");
+            holder.transform.SetParent(stageRoot.transform, false);
+            holder.transform.localPosition = new Vector3(96f, 0f, 0f);
+            healthPotionShowcase = holder.transform;
+
+            var hpLightGo = new GameObject("HealthPotionKeyLight");
+            hpLightGo.transform.SetParent(healthPotionShowcase, false);
+            hpLightGo.transform.localPosition = new Vector3(0.6f, 1.3f, 2.4f);
+            var hpLight = hpLightGo.AddComponent<Light>();
+            hpLight.type = LightType.Point;
+            hpLight.range = 10f;
+            hpLight.intensity = 13f;
+            hpLight.color = new Color(1f, 0.35f, 0.35f);
+
+            healthPotionIconClone = Instantiate(potPrefab, healthPotionShowcase);
+            healthPotionIconClone.SetActive(true);
+            healthPotionIconClone.transform.localPosition = Vector3.zero;
+            healthPotionIconClone.transform.localRotation = Quaternion.Euler(12f, -24f, 0f);
+            healthPotionIconClone.transform.localScale = Vector3.one;
+
+            foreach (var r in healthPotionIconClone.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                foreach (var m in r.materials)
+                {
+                    if (m == null) continue;
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(1f, 0.22f, 0.22f, 1f));
+                }
+            }
+
+            Bounds hb = CalculateBounds(healthPotionIconClone);
+            float halfExtent = Mathf.Max(0.22f, Mathf.Max(hb.extents.x, hb.extents.y));
+            float dist = (halfExtent * 1.18f) / Mathf.Tan(healthPotionCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+
+            healthPotionCam.transform.position = hb.center + new Vector3(0f, 0f, dist);
+            healthPotionCam.transform.LookAt(hb.center);
+            healthPotionCam.Render();
         }
 
         public void SetSwordHoverSpin(bool hovering)

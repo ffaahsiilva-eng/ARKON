@@ -54,11 +54,23 @@ namespace Survival2D.World
 
         public static void SpawnElixir(Vector3 worldPos)
         {
+            SpawnPotionModel(worldPos, "BluePowerElixirDrop", "elixir_strength",
+                new Color(0.35f, 0.72f, 1f, 1f), new Color(0.12f, 0.42f, 0.95f, 1f));
+        }
+
+        public static void SpawnHealthPotion(Vector3 worldPos)
+        {
+            SpawnPotionModel(worldPos, "RedHealthPotionDrop", "potion_health_small",
+                new Color(1f, 0.20f, 0.22f, 1f), new Color(0.85f, 0.08f, 0.10f, 1f));
+        }
+
+        private static void SpawnPotionModel(Vector3 worldPos, string objName, string itemId, Color baseCol, Color emissiveCol)
+        {
             GameObject prefab = Resources.Load<GameObject>("Models/ElixirPower_Tripo");
             GameObject go = prefab != null
                 ? Instantiate(prefab)
                 : GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            go.name = "BluePowerElixirDrop";
+            go.name = objName;
             foreach (var c in go.GetComponentsInChildren<Collider>(true)) Destroy(c);
 
             Vector3 spawnPos = new Vector3(
@@ -69,7 +81,6 @@ namespace Survival2D.World
             go.transform.position = spawnPos;
             go.transform.localScale = prefab != null ? Vector3.one * 0.45f : new Vector3(0.28f, 0.36f, 0.28f);
 
-            // Tint slightly sapphire-blue so it clearly reads as a blue power elixir drop
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
             {
                 if (r == null) continue;
@@ -77,13 +88,13 @@ namespace Survival2D.World
                 foreach (var m in r.materials)
                 {
                     if (m == null) continue;
-                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.35f, 0.72f, 1f, 1f));
-                    if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", new Color(0.12f, 0.42f, 0.95f, 1f));
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", baseCol);
+                    if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", emissiveCol);
                 }
             }
 
             var pickup = go.AddComponent<LootDropPickup>();
-            pickup.itemDropId = "elixir_strength";
+            pickup.itemDropId = itemId;
             pickup.startY = spawnPos.y;
         }
 
