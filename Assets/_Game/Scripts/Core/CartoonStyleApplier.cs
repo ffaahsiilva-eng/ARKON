@@ -188,6 +188,7 @@ namespace Survival2D.Core
             ReplacePlazaBenchesWithTripoModel();
             ReplaceWallsWithMuroBaixo();
             OrganizeVillageHouses();
+            BuildVillageLake();
             EnsureRuntimeGrassNearTrees();
             ShrinkAmbientParticles();
 
@@ -841,6 +842,80 @@ namespace Survival2D.Core
             }
         }
 
+        private static readonly Vector3 VillageLakePos = new Vector3(20.5f, 0f, 11.5f);
+
+        private void BuildVillageLake()
+        {
+            if (GameObject.Find("VillageLake_Root") != null) return;
+            GameObject lakePrefab = Resources.Load<GameObject>("Models/VillageLake_Tripo");
+            if (lakePrefab == null) return;
+
+            var root = new GameObject("VillageLake_Root");
+            root.transform.position = VillageLakePos;
+            root.tag = "Obstacle";
+
+            Bounds lb = MeasureBounds(lakePrefab);
+            float maxHoriz = Mathf.Max(0.1f, Mathf.Max(lb.size.x, lb.size.z));
+            const float targetWidth = 9.5f;
+            float scaleXZ = targetWidth / maxHoriz;
+            float scaleY = scaleXZ * 0.45f;
+
+            GameObject lakeInst = Instantiate(lakePrefab, root.transform, false);
+            lakeInst.name = "VillageLake_3D";
+            lakeInst.transform.localScale = new Vector3(scaleXZ, scaleY, scaleXZ);
+            lakeInst.transform.localPosition = new Vector3(
+                -lb.center.x * scaleXZ,
+                -lb.min.y * scaleY - 0.10f,
+                -lb.center.z * scaleXZ
+            );
+            foreach (var col in lakeInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
+            SimplifyHierarchyMeshes(lakeInst, 90);
+            StylizeHierarchy(lakeInst, colorTint: new Color(1.22f, 1.24f, 1.26f, 1f), saturation: 1.70f, outlineWidth: 0.022f, rampSmooth: 0.020f);
+
+            // Animated 100% cartoon water surface sitting cleanly inside the basin
+            Shader waterShader = Shader.Find("Survival2D/CartoonWaterURP");
+            if (waterShader != null)
+            {
+                var waterDisc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                waterDisc.name = "VillageLake_WaterSurface";
+                waterDisc.transform.SetParent(root.transform, false);
+                waterDisc.transform.localPosition = new Vector3(0f, 0.26f, 0f);
+                waterDisc.transform.localScale = new Vector3(6.4f, 0.02f, 5.6f);
+                var wCol = waterDisc.GetComponent<Collider>();
+                if (wCol != null) Destroy(wCol);
+                var wRend = waterDisc.GetComponent<Renderer>();
+                if (wRend != null)
+                {
+                    var wMat = new Material(waterShader) { name = "Mat_VillageCartoonWater" };
+                    wRend.sharedMaterial = wMat;
+                    wRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    wRend.receiveShadows = true;
+                }
+            }
+
+            var lakeCol = root.AddComponent<BoxCollider>();
+            lakeCol.center = new Vector3(0f, 0.75f, 0f);
+            lakeCol.size = new Vector3(6.8f, 1.5f, 6.0f);
+
+            // Nudge any tree inside the lake footprint to the shoreline
+            var allTransforms = FindObjectsByType<Transform>();
+            for (int i = 0; i < allTransforms.Length; i++)
+            {
+                Transform t = allTransforms[i];
+                if (t == null || !t.name.StartsWith("MedievalTree_")) continue;
+                Vector3 diff = t.position - VillageLakePos;
+                diff.y = 0f;
+                float dist = diff.magnitude;
+                if (dist < 5.5f)
+                {
+                    Vector3 pushDir = dist > 0.01f ? diff.normalized : new Vector3(1f, 0f, -1f).normalized;
+                    Vector3 np = VillageLakePos + pushDir * 6.0f;
+                    np.y = t.position.y;
+                    t.position = np;
+                }
+            }
+        }
+
         private void ApplySafePlazaFloorTexture()
         {
             Texture2D safeTex = Resources.Load<Texture2D>("Textures/PlazaSafeFloor");
@@ -972,7 +1047,13 @@ namespace Survival2D.Core
                     // Skip any tile whose footprint would overlap the 20.6x20.6 plaza floor (+-10.30f)
                     if (ax - halfInner < 10.32f && az - halfInner < 10.32f) continue;
 
-                    SpawnGrassTile( ax,  az, innerTileWidth, 0.010f);
+                    // Keep the center of the NE lake water clear of grass blades
+                    float dxLake = ax - VillageLakePos.x;
+                    float dzLake = az - VillageLakePos.z;
+                    if (dxLake * dxLake + dzLake * dzLake > 11.5f)
+                    {
+                        SpawnGrassTile(ax, az, innerTileWidth, 0.010f);
+                    }
                     SpawnGrassTile(-ax,  az, innerTileWidth, 0.010f);
                     SpawnGrassTile( ax, -az, innerTileWidth, 0.010f);
                     SpawnGrassTile(-ax, -az, innerTileWidth, 0.010f);
