@@ -33,6 +33,8 @@ namespace Survival2D.UI
             if (gameOverPanel != null) gameOverPanel.SetActive(false);
             if (restartButton != null) restartButton.onClick.AddListener(OnRestartClicked);
 
+            ReplaceTimerWithLogo();
+
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.onScoreChanged.AddListener(UpdateScore);
@@ -107,12 +109,37 @@ namespace Survival2D.UI
 
         private void UpdateTimer(float time)
         {
+            // Top timer replaced by the ARKON logo
+        }
+
+        private void ReplaceTimerWithLogo()
+        {
+            Transform parentTransform = timerText != null ? timerText.transform.parent : transform;
             if (timerText != null)
             {
-                int minutes = Mathf.FloorToInt(time / 60F);
-                int seconds = Mathf.FloorToInt(time % 60F);
-                timerText.text = string.Format("{0:00}:{1:00}", minutes, seconds);
+                timerText.gameObject.SetActive(false);
             }
+
+            Texture2D logoTex = Resources.Load<Texture2D>("UI/ArkonTopLogo");
+            if (logoTex == null || parentTransform == null) return;
+
+            var logoGo = new GameObject("ArkonTopLogo");
+            logoGo.transform.SetParent(parentTransform, false);
+
+            var rt = logoGo.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 1f);
+            rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, -12f);
+
+            float targetHeight = 76f;
+            float aspect = logoTex.height > 0 ? (float)logoTex.width / logoTex.height : 2.8f;
+            rt.sizeDelta = new Vector2(targetHeight * aspect, targetHeight);
+
+            var rawImg = logoGo.AddComponent<RawImage>();
+            rawImg.texture = logoTex;
+            rawImg.color = Color.white;
+            rawImg.raycastTarget = false;
         }
 
         private void OnPlayerDeath()
