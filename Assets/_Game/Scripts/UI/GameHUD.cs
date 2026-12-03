@@ -196,11 +196,13 @@ namespace Survival2D.UI
             barRt.anchorMin = new Vector2(0.5f, 0f);
             barRt.anchorMax = new Vector2(0.5f, 0f);
             barRt.pivot = new Vector2(0.5f, 0f);
-            barRt.anchoredPosition = new Vector2(0f, 6f);
+            barRt.anchoredPosition = new Vector2(0f, -18f);
 
-            float targetHeight = 210f;
             float aspect = barTex.height > 0 ? (float)barTex.width / barTex.height : 3.0f;
-            barRt.sizeDelta = new Vector2(targetHeight * aspect, targetHeight);
+            float hudWidth = hudRoot is RectTransform hudRt && hudRt.rect.width > 200f ? hudRt.rect.width : 1280f;
+            float targetWidth = hudWidth * 0.90f;
+            float targetHeight = targetWidth / aspect;
+            barRt.sizeDelta = new Vector2(targetWidth, targetHeight);
 
             var frameImg = barGo.AddComponent<RawImage>();
             frameImg.texture = barTex;
@@ -208,13 +210,14 @@ namespace Survival2D.UI
             frameImg.raycastTarget = false;
 
             Sprite circleSprite = CreateOrbSprite();
+            float orbSize = targetHeight * 0.265f;
 
             // Left Orb = Health (Crimson Red)
             CreateOrbOverlay(
                 barGo.transform,
                 "HealthOrb",
-                new Vector2(0.089f, 0.395f),
-                targetHeight * 0.35f,
+                new Vector2(0.095f, 0.455f),
+                orbSize,
                 circleSprite,
                 new Color(0.84f, 0.12f, 0.16f, 0.88f),
                 out hpOrbFill,
@@ -225,8 +228,8 @@ namespace Survival2D.UI
             CreateOrbOverlay(
                 barGo.transform,
                 "StaminaOrb",
-                new Vector2(0.911f, 0.395f),
-                targetHeight * 0.35f,
+                new Vector2(0.905f, 0.455f),
+                orbSize,
                 circleSprite,
                 new Color(0.14f, 0.68f, 0.94f, 0.88f),
                 out staminaOrbFill,
@@ -271,7 +274,7 @@ namespace Survival2D.UI
 
             valueText = txtGo.AddComponent<Text>();
             valueText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            valueText.fontSize = 15;
+            valueText.fontSize = Mathf.Clamp(Mathf.RoundToInt(size * 0.22f), 14, 24);
             valueText.fontStyle = FontStyle.Bold;
             valueText.alignment = TextAnchor.MiddleCenter;
             valueText.color = Color.white;
