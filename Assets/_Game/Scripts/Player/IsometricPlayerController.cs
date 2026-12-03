@@ -259,11 +259,16 @@ namespace Survival2D.Player
             if (src == null) return;
             if (shouldPlay)
             {
-                if (!src.isPlaying) src.Play();
+                if (!src.isPlaying)
+                {
+                    src.time = 0f;
+                    src.Play();
+                }
             }
             else if (src.isPlaying)
             {
-                src.Pause();
+                src.Stop();
+                src.time = 0f;
             }
         }
 
