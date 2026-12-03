@@ -112,7 +112,8 @@ namespace Survival2D.UI
                 raw.color = new Color(0.92f, 0.92f, 0.96f, 1f);
                 raw.raycastTarget = false;
                 bgRect = raw.rectTransform;
-                StretchFull(bgRect, -30f);
+                StretchFull(bgRect, 0f);
+                bgRect.localScale = Vector3.one;
             }
 
             var topShade = CreateImage("TopShade", transform, new Color(0f, 0f, 0f, 0.42f));
@@ -192,8 +193,8 @@ namespace Survival2D.UI
             slotRect.anchorMax = new Vector2(0f, 0f);
             slotRect.pivot = new Vector2(0.5f, 0f);
             // Bottom-left cobblestone floor for first character, additional characters placed to the right
-            slotRect.anchoredPosition = new Vector2(340f + index * 270f, 118f);
-            slotRect.sizeDelta = new Vector2(330f, 440f);
+            slotRect.anchoredPosition = new Vector2(340f + index * 270f, 68f);
+            slotRect.sizeDelta = new Vector2(360f, 490f);
 
             var hitImg = slotGo.AddComponent<Image>();
             hitImg.color = new Color(0f, 0f, 0f, 0.001f);
@@ -201,6 +202,19 @@ namespace Survival2D.UI
             btn.transition = Selectable.Transition.None;
             int captured = index;
             btn.onClick.AddListener(() => SelectCharacter(captured));
+
+            var shadowGo = new GameObject("FloorContactShadow");
+            shadowGo.transform.SetParent(slotRect, false);
+            var shadowImg = shadowGo.AddComponent<Image>();
+            shadowImg.sprite = CreateSoftShadowSprite();
+            shadowImg.color = new Color(0f, 0f, 0f, 0.62f);
+            shadowImg.raycastTarget = false;
+            var shadowRt = shadowImg.rectTransform;
+            shadowRt.anchorMin = new Vector2(0.5f, 0f);
+            shadowRt.anchorMax = new Vector2(0.5f, 0f);
+            shadowRt.pivot = new Vector2(0.5f, 0.5f);
+            shadowRt.anchoredPosition = new Vector2(0f, 22f);
+            shadowRt.sizeDelta = new Vector2(180f, 44f);
 
             var heroGo = new GameObject("Live3DCharacter");
             heroGo.transform.SetParent(slotRect, false);
@@ -246,12 +260,6 @@ namespace Survival2D.UI
         {
             float dt = Time.unscaledDeltaTime;
             animTime += dt;
-
-            if (bgRect != null)
-            {
-                float zoom = 1.03f + Mathf.Sin(animTime * 0.28f) * 0.015f;
-                bgRect.localScale = new Vector3(zoom, zoom, 1f);
-            }
 
             for (int i = 0; i < slotRoots.Count; i++)
             {
@@ -324,6 +332,25 @@ namespace Survival2D.UI
             rt.anchorMax = Vector2.one;
             rt.offsetMin = new Vector2(padding, padding);
             rt.offsetMax = new Vector2(-padding, -padding);
+        }
+
+        private static Sprite CreateSoftShadowSprite()
+        {
+            const int w = 64, h = 32;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (y / (float)(h - 1)) * 2f - 1f;
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = (x / (float)(w - 1)) * 2f - 1f;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float a = Mathf.Clamp01(1f - Mathf.SmoothStep(0.25f, 1.0f, r));
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
         }
     }
 }

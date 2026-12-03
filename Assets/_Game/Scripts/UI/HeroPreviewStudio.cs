@@ -58,7 +58,7 @@ namespace Survival2D.UI
             keyLightGo.transform.rotation = Quaternion.Euler(28f, 155f, 0f);
             var keyLight = keyLightGo.AddComponent<Light>();
             keyLight.type = LightType.Directional;
-            keyLight.intensity = 0.55f;
+            keyLight.intensity = 1.15f;
             keyLight.color = new Color(1f, 0.94f, 0.86f);
 
             // Hero Camera (isolated far from main arena)
@@ -106,10 +106,11 @@ namespace Survival2D.UI
             heroClone.transform.localPosition = Vector3.zero;
             heroClone.transform.localRotation = Quaternion.identity;
 
-            // Remove any physics/audio/occlusion components if present
+            // Remove any physics/audio/occlusion/gameplay modifiers if present
             foreach (var col in heroClone.GetComponentsInChildren<Collider>(true)) Destroy(col);
             foreach (var rb in heroClone.GetComponentsInChildren<Rigidbody>(true)) Destroy(rb);
             foreach (var occ in heroClone.GetComponentsInChildren<Survival2D.Core.CharacterOcclusionSilhouette>(true)) Destroy(occ);
+            foreach (var arc in heroClone.GetComponentsInChildren<OpenSwordArcModifier>(true)) Destroy(arc);
 
             // Force clean original opaque URP/Lit on all preview renderers (no outline, no transparency)
             Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
@@ -118,6 +119,7 @@ namespace Survival2D.UI
                 foreach (var rend in heroClone.GetComponentsInChildren<Renderer>(true))
                 {
                     if (rend == null) continue;
+                    if (rend is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = true;
                     Material[] mats = rend.sharedMaterials;
                     for (int m = 0; m < mats.Length; m++)
                     {
@@ -152,6 +154,7 @@ namespace Survival2D.UI
                 cloneAnim.updateMode = AnimatorUpdateMode.UnscaledTime;
                 cloneAnim.SetFloat("Speed", 0f);
                 PlayState(initialAnimState);
+                cloneAnim.Update(0.02f);
             }
 
             heroSwordPivot = FindSwordPivot(heroClone.transform);
@@ -159,8 +162,27 @@ namespace Survival2D.UI
             if (playerSwordPivot != null) playerSwordPivot.gameObject.SetActive(weaponEquipped);
             if (heroSwordPivot != null) heroSwordPivot.gameObject.SetActive(false);
 
+            GroundCloneFeet();
             FrameHeroCamera();
             BuildSwordIconSnapshot();
+        }
+
+        private void GroundCloneFeet()
+        {
+            if (heroClone == null || stageRoot == null || cloneAnim == null || !cloneAnim.isHuman) return;
+            Transform lf = cloneAnim.GetBoneTransform(HumanBodyBones.LeftFoot);
+            Transform rf = cloneAnim.GetBoneTransform(HumanBodyBones.RightFoot);
+            if (lf == null && rf == null) return;
+
+            heroClone.transform.localPosition = Vector3.zero;
+            float minFootY = float.MaxValue;
+            if (lf != null) minFootY = Mathf.Min(minFootY, lf.position.y);
+            if (rf != null) minFootY = Mathf.Min(minFootY, rf.position.y);
+            float targetFootY = stageRoot.transform.position.y + 0.10f;
+            if (minFootY < float.MaxValue)
+            {
+                heroClone.transform.position += Vector3.up * (targetFootY - minFootY);
+            }
         }
 
         private void FrameHeroCamera()
@@ -168,12 +190,34 @@ namespace Survival2D.UI
             if (heroClone == null || heroCam == null) return;
 
             Bounds b = CalculateBounds(heroClone);
-            Vector3 center = b.center;
-            float height = Mathf.Max(1.4f, b.size.y);
-            float dist = (height * 0.66f) / Mathf.Tan(heroCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float footY = b.min.y;
+            float headY = b.max.y;
 
-            heroCenterTarget = center + new Vector3(-0.08f, 0.02f, 0f);
-            heroBaseCamOffset = new Vector3(0f, 0.03f, dist);
+            if (cloneAnim != null && cloneAnim.isHuman)
+            {
+                Transform lf = cloneAnim.GetBoneTransform(HumanBodyBones.LeftFoot);
+                Transform rf = cloneAnim.GetBoneTransform(HumanBodyBones.RightFoot);
+                Transform hd = cloneAnim.GetBoneTransform(HumanBodyBones.Head);
+                if (lf != null || rf != null)
+                {
+                    float minF = float.MaxValue;
+                    if (lf != null) minF = Mathf.Min(minF, lf.position.y);
+                    if (rf != null) minF = Mathf.Min(minF, rf.position.y);
+                    footY = minF - 0.14f;
+                }
+                if (hd != null)
+                {
+                    headY = Mathf.Max(headY, hd.position.y + 0.45f);
+                }
+            }
+
+            float height = Mathf.Max(1.6f, headY - footY);
+            float halfVisHeight = height * 0.56f;
+            float dist = halfVisHeight / Mathf.Tan(heroCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float centerY = footY + halfVisHeight * 0.92f;
+
+            heroCenterTarget = new Vector3(b.center.x, centerY, b.center.z);
+            heroBaseCamOffset = new Vector3(0f, 0.04f, dist);
             ApplyHeroCameraTransform();
         }
 
@@ -247,6 +291,11 @@ namespace Survival2D.UI
                 swordIconClone.transform.RotateAround(swordCenterWorld, Vector3.up, Time.unscaledDeltaTime * 55f);
                 swordCam.Render();
             }
+        }
+
+        private void LateUpdate()
+        {
+            GroundCloneFeet();
         }
 
         public void PlayState(string stateName)
