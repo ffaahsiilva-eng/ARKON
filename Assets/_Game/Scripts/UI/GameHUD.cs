@@ -202,11 +202,11 @@ namespace Survival2D.UI
             barRt.anchorMin = new Vector2(0.5f, 0f);
             barRt.anchorMax = new Vector2(0.5f, 0f);
             barRt.pivot = new Vector2(0.5f, 0f);
-            barRt.anchoredPosition = new Vector2(0f, -18f);
+            barRt.anchoredPosition = new Vector2(0f, -26f);
 
             float aspect = barTex.height > 0 ? (float)barTex.width / barTex.height : 3.0f;
             float hudWidth = hudRoot is RectTransform hudRt && hudRt.rect.width > 200f ? hudRt.rect.width : 1280f;
-            float targetWidth = hudWidth * 0.90f;
+            float targetWidth = hudWidth * 0.94f;
             float targetHeight = targetWidth / aspect;
             barRt.sizeDelta = new Vector2(targetWidth, targetHeight);
 
@@ -216,13 +216,13 @@ namespace Survival2D.UI
             frameImg.raycastTarget = false;
 
             Sprite circleSprite = CreateOrbSprite();
-            float orbSize = targetHeight * 0.265f;
+            float orbSize = targetHeight * 0.215f;
 
             // Left Orb = Health (Crimson Red)
             CreateOrbOverlay(
                 barGo.transform,
                 "HealthOrb",
-                new Vector2(0.095f, 0.455f),
+                new Vector2(0.062f, 0.485f),
                 orbSize,
                 circleSprite,
                 new Color(0.84f, 0.12f, 0.16f, 0.88f),
@@ -234,7 +234,7 @@ namespace Survival2D.UI
             CreateOrbOverlay(
                 barGo.transform,
                 "StaminaOrb",
-                new Vector2(0.905f, 0.455f),
+                new Vector2(0.938f, 0.485f),
                 orbSize,
                 circleSprite,
                 new Color(0.14f, 0.68f, 0.94f, 0.88f),
