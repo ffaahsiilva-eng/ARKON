@@ -864,16 +864,16 @@ namespace Survival2D.Core
                 );
                 mat.SetTextureScale(BaseMapId, tile);
                 mat.mainTextureScale = tile;
-                mat.SetColor(BaseColorId, new Color(1.12f, 1.08f, 1.04f, 1f));
+                mat.SetColor(BaseColorId, new Color(1.95f, 1.88f, 1.72f, 1f));
 
                 if (comicToonShader != null)
                 {
-                    mat.SetColor(ShadowColorId, new Color(0.42f, 0.44f, 0.58f, 1f));
-                    mat.SetFloat(RampThresholdId, 0.36f);
+                    mat.SetColor(ShadowColorId, new Color(0.52f, 0.54f, 0.62f, 1f));
+                    mat.SetFloat(RampThresholdId, 0.34f);
                     mat.SetFloat(RampSmoothId, 0.025f);
                     mat.SetFloat(SpecStrengthId, 0.14f);
-                    mat.SetFloat(ColorLiftId, 0.06f);
-                    mat.SetFloat(SaturationId, 1.48f);
+                    mat.SetFloat(ColorLiftId, 0.26f);
+                    mat.SetFloat(SaturationId, 0.22f);
                     mat.SetFloat(OutlineWidthId, 0f);
                     mat.SetShaderPassEnabled("SRPDefaultUnlit", false);
                 }
