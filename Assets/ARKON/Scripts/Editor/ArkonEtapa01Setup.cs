@@ -128,6 +128,14 @@ namespace Arkon.Editor
             var prevScene = EditorSceneManager.GetActiveScene().path;
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
+#if ARKON_NGO
+            var nmGo = new GameObject("ArkonNetworkManager");
+            var nm = nmGo.AddComponent<Unity.Netcode.NetworkManager>();
+            var utp = nmGo.AddComponent<Unity.Netcode.Transports.UTP.UnityTransport>();
+            nm.NetworkConfig = new Unity.Netcode.NetworkConfig { NetworkTransport = utp };
+            nmGo.AddComponent<ArkonNetworkBootstrapUI>();
+#endif
+
             var servicesGo = new GameObject("ArkonServerServices");
             servicesGo.AddComponent<ArkonProfessionService>();
             servicesGo.AddComponent<ArkonEconomyService>();
@@ -137,18 +145,30 @@ namespace Arkon.Editor
             garethGo.transform.position = new Vector3(0f, 1.5f, 0f);
             var garethCtrl = garethGo.AddComponent<ArkonNpcController>();
             garethCtrl.AssignDefinition(garethDef);
+#if ARKON_NGO
+            garethGo.AddComponent<Unity.Netcode.NetworkObject>();
+            garethGo.AddComponent<ArkonNetworkNpc>();
+#endif
 
             var treeGo = new GameObject("Resource_Arvore_01");
             treeGo.transform.position = new Vector3(-4f, 0f, 0f);
             var treeNode = treeGo.AddComponent<ArkonResourceNode>();
             treeNode.nodeId = "tree_01";
             treeNode.nodeKind = ResourceNodeKind.Arvore;
+#if ARKON_NGO
+            treeGo.AddComponent<Unity.Netcode.NetworkObject>();
+            treeGo.AddComponent<ArkonNetworkResourceNode>();
+#endif
 
             var oreGo = new GameObject("Resource_Minerio_01");
             oreGo.transform.position = new Vector3(4f, 0f, 0f);
             var oreNode = oreGo.AddComponent<ArkonResourceNode>();
             oreNode.nodeId = "ore_01";
             oreNode.nodeKind = ResourceNodeKind.Minerio;
+#if ARKON_NGO
+            oreGo.AddComponent<Unity.Netcode.NetworkObject>();
+            oreGo.AddComponent<ArkonNetworkResourceNode>();
+#endif
 
             var playerGo = new GameObject("ArkonTestPlayer");
             playerGo.tag = "Player";
