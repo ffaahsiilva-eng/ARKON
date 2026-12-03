@@ -155,7 +155,8 @@ namespace Survival2D.UI
             }
 
             heroSwordPivot = FindSwordPivot(heroClone.transform);
-            if (playerSwordPivot != null) playerSwordPivot.gameObject.SetActive(false);
+            bool weaponEquipped = Survival2D.Inventory.EquipmentManager.Instance == null || Survival2D.Inventory.EquipmentManager.Instance.HasWeaponEquipped();
+            if (playerSwordPivot != null) playerSwordPivot.gameObject.SetActive(weaponEquipped);
             if (heroSwordPivot != null) heroSwordPivot.gameObject.SetActive(false);
 
             FrameHeroCamera();
