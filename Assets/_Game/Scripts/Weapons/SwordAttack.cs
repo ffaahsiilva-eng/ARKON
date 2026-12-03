@@ -151,9 +151,9 @@ namespace Survival2D.Weapons
             if (Keyboard.current != null)
             {
                 if (!rightPressed)
-                    rightPressed = Keyboard.current.kKey.wasPressedThisFrame || Keyboard.current.xKey.wasPressedThisFrame || Keyboard.current.qKey.wasPressedThisFrame;
+                    rightPressed = Keyboard.current.kKey.wasPressedThisFrame || Keyboard.current.xKey.wasPressedThisFrame;
                 if (!rightHeld)
-                    rightHeld = Keyboard.current.kKey.isPressed || Keyboard.current.xKey.isPressed || Keyboard.current.qKey.isPressed;
+                    rightHeld = Keyboard.current.kKey.isPressed || Keyboard.current.xKey.isPressed;
             }
 
             if (ArkonInventoryWindow.IsShieldEquipped)
@@ -444,5 +444,49 @@ namespace Survival2D.Weapons
         }
 
         public void SetWeaponPivot(Transform pivot) => weaponPivot = pivot;
+
+        public bool TriggerSkillThrust()
+        {
+            if (!ArkonInventoryWindow.IsSwordEquipped) return false;
+            PerformThrust();
+            return true;
+        }
+
+        public bool TriggerSkillWhirlwind()
+        {
+            if (!ArkonInventoryWindow.IsSwordEquipped) return false;
+
+            swingFlip = !swingFlip;
+            Vector3 forward = ResolveAttackForward();
+            if (TryGetComponent<Survival2D.Player.IsometricPlayerController>(out var ctrl))
+            {
+                ctrl.LockMovementForAttack(0.32f);
+            }
+            TriggerAttackVisuals(false);
+
+            Vector3 origin = transform.position + Vector3.up * 1.15f;
+            var arcMod = heroAnimator != null ? heroAnimator.GetComponent<Survival2D.Player.OpenSwordArcModifier>() : null;
+            SwordSlashTipVfxPool.SpawnAt(origin + forward * 1.35f, arcMod, swingFlip);
+
+            Collider[] hits = Physics.OverlapSphere(origin, attackRange * 1.35f);
+            bool hitAny = false;
+            foreach (Collider col in hits)
+            {
+                if (!col.CompareTag(targetTag)) continue;
+                if (col.TryGetComponent<Health>(out var h))
+                {
+                    int dmg = Mathf.RoundToInt(slashDamage * 1.45f) + Random.Range(0, 12);
+                    h.TakeDamage(dmg);
+                    FloatingDamageNumber.Spawn(col.transform.position, dmg, true);
+                    hitAny = true;
+                }
+            }
+
+            if (hitAny && IsometricCameraController.Instance != null)
+            {
+                IsometricCameraController.Instance.Shake(0.12f, 0.10f);
+            }
+            return true;
+        }
     }
 }

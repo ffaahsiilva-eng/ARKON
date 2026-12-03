@@ -240,6 +240,8 @@ namespace Survival2D.UI
                 out staminaOrbFill,
                 out staminaOrbText
             );
+
+            barGo.AddComponent<DragonBarController>().Initialize(barGo.transform, targetHeight);
         }
 
         private static void CreateOrbOverlay(

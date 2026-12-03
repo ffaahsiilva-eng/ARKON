@@ -32,8 +32,9 @@ namespace Survival2D.Enemies
         [SerializeField] private float attackCooldown = 1.15f;
         [SerializeField] private float attackRange = 1.55f;
 
-        [Header("Score on Death")]
+        [Header("Score & Rewards on Death")]
         [SerializeField] private int scoreValue = 100;
+        [SerializeField] private int xpReward = 45;
 
         [Header("VFX")]
         [SerializeField] private Renderer bodyRenderer;
@@ -587,6 +588,8 @@ namespace Survival2D.Enemies
             if (hpBar != null) hpBar.gameObject.SetActive(false);
 
             GameManager.Instance?.AddScore(scoreValue);
+            Survival2D.Inventory.CharacterStats.Instance?.AddXP(xpReward);
+            Survival2D.World.LootDropPickup.SpawnZen(transform.position, Random.Range(12, 26));
             EnemyDeathSkullPool.SpawnAt(transform.position);
             StartCoroutine(EnemyDeathRoutine());
         }

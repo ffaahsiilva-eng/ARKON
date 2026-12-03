@@ -163,6 +163,10 @@ namespace Survival2D.Inventory
             }
         }
 
+        public bool IsOpen => isOpen;
+
+        public void Toggle() => SetOpen(!isOpen);
+
         public void SetOpen(bool open)
         {
             isOpen = open;
