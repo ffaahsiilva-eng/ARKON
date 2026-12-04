@@ -186,16 +186,17 @@ namespace Survival2D.Enemies
 
         private Vector3 SampleRandomPointOutsideGates(float minEdge, float maxEdge)
         {
-            int side = Random.Range(0, 4);
+            int side = Random.Range(0, 5);
             float depth = Random.Range(minEdge, maxEdge);
             float along = Random.Range(-maxEdge, maxEdge);
 
             return side switch
             {
-                0 => new Vector3(along, 0.08f, depth),   // North outside gate
-                1 => new Vector3(along, 0.08f, -depth),  // South outside gate
-                2 => new Vector3(depth, 0.08f, along),   // East outside gate
-                _ => new Vector3(-depth, 0.08f, along),  // West outside gate
+                0 => new Vector3(along, 0.08f, depth),                           // North outside gate
+                1 => new Vector3(along, 0.08f, -depth),                          // South outside gate
+                2 => new Vector3(depth, 0.08f, along),                           // East outside gate
+                3 => new Vector3(-depth, 0.08f, along),                          // West outside gate
+                _ => new Vector3(Random.Range(-23f, 23f), 0.08f, Random.Range(-80f, -38f)), // Bosque de Aurelia
             };
         }
 
@@ -212,7 +213,7 @@ namespace Survival2D.Enemies
                 float dist = Random.Range(minMonsterSpacingInGroup * 0.9f, groupSpreadRadius);
                 Vector3 candidate = groupCenter + new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
                 candidate.x = Mathf.Clamp(candidate.x, -outerLimit, outerLimit);
-                candidate.z = Mathf.Clamp(candidate.z, -outerLimit, outerLimit);
+                candidate.z = Mathf.Clamp(candidate.z, -82f, outerLimit);
                 candidate.y = 0.08f;
 
                 if (SafeZone.IsInsideCityWalls(candidate, 1.4f)) continue;
@@ -337,7 +338,7 @@ namespace Survival2D.Enemies
                 Vector3 candidate = player.position + new Vector3(rand2D.x, 0f, rand2D.y);
                 float outerLimit = Mathf.Max(arenaHalfBounds, SafeZone.OuterWildernessHalfBounds);
                 candidate.x = Mathf.Clamp(candidate.x, -outerLimit, outerLimit);
-                candidate.z = Mathf.Clamp(candidate.z, -outerLimit, outerLimit);
+                candidate.z = Mathf.Clamp(candidate.z, -82f, outerLimit);
                 candidate.y = 0.08f;
 
                 if (SafeZone.IsInsideCityWalls(candidate, 1.4f)) continue;

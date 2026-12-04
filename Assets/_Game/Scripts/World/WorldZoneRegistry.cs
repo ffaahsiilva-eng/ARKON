@@ -129,8 +129,8 @@ namespace Survival2D.World
                 zoneType = WorldZoneType.Wilderness,
                 recommendedLevel = 2,
                 isSafeZone = false,
-                center = new Vector3(0f, 0f, -22f),
-                halfExtents = new Vector2(14f, 11.6f)
+                center = new Vector3(0f, 0f, -58f),
+                halfExtents = new Vector2(28f, 26f)
             });
         }
 

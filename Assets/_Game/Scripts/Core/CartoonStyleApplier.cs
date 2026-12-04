@@ -210,6 +210,7 @@ namespace Survival2D.Core
             ReplacePlazaBenchesWithTripoModel();
             ReplaceWallsWithMuroBaixo();
             EnsureCityMoatWater();
+            EnsureBosqueAureliaMap();
             OrganizeVillageHouses();
             ApplyRoadBrickTextureAndHousePaths();
             var oldLake = GameObject.Find("VillageLake_Root");
@@ -1199,6 +1200,43 @@ namespace Survival2D.Core
                 newMat.mainTextureScale = new Vector2(tileX, 1f);
                 rend.sharedMaterial = newMat;
             }
+        }
+
+        private void EnsureBosqueAureliaMap()
+        {
+            if (GameObject.Find("BosqueAurelia_Root") != null) return;
+
+            GameObject bosquePrefab = Resources.Load<GameObject>("Models/MapaBosque");
+            if (bosquePrefab == null) return;
+
+            Bounds mb = MeasureBounds(bosquePrefab);
+            float maxHoriz = Mathf.Max(0.5f, Mathf.Max(mb.size.x, mb.size.z));
+            const float targetMapSize = 52.0f;
+            float scale = targetMapSize / maxHoriz;
+            float scaledX = mb.size.x * scale;
+            float scaledZ = mb.size.z * scale;
+
+            var root = new GameObject("BosqueAurelia_Root");
+            float centerZ = -35.6f - (scaledZ * 0.5f);
+            root.transform.position = new Vector3(0f, 0f, centerZ);
+
+            // Solid walkable ground collider under the entire Bosque de Aurelia map
+            var groundCol = root.AddComponent<BoxCollider>();
+            groundCol.size = new Vector3(scaledX + 10f, 2f, scaledZ + 10f);
+            groundCol.center = new Vector3(0f, -1f, 0f);
+
+            var bosqueInst = Instantiate(bosquePrefab, root.transform, false);
+            bosqueInst.name = "MapaBosque_3D";
+            bosqueInst.transform.localScale = Vector3.one * scale;
+            bosqueInst.transform.localRotation = Quaternion.identity;
+            bosqueInst.transform.localPosition = new Vector3(
+                -mb.center.x * scale,
+                -mb.min.y * scale - 0.08f,
+                -mb.center.z * scale
+            );
+
+            foreach (var col in bosqueInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
+            StylizeHierarchy(bosqueInst, colorTint: new Color(1.16f, 1.14f, 1.02f, 1f), saturation: 1.50f, outlineWidth: 0.022f, rampSmooth: 0.022f);
         }
 
         private void EnsureCityMoatWater()
