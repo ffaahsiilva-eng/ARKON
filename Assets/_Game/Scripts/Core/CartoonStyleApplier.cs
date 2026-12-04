@@ -210,6 +210,7 @@ namespace Survival2D.Core
             ReplacePlazaBenchesWithTripoModel();
             ReplaceWallsWithMuroBaixo();
             EnsureCityMoatWater();
+            EnsureBosqueAureliaMap();
             OrganizeVillageHouses();
             ApplyRoadBrickTextureAndHousePaths();
             var oldLake = GameObject.Find("VillageLake_Root");
