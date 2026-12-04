@@ -292,7 +292,7 @@ namespace Survival2D.UI
             rt.anchorMax = new Vector2(0.5f, 0f);
             rt.pivot = new Vector2(0.5f, 0f);
             rt.anchoredPosition = new Vector2(0f, 3f);
-            rt.sizeDelta = new Vector2(barWidth * 0.96f, 15f);
+            rt.sizeDelta = new Vector2(barWidth * 0.74f, 13f);
 
             var bg = xpGo.AddComponent<Image>();
             bg.color = new Color(0.05f, 0.04f, 0.06f, 0.92f);
