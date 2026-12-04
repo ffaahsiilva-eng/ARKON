@@ -813,7 +813,8 @@ namespace Survival2D.Core
             // Bridge length should run perpendicular to the wall (along Z when wall is along X, along X when wall is along Z)
             bool modelAlongZ = pb.size.z >= pb.size.x;
             bool rotate90 = worldAlongX ? !modelAlongZ : modelAlongZ;
-            bridge.transform.localScale = Vector3.one * scale;
+            float scaleY = scale * 0.50f;
+            bridge.transform.localScale = new Vector3(scale, scaleY, scale);
             bridge.transform.rotation = rotate90 ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
 
             float scaledLen = modelLen * scale;
@@ -821,11 +822,12 @@ namespace Survival2D.Core
                 ? new Vector3(0f, 0f, wb.center.z >= 0f ? 1f : -1f)
                 : new Vector3(wb.center.x >= 0f ? 1f : -1f, 0f, 0f);
 
-            // Start the bridge right at the end of the stone street (wb.center) extending outward,
-            // and sink its base slightly (-0.18f) so support posts sit firmly in the ground without floating.
+            // Start the bridge right at the end of the stone street extending outward,
+            // and lower it so the deck surface sits right at ground/water level (no clipping player's body).
             Vector3 centerOff = bridge.transform.rotation * new Vector3(-pb.center.x * scale, 0f, -pb.center.z * scale);
             Vector3 startAnchor = new Vector3(wb.center.x, 0f, wb.center.z) + outwardDir * (scaledLen * 0.5f - 0.15f);
-            bridge.transform.position = new Vector3(startAnchor.x + centerOff.x, groundY - pb.min.y * scale - 0.18f, startAnchor.z + centerOff.z);
+            float deckOffsetY = (pb.min.y + pb.size.y * 0.30f) * scaleY;
+            bridge.transform.position = new Vector3(startAnchor.x + centerOff.x, groundY - deckOffsetY + 0.04f, startAnchor.z + centerOff.z);
 
             foreach (var col in bridge.GetComponentsInChildren<Collider>(true)) Destroy(col);
             StylizeHierarchy(bridge, colorTint: new Color(1.12f, 1.08f, 1.04f, 1f), saturation: 1.45f, outlineWidth: 0.020f, rampSmooth: 0.022f);
@@ -1198,10 +1200,10 @@ namespace Survival2D.Core
             root.transform.position = Vector3.zero;
 
             Mesh waterMesh = BuildSubdividedQuadMesh(24, 6);
-            CreateMoatStrip(root.transform, "Moat_North", waterMesh, waterMat, bedMat, new Vector3(0f, 0.032f, 32.5f), new Vector2(71.6f, 6.6f));
-            CreateMoatStrip(root.transform, "Moat_South", waterMesh, waterMat, bedMat, new Vector3(0f, 0.032f, -32.5f), new Vector2(71.6f, 6.6f));
-            CreateMoatStrip(root.transform, "Moat_East",  waterMesh, waterMat, bedMat, new Vector3(32.5f, 0.032f, 0f), new Vector2(6.6f, 58.4f));
-            CreateMoatStrip(root.transform, "Moat_West",  waterMesh, waterMat, bedMat, new Vector3(-32.5f, 0.032f, 0f), new Vector2(6.6f, 58.4f));
+            CreateMoatStrip(root.transform, "Moat_North", waterMesh, waterMat, bedMat, new Vector3(0f, 0.038f, 31.8f), new Vector2(69.6f, 6.0f));
+            CreateMoatStrip(root.transform, "Moat_South", waterMesh, waterMat, bedMat, new Vector3(0f, 0.038f, -31.8f), new Vector2(69.6f, 6.0f));
+            CreateMoatStrip(root.transform, "Moat_East",  waterMesh, waterMat, bedMat, new Vector3(31.8f, 0.038f, 0f), new Vector2(6.0f, 57.6f));
+            CreateMoatStrip(root.transform, "Moat_West",  waterMesh, waterMat, bedMat, new Vector3(-31.8f, 0.038f, 0f), new Vector2(6.0f, 57.6f));
         }
 
         private static void CreateMoatStrip(Transform parent, string name, Mesh mesh, Material waterMat, Material bedMat, Vector3 pos, Vector2 size)
