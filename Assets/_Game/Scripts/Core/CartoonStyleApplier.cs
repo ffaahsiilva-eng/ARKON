@@ -852,8 +852,8 @@ namespace Survival2D.Core
                 rail.transform.position = new Vector3(startAnchor.x, groundY + 1.1f, startAnchor.z) + sideAxis * (side * sideOffset);
                 var bc = rail.AddComponent<BoxCollider>();
                 bc.size = worldAlongX
-                    ? new Vector3(0.45f, 2.4f, scaledLen + 0.4f)
-                    : new Vector3(scaledLen + 0.4f, 2.4f, 0.45f);
+                    ? new Vector3(0.45f, 2.4f, scaledLen - 0.4f)
+                    : new Vector3(scaledLen - 0.4f, 2.4f, 0.45f);
             }
 
             StylizeHierarchy(bridge, colorTint: new Color(1.12f, 1.08f, 1.04f, 1f), saturation: 1.45f, outlineWidth: 0.020f, rampSmooth: 0.022f);
@@ -1269,37 +1269,38 @@ namespace Survival2D.Core
                 meshColliders.Add(mc);
             }
 
-            // Sample a 7x7 grid across the entire MapaBosque footprint so even the lowest courtyard sits above BackdropBase (y = 0)
-            float lowestInteriorY = float.MaxValue;
-            for (int gz = -3; gz <= 3; gz++)
+            // Trim BackdropBase so it stops at z = -35.2f and never pokes through MapaBosque's lower courtyards
+            var backdrop = GameObject.Find("BackdropBase");
+            if (backdrop != null)
             {
-                for (int gx = -3; gx <= 3; gx++)
+                backdrop.transform.localScale = new Vector3(110f, 90.2f, 1f);
+                backdrop.transform.position = new Vector3(0f, backdrop.transform.position.y, 9.9f);
+            }
+
+            // Sample the entrance road (+Z side) so the threshold aligns flush with the South bridge at y = 0.02f
+            float entranceFloorY = float.MaxValue;
+            Vector3[] entranceSamples =
+            {
+                new Vector3(0f, 0f, scaledZ * 0.44f),
+                new Vector3(0f, 0f, scaledZ * 0.38f),
+                new Vector3(0f, 0f, scaledZ * 0.30f),
+                new Vector3(0f, 0f, 0f),
+            };
+            for (int s = 0; s < entranceSamples.Length; s++)
+            {
+                Ray ray = new Ray(root.transform.position + entranceSamples[s] + Vector3.up * 25f, Vector3.down);
+                for (int c = 0; c < meshColliders.Count; c++)
                 {
-                    Vector3 sampleOffset = new Vector3(gx * (scaledX * 0.13f), 0f, gz * (scaledZ * 0.13f));
-                    Ray ray = new Ray(root.transform.position + sampleOffset + Vector3.up * 25f, Vector3.down);
-                    float topHitAtCell = float.MinValue;
-                    bool hitAny = false;
-                    for (int c = 0; c < meshColliders.Count; c++)
+                    if (meshColliders[c].Raycast(ray, out RaycastHit hit, 50f))
                     {
-                        if (meshColliders[c].Raycast(ray, out RaycastHit hit, 50f))
-                        {
-                            if (!hitAny || hit.point.y > topHitAtCell)
-                            {
-                                topHitAtCell = hit.point.y;
-                                hitAny = true;
-                            }
-                        }
-                    }
-                    if (hitAny && topHitAtCell < lowestInteriorY)
-                    {
-                        lowestInteriorY = topHitAtCell;
+                        if (hit.point.y < entranceFloorY) entranceFloorY = hit.point.y;
                     }
                 }
             }
-            if (lowestInteriorY < float.MaxValue)
+            if (entranceFloorY < float.MaxValue)
             {
                 Vector3 lp = bosqueInst.transform.localPosition;
-                lp.y += (0.12f - lowestInteriorY);
+                lp.y += (0.02f - entranceFloorY);
                 bosqueInst.transform.localPosition = lp;
             }
 
