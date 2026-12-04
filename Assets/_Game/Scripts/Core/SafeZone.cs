@@ -190,7 +190,7 @@ namespace Survival2D.Core
                 }
                 if (bc.Raycast(ray, out RaycastHit hit, 7.0f))
                 {
-                    if (hit.point.y >= 0.01f && hit.point.y <= 2.2f && (!found || hit.point.y > bestY))
+                    if (hit.point.y >= -0.2f && hit.point.y <= 3.8f && (!found || hit.point.y > bestY))
                     {
                         bestY = hit.point.y;
                         found = true;

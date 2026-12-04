@@ -72,13 +72,14 @@ namespace Survival2D.Player
         private float autoRepathTimer;
         private float autoStuckTimer;
         private Vector3 autoLastProgressPos;
-        private Transform waterVisualTarget;
-        private float baseVisualLocalY;
-        private bool hasBaseVisualLocalY;
+        private readonly List<Transform> waterVisualChildren = new List<Transform>();
+        private readonly List<float> waterVisualBaseY = new List<float>();
         private float currentWaterOffsetY;
         private GameObject playerRoundShadow;
         private Transform waterRippleRing;
         private bool isInWater;
+        private bool isOnBridge;
+        private float currentBridgeY;
         private Collider playerCollider;
         private int ignoredBridgeCount;
 
@@ -256,11 +257,19 @@ namespace Survival2D.Player
                 ignoredBridgeCount = SafeZone.BridgeSurfaceCount;
             }
 
-            if (waterVisualTarget == null && heroAnimator != null)
+            if (waterVisualChildren.Count == 0)
             {
-                waterVisualTarget = heroAnimator.transform;
-                baseVisualLocalY = waterVisualTarget.localPosition.y;
-                hasBaseVisualLocalY = true;
+                for (int i = 0; i < transform.childCount; i++)
+                {
+                    Transform ch = transform.GetChild(i);
+                    string n = ch.name;
+                    if (n == "PlayerRoundShadow" || n == "PlayerWaterRipple" || n == "PlayerGroundCircle") continue;
+                    if (ch.GetComponentInChildren<Renderer>(true) != null || ch.GetComponentInChildren<Animator>(true) != null)
+                    {
+                        waterVisualChildren.Add(ch);
+                        waterVisualBaseY.Add(ch.localPosition.y);
+                    }
+                }
             }
             if (playerRoundShadow == null)
             {
@@ -268,27 +277,22 @@ namespace Survival2D.Player
                 if (sh != null) playerRoundShadow = sh.gameObject;
             }
 
-            bool onBridge = SafeZone.TrySampleBridgeHeight(transform.position, out float bridgeY);
-            isInWater = !onBridge && SafeZone.IsInMoatWater(transform.position);
+            isOnBridge = SafeZone.TrySampleBridgeHeight(transform.position, out float bridgeY);
+            currentBridgeY = bridgeY;
+            isInWater = !isOnBridge && SafeZone.IsInMoatWater(transform.position);
 
-            float targetOffset = 0f;
-            if (onBridge)
-            {
-                targetOffset = Mathf.Max(0f, bridgeY - transform.position.y);
-            }
-            else if (isInWater)
-            {
-                targetOffset = -0.68f + Mathf.Sin(Time.time * 4.2f) * 0.03f;
-            }
+            float targetOffset = isInWater
+                ? -0.75f + Mathf.Sin(Time.time * 4.2f) * 0.03f
+                : 0f;
+            currentWaterOffsetY = Mathf.MoveTowards(currentWaterOffsetY, targetOffset, Time.deltaTime * 5.2f);
 
-            float smoothSpeed = onBridge ? 14.0f : 4.8f;
-            currentWaterOffsetY = Mathf.MoveTowards(currentWaterOffsetY, targetOffset, Time.deltaTime * smoothSpeed);
-
-            if (waterVisualTarget != null && hasBaseVisualLocalY)
+            for (int i = 0; i < waterVisualChildren.Count; i++)
             {
-                Vector3 lp = waterVisualTarget.localPosition;
-                lp.y = baseVisualLocalY + currentWaterOffsetY;
-                waterVisualTarget.localPosition = lp;
+                Transform ch = waterVisualChildren[i];
+                if (ch == null) continue;
+                Vector3 lp = ch.localPosition;
+                lp.y = waterVisualBaseY[i] + currentWaterOffsetY;
+                ch.localPosition = lp;
             }
 
             if (playerRoundShadow != null)
@@ -500,6 +504,19 @@ namespace Survival2D.Player
                 return;
             }
 
+            if (isOnBridge)
+            {
+                rb.useGravity = false;
+                Vector3 p = rb.position;
+                p.y = Mathf.MoveTowards(p.y, currentBridgeY, Time.fixedDeltaTime * 18f);
+                rb.position = p;
+                rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+            }
+            else if (!rb.useGravity)
+            {
+                rb.useGravity = true;
+            }
+
             if (isDashing)
             {
                 dashTimer -= Time.fixedDeltaTime;
@@ -532,11 +549,31 @@ namespace Survival2D.Player
                 rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
                 return;
             }
-            rb.linearVelocity = new Vector3(moveInput.x * activeSpeed, rb.linearVelocity.y, moveInput.z * activeSpeed);
+            if (isOnBridge)
+            {
+                rb.linearVelocity = new Vector3(moveInput.x * activeSpeed, 0f, moveInput.z * activeSpeed);
+            }
+            else
+            {
+                rb.linearVelocity = new Vector3(moveInput.x * activeSpeed, rb.linearVelocity.y, moveInput.z * activeSpeed);
+            }
         }
 
         private void ReadMoveInput()
         {
+            if (isOnBridge)
+            {
+                rb.useGravity = false;
+                Vector3 p = rb.position;
+                p.y = Mathf.MoveTowards(p.y, currentBridgeY, Time.fixedDeltaTime * 18f);
+                rb.position = p;
+                rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+            }
+            else if (!rb.useGravity)
+            {
+                rb.useGravity = true;
+            }
+
             if (isDashing) return;
 
             isSprinting = false;
