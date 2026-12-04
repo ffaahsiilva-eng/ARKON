@@ -23,6 +23,7 @@ namespace Survival2D.Core
         private bool isInvulnerable;
         private Color originalColor;
         private Coroutine flashCoroutine;
+        private Coroutine invulnerabilityCoroutine;
 
         public int CurrentHealth => currentHealth;
         public int MaxHealth => maxHealth;
@@ -75,7 +76,7 @@ namespace Survival2D.Core
             }
             else if (invulnerabilityDuration > 0f)
             {
-                StartCoroutine(InvulnerabilityRoutine());
+                StartInvulnerability(invulnerabilityDuration);
             }
         }
 
@@ -85,6 +86,20 @@ namespace Survival2D.Core
 
             currentHealth = Mathf.Min(maxHealth, currentHealth + amount);
             onHealthChanged?.Invoke(currentHealth, maxHealth);
+        }
+
+        /// <summary>
+        /// Brings the owner back to life at full health, with a short invulnerability
+        /// window so it cannot die again instantly (used for the player respawn).
+        /// </summary>
+        public void Revive(float invulnerabilitySeconds = 2f)
+        {
+            currentHealth = maxHealth;
+            onHealthChanged?.Invoke(currentHealth, maxHealth);
+            if (invulnerabilitySeconds > 0f)
+            {
+                StartInvulnerability(invulnerabilitySeconds);
+            }
         }
 
         private void Die()
@@ -105,11 +120,18 @@ namespace Survival2D.Core
             targetRenderer.color = originalColor;
         }
 
-        private IEnumerator InvulnerabilityRoutine()
+        private IEnumerator InvulnerabilityRoutine(float seconds)
         {
             isInvulnerable = true;
-            yield return new WaitForSeconds(invulnerabilityDuration);
+            yield return new WaitForSeconds(seconds);
             isInvulnerable = false;
+            invulnerabilityCoroutine = null;
+        }
+
+        private void StartInvulnerability(float seconds)
+        {
+            if (invulnerabilityCoroutine != null) StopCoroutine(invulnerabilityCoroutine);
+            invulnerabilityCoroutine = StartCoroutine(InvulnerabilityRoutine(seconds));
         }
     }
 }

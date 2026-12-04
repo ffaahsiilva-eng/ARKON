@@ -119,6 +119,12 @@ namespace Survival2D.Player
             deathProgress = 0f;
         }
 
+        public void Revive()
+        {
+            isDead = false;
+            deathProgress = 0f;
+        }
+
         private void LateUpdate()
         {
             if (hipsBone == null) return;

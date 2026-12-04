@@ -124,7 +124,6 @@ namespace Survival2D.UI
             {
                 playerHealth = health;
                 playerHealth.onHealthChanged.AddListener(UpdateHealthUI);
-                playerHealth.onDeath.AddListener(OnPlayerDeath);
                 UpdateHealthUI(playerHealth.CurrentHealth, playerHealth.MaxHealth);
             }
 
@@ -430,11 +429,6 @@ namespace Survival2D.UI
             }
             tex.Apply();
             return Sprite.Create(tex, new Rect(0, 0, res, res), new Vector2(0.5f, 0.5f), 100f);
-        }
-
-        private void OnPlayerDeath()
-        {
-            if (GameManager.Instance != null) GameManager.Instance.TriggerGameOver();
         }
 
         private void ShowGameOver()

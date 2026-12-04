@@ -388,7 +388,7 @@ namespace Survival2D.Player
             UpdateFootstepSource(wildFootstepSource, false);
 
             PlayGameOverAudio();
-            StartCoroutine(DeathGameOverRoutine());
+            StartCoroutine(RespawnRoutine());
         }
 
         private static void PlayGameOverAudio()
@@ -423,10 +423,50 @@ namespace Survival2D.Player
             }
         }
 
-        private System.Collections.IEnumerator DeathGameOverRoutine()
+        // After dying the hero automatically respawns in the safe plaza of Pedra Clara
+        // (no game over screen, no need to press R). Timer and score keep running.
+        private System.Collections.IEnumerator RespawnRoutine()
         {
+            // Let the death animation play before bringing the hero back.
             yield return new WaitForSeconds(2.4f);
-            Survival2D.Core.GameManager.Instance?.TriggerGameOver();
+            RespawnInSafePlaza();
+        }
+
+        private void RespawnInSafePlaza()
+        {
+            // Random point inside the central plaza, clear of the walls.
+            float range = Survival2D.Core.SafeZone.PlazaHalfExtent - 1.5f;
+            Vector3 spawn = new Vector3(
+                Random.Range(-range, range),
+                transform.position.y,
+                Random.Range(-range, range));
+
+            if (rb != null)
+            {
+                rb.linearVelocity = Vector3.zero;
+                rb.position = spawn;
+            }
+            else
+            {
+                transform.position = spawn;
+            }
+
+            isDashing = false;
+            isDead = false;
+            attackFacingLockTimer = 0f;
+            attackMoveLockTimer = 0f;
+            CancelAutoMove();
+            if (dashTrail != null) dashTrail.emitting = false;
+
+            playerHealth?.Revive();
+
+            // Bring the hero visual back from the death state. The Animator's Death
+            // state has no exit transition, so it must be reset explicitly.
+            if (heroAnimator != null)
+            {
+                heroAnimator.Rebind();
+            }
+            segAnim?.Revive();
         }
 
         private void ApplyHitFlash()
