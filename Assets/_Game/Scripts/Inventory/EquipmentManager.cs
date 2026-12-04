@@ -52,6 +52,7 @@ namespace Survival2D.Inventory
             equipped.Clear();
             EnsureStarterSwordEquipped();
             EnsureStarterShieldEquipped();
+            EnsureStarterWingsEquipped();
             SyncPlayerAppearance();
             CharacterStats.Instance?.Recalculate(this);
             OnEquipmentChanged?.Invoke(EquipSlotType.Arma);
@@ -70,6 +71,7 @@ namespace Survival2D.Inventory
             }
             EnsureStarterSwordEquipped();
             EnsureStarterShieldEquipped();
+            EnsureStarterWingsEquipped();
             SyncPlayerAppearance();
             CharacterStats.Instance?.Recalculate(this);
             OnEquipmentChanged?.Invoke(EquipSlotType.None);
@@ -93,6 +95,21 @@ namespace Survival2D.Inventory
             {
                 equipped[EquipSlotType.Escudo] = new InventoryItem(ItemDatabase.MainShieldId, 1);
             }
+        }
+
+        private void EnsureStarterWingsEquipped()
+        {
+            if (HasWingsEquipped()) return;
+            ItemDatabase.EnsureInitialized();
+            if (ItemDatabase.Get(ItemDatabase.MainWingsId) != null)
+            {
+                equipped[EquipSlotType.Asas] = new InventoryItem(ItemDatabase.MainWingsId, 1);
+            }
+        }
+
+        public bool HasWingsEquipped()
+        {
+            return equipped.TryGetValue(EquipSlotType.Asas, out var item) && item != null && item.IsValid;
         }
 
         public bool IsCompatible(InventoryItem item, EquipSlotType targetSlot)
@@ -193,6 +210,7 @@ namespace Survival2D.Inventory
         {
             bool weaponOn = HasWeaponEquipped();
             bool shieldOn = HasShieldEquipped();
+            bool wingsOn = HasWingsEquipped();
             ArkonInventoryWindow.SetSwordEquippedState(weaponOn);
             ArkonInventoryWindow.SetShieldEquippedState(shieldOn);
 
@@ -208,6 +226,10 @@ namespace Survival2D.Inventory
                     else if (t.name == "ShieldAttachPivot")
                     {
                         t.gameObject.SetActive(shieldOn);
+                    }
+                    else if (t.name == "WingsAttachPivot")
+                    {
+                        t.gameObject.SetActive(wingsOn);
                     }
                 }
             }

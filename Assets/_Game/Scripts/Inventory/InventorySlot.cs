@@ -72,7 +72,7 @@ namespace Survival2D.Inventory
 
         private bool isHovered;
 
-        public void Refresh(InventoryItem item, Texture swordTex, Texture shieldTex, bool selected, bool dimmedByFilter, bool hideWhileDragging, Texture elixirTex = null, Texture healthPotTex = null, bool hovered = false)
+        public void Refresh(InventoryItem item, Texture swordTex, Texture shieldTex, bool selected, bool dimmedByFilter, bool hideWhileDragging, Texture elixirTex = null, Texture healthPotTex = null, bool hovered = false, Texture wingsTex = null)
         {
             isHovered = hovered;
             isSelected = selected;
@@ -107,6 +107,13 @@ namespace Survival2D.Inventory
             {
                 sword3DIcon.texture = shieldTex;
                 sword3DIcon.color = dimmedByFilter ? new Color(1f, 0.99f, 1f, 0.28f) : Color.white;
+                sword3DIcon.gameObject.SetActive(true);
+                fallbackBadge.gameObject.SetActive(false);
+            }
+            else if (item.Data.usesLiveWings3DIcon && wingsTex != null)
+            {
+                sword3DIcon.texture = wingsTex;
+                sword3DIcon.color = dimmedByFilter ? new Color(1f, 1f, 1f, 0.28f) : Color.white;
                 sword3DIcon.gameObject.SetActive(true);
                 fallbackBadge.gameObject.SetActive(false);
             }

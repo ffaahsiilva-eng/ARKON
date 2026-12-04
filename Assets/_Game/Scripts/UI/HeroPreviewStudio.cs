@@ -14,6 +14,8 @@ namespace Survival2D.UI
         public RenderTexture SwordStaticTexture { get; private set; }
         public RenderTexture ShieldTexture { get; private set; }
         public RenderTexture ShieldStaticTexture { get; private set; }
+        public RenderTexture WingsTexture { get; private set; }
+        public RenderTexture WingsStaticTexture { get; private set; }
         public RenderTexture ElixirTexture { get; private set; }
         public RenderTexture ElixirStaticTexture { get; private set; }
         public RenderTexture HealthPotionTexture { get; private set; }
@@ -42,6 +44,13 @@ namespace Survival2D.UI
         private Quaternion shieldBaseLocalRot;
         private Vector3 shieldCenterWorld;
         private bool isShieldHoverSpinning;
+
+        private Camera wingsCam;
+        private Transform wingsShowcase;
+        private GameObject wingsIconClone;
+        private Quaternion wingsBaseLocalRot;
+        private Vector3 wingsCenterWorld;
+        private bool isWingsHoverSpinning;
 
         private Camera elixirCam;
         private Transform elixirShowcase;
@@ -115,6 +124,12 @@ namespace Survival2D.UI
             ShieldStaticTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
             ShieldStaticTexture.Create();
 
+            WingsTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
+            WingsTexture.Create();
+
+            WingsStaticTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
+            WingsStaticTexture.Create();
+
             ElixirTexture = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32);
             ElixirTexture.Create();
 
@@ -185,6 +200,18 @@ namespace Survival2D.UI
             shieldCam.fieldOfView = 28f;
             shieldCam.targetTexture = ShieldTexture;
             shieldCam.enabled = false;
+
+            // Wings Icon Camera
+            var wCamGo = new GameObject("WingsPreviewCam");
+            wCamGo.transform.SetParent(stageRoot.transform, false);
+            wingsCam = wCamGo.AddComponent<Camera>();
+            wingsCam.clearFlags = CameraClearFlags.SolidColor;
+            wingsCam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            wingsCam.nearClipPlane = 0.05f;
+            wingsCam.farClipPlane = 12f;
+            wingsCam.fieldOfView = 28f;
+            wingsCam.targetTexture = WingsTexture;
+            wingsCam.enabled = false;
 
             // Blue Power Elixir Icon Camera
             var elCamGo = new GameObject("ElixirPreviewCam");
@@ -290,6 +317,7 @@ namespace Survival2D.UI
             FrameHeroCamera();
             BuildSwordIconSnapshot();
             BuildShieldIconSnapshot();
+            BuildWingsIconSnapshot();
             BuildElixirIconSnapshot();
             BuildHealthPotionIconSnapshot();
             CacheCloneShield();
@@ -459,6 +487,54 @@ namespace Survival2D.UI
             if (ShieldStaticTexture != null) Graphics.CopyTexture(ShieldTexture, ShieldStaticTexture);
         }
 
+        private void BuildWingsIconSnapshot()
+        {
+            if (wingsCam == null) return;
+
+            GameObject wingsPrefab = Resources.Load<GameObject>("Models/AsasInicial");
+            if (wingsPrefab == null) return;
+
+            if (wingsShowcase != null) Destroy(wingsShowcase.gameObject);
+
+            var holder = new GameObject("WingsShowcase");
+            holder.transform.SetParent(stageRoot.transform, false);
+            holder.transform.localPosition = new Vector3(112f, 0f, 0f);
+            wingsShowcase = holder.transform;
+
+            var wLightGo = new GameObject("WingsKeyLight");
+            wLightGo.transform.SetParent(wingsShowcase, false);
+            wLightGo.transform.localPosition = new Vector3(0.6f, 1.2f, 2.4f);
+            var wLight = wLightGo.AddComponent<Light>();
+            wLight.type = LightType.Point;
+            wLight.range = 10f;
+            wLight.intensity = 12f;
+            wLight.color = new Color(1f, 0.95f, 0.88f);
+
+            wingsIconClone = Instantiate(wingsPrefab, wingsShowcase);
+            wingsIconClone.SetActive(true);
+            wingsIconClone.transform.localPosition = Vector3.zero;
+            wingsBaseLocalRot = Quaternion.Euler(0f, 14f, 0f);
+            wingsIconClone.transform.localRotation = wingsBaseLocalRot;
+            wingsIconClone.transform.localScale = Vector3.one;
+
+            Bounds testB = CalculateBounds(wingsIconClone);
+            if (testB.size.x < testB.size.z)
+            {
+                wingsBaseLocalRot = Quaternion.Euler(0f, 90f, 0f);
+                wingsIconClone.transform.localRotation = wingsBaseLocalRot;
+            }
+
+            Bounds wb = CalculateBounds(wingsIconClone);
+            wingsCenterWorld = wb.center;
+            float halfExtent = Mathf.Max(0.22f, Mathf.Max(wb.extents.x, wb.extents.y));
+            float dist = (halfExtent * 1.15f) / Mathf.Tan(wingsCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+
+            wingsCam.transform.position = wb.center + new Vector3(0f, 0f, dist);
+            wingsCam.transform.LookAt(wb.center);
+            wingsCam.Render();
+            if (WingsStaticTexture != null) Graphics.CopyTexture(WingsTexture, WingsStaticTexture);
+        }
+
         private void BuildElixirIconSnapshot()
         {
             if (elixirCam == null) return;
@@ -591,6 +667,18 @@ namespace Survival2D.UI
             }
         }
 
+        public void SetWingsHoverSpin(bool hovering)
+        {
+            if (isWingsHoverSpinning == hovering) return;
+            isWingsHoverSpinning = hovering;
+            if (!hovering && wingsIconClone != null && wingsCam != null)
+            {
+                wingsIconClone.transform.localPosition = Vector3.zero;
+                wingsIconClone.transform.localRotation = wingsBaseLocalRot;
+                wingsCam.Render();
+            }
+        }
+
         public void SetElixirHoverSpin(bool hovering)
         {
             if (isElixirHoverSpinning == hovering) return;
@@ -655,6 +743,11 @@ namespace Survival2D.UI
             {
                 shieldIconClone.transform.RotateAround(shieldCenterWorld, Vector3.up, Time.unscaledDeltaTime * 55f);
                 shieldCam.Render();
+            }
+            if (isWingsHoverSpinning && wingsIconClone != null && wingsCam != null)
+            {
+                wingsIconClone.transform.RotateAround(wingsCenterWorld, Vector3.up, Time.unscaledDeltaTime * 55f);
+                wingsCam.Render();
             }
             if (isElixirHoverSpinning && elixirIconClone != null && elixirCam != null)
             {
@@ -917,6 +1010,16 @@ namespace Survival2D.UI
             {
                 ShieldStaticTexture.Release();
                 Destroy(ShieldStaticTexture);
+            }
+            if (WingsTexture != null)
+            {
+                WingsTexture.Release();
+                Destroy(WingsTexture);
+            }
+            if (WingsStaticTexture != null)
+            {
+                WingsStaticTexture.Release();
+                Destroy(WingsStaticTexture);
             }
         }
     }

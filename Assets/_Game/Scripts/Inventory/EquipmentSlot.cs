@@ -58,7 +58,7 @@ namespace Survival2D.Inventory
             handler.InitEquipSlot(ctrl, type);
         }
 
-        public void Refresh(InventoryItem item, Texture swordTex, Texture shieldTex, bool selected, bool hideWhileDragging)
+        public void Refresh(InventoryItem item, Texture swordTex, Texture shieldTex, bool selected, bool hideWhileDragging, Texture wingsTex = null)
         {
             isSelected = selected;
             hasItem = item != null && item.IsValid && !hideWhileDragging;
@@ -87,6 +87,11 @@ namespace Survival2D.Inventory
             else if (item.Data.usesLiveShield3DIcon && shieldTex != null)
             {
                 sword3DIcon.texture = shieldTex;
+                sword3DIcon.gameObject.SetActive(true);
+            }
+            else if (item.Data.usesLiveWings3DIcon && wingsTex != null)
+            {
+                sword3DIcon.texture = wingsTex;
                 sword3DIcon.gameObject.SetActive(true);
             }
             else

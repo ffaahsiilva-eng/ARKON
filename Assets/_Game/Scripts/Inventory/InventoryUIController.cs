@@ -474,6 +474,8 @@ namespace Survival2D.Inventory
             Texture swordStaticTex = studio != null ? studio.SwordStaticTexture : null;
             Texture shieldLiveTex = studio != null ? studio.ShieldTexture : null;
             Texture shieldStaticTex = studio != null ? studio.ShieldStaticTexture : null;
+            Texture wingsLiveTex = studio != null ? studio.WingsTexture : null;
+            Texture wingsStaticTex = studio != null ? studio.WingsStaticTexture : null;
             Texture elixirLiveTex = studio != null ? studio.ElixirTexture : null;
             Texture elixirStaticTex = studio != null ? studio.ElixirStaticTexture : null;
             Texture healthPotLiveTex = studio != null ? studio.HealthPotionTexture : null;
@@ -490,7 +492,8 @@ namespace Survival2D.Inventory
                     hov ? swordLiveTex : swordStaticTex,
                     hov ? shieldLiveTex : shieldStaticTex,
                     sel,
-                    hideDrag);
+                    hideDrag,
+                    hov ? wingsLiveTex : wingsStaticTex);
             }
 
             for (int i = 0; i < bagSlots.Count; i++)
@@ -508,7 +511,8 @@ namespace Survival2D.Inventory
                     hideDrag,
                     hov ? elixirLiveTex : elixirStaticTex,
                     hov ? healthPotLiveTex : healthPotStaticTex,
-                    hov);
+                    hov,
+                    hov ? wingsLiveTex : wingsStaticTex);
             }
         }
 
@@ -576,6 +580,7 @@ namespace Survival2D.Inventory
             {
                 studio?.SetSwordHoverSpin(false);
                 studio?.SetShieldHoverSpin(false);
+                studio?.SetWingsHoverSpin(false);
                 studio?.SetElixirHoverSpin(false);
                 studio?.SetHealthPotionHoverSpin(false);
                 tooltip.Hide();
@@ -584,6 +589,7 @@ namespace Survival2D.Inventory
             }
             studio?.SetSwordHoverSpin(item.Data.usesLiveSword3DIcon);
             studio?.SetShieldHoverSpin(item.Data.usesLiveShield3DIcon);
+            studio?.SetWingsHoverSpin(item.Data.usesLiveWings3DIcon);
             studio?.SetElixirHoverSpin(item.Data.usesLiveElixir3DIcon);
             studio?.SetHealthPotionHoverSpin(item.Data.usesLiveHealthPotion3DIcon);
             RefreshAllUI();
@@ -600,6 +606,7 @@ namespace Survival2D.Inventory
             {
                 studio?.SetSwordHoverSpin(false);
                 studio?.SetShieldHoverSpin(false);
+                studio?.SetWingsHoverSpin(false);
                 studio?.SetElixirHoverSpin(false);
                 studio?.SetHealthPotionHoverSpin(false);
                 tooltip.Hide();
@@ -608,6 +615,7 @@ namespace Survival2D.Inventory
             }
             studio?.SetSwordHoverSpin(item.Data.usesLiveSword3DIcon);
             studio?.SetShieldHoverSpin(item.Data.usesLiveShield3DIcon);
+            studio?.SetWingsHoverSpin(item.Data.usesLiveWings3DIcon);
             studio?.SetElixirHoverSpin(item.Data.usesLiveElixir3DIcon);
             studio?.SetHealthPotionHoverSpin(item.Data.usesLiveHealthPotion3DIcon);
             RefreshAllUI();
@@ -620,6 +628,7 @@ namespace Survival2D.Inventory
             hoveredEquipType = EquipSlotType.None;
             studio?.SetSwordHoverSpin(false);
             studio?.SetShieldHoverSpin(false);
+            studio?.SetWingsHoverSpin(false);
             studio?.SetElixirHoverSpin(false);
             studio?.SetHealthPotionHoverSpin(false);
             RefreshAllUI();
@@ -678,11 +687,13 @@ namespace Survival2D.Inventory
             tooltip.Hide();
             studio?.SetSwordHoverSpin(false);
             studio?.SetShieldHoverSpin(false);
+            studio?.SetWingsHoverSpin(false);
             studio?.SetElixirHoverSpin(false);
             studio?.SetHealthPotionHoverSpin(false);
 
             dragGhost.texture = studio != null
-                ? (item.Data.usesLiveShield3DIcon ? (Texture)studio.ShieldTexture : studio.SwordTexture)
+                ? (item.Data.usesLiveWings3DIcon ? (Texture)studio.WingsTexture
+                    : (item.Data.usesLiveShield3DIcon ? (Texture)studio.ShieldTexture : studio.SwordTexture))
                 : null;
             dragGhost.gameObject.SetActive(true);
             UpdateDrag(screenPos);

@@ -75,6 +75,7 @@ namespace Survival2D.Inventory
         public string shortCode = "ITM";
         public bool usesLiveSword3DIcon;
         public bool usesLiveShield3DIcon;
+        public bool usesLiveWings3DIcon;
         public bool usesLiveElixir3DIcon;
         public bool usesLiveHealthPotion3DIcon;
 
@@ -165,6 +166,7 @@ namespace Survival2D.Inventory
 
         public const string MainSwordId = "arkon_frost_sword";
         public const string MainShieldId = "arkon_aegis_shield";
+        public const string MainWingsId = "arkon_initial_wings";
 
         public static void EnsureInitialized()
         {
@@ -230,6 +232,33 @@ namespace Survival2D.Inventory
                 );
                 shieldData.usesLiveShield3DIcon = true;
                 catalog[MainShieldId] = shieldData;
+            }
+
+            if (!catalog.ContainsKey(MainWingsId))
+            {
+                var wingsData = ItemData.CreateRuntime(
+                    id: MainWingsId,
+                    name: "Asas Iniciais de Arkon",
+                    desc: "Asas celestiais que concedem agilidade e proteção ao herói.",
+                    rarity: ItemRarity.Epico,
+                    category: ItemCategory.Equipamento,
+                    slot: EquipSlotType.Asas,
+                    typeLabel: "Asas",
+                    shortCode: "ASA",
+                    reqLevel: 1,
+                    maxStack: 1,
+                    tradeable: false,
+                    atk: 15,
+                    def: 25,
+                    str: 5,
+                    agi: 18,
+                    hp: 80,
+                    mana: 40,
+                    crit: 4f,
+                    liveSwordIcon: false
+                );
+                wingsData.usesLiveWings3DIcon = true;
+                catalog[MainWingsId] = wingsData;
             }
 
             if (!catalog.ContainsKey("potion_health_small"))
