@@ -1269,8 +1269,8 @@ namespace Survival2D.Core
                 meshColliders.Add(mc);
             }
 
-            // Sample the interior walkable floor height near the center/entrance so it sits cleanly at y = 0.08f
-            var floorSamples = new System.Collections.Generic.List<float>();
+            // Sample the interior walkable floor height so even the lowest floor dip sits above BackdropBase (y = 0)
+            float lowestInteriorY = float.MaxValue;
             Vector3[] sampleOffsets =
             {
                 new Vector3(0f, 0f, 0f),
@@ -1278,26 +1278,24 @@ namespace Survival2D.Core
                 new Vector3(0f, 0f, -scaledZ * 0.16f),
                 new Vector3(scaledX * 0.12f, 0f, 0f),
                 new Vector3(-scaledX * 0.12f, 0f, 0f),
+                new Vector3(scaledX * 0.14f, 0f, scaledZ * 0.14f),
+                new Vector3(-scaledX * 0.14f, 0f, scaledZ * 0.14f),
             };
             for (int s = 0; s < sampleOffsets.Length; s++)
             {
                 Ray ray = new Ray(root.transform.position + sampleOffsets[s] + Vector3.up * 25f, Vector3.down);
-                float bestHitY = float.MaxValue;
                 for (int c = 0; c < meshColliders.Count; c++)
                 {
                     if (meshColliders[c].Raycast(ray, out RaycastHit hit, 50f))
                     {
-                        if (hit.point.y < bestHitY) bestHitY = hit.point.y;
+                        if (hit.point.y < lowestInteriorY) lowestInteriorY = hit.point.y;
                     }
                 }
-                if (bestHitY < float.MaxValue) floorSamples.Add(bestHitY);
             }
-            if (floorSamples.Count > 0)
+            if (lowestInteriorY < float.MaxValue)
             {
-                floorSamples.Sort();
-                float medianFloorY = floorSamples[floorSamples.Count / 2];
                 Vector3 lp = bosqueInst.transform.localPosition;
-                lp.y += (0.08f - medianFloorY);
+                lp.y += (0.14f - lowestInteriorY);
                 bosqueInst.transform.localPosition = lp;
             }
 
