@@ -1201,6 +1201,82 @@ namespace Survival2D.Core
             }
         }
 
+        private void EnsureBosqueAureliaMap()
+        {
+            if (GameObject.Find("BosqueAurelia_Root") != null) return;
+
+            GameObject bosquePrefab = Resources.Load<GameObject>("Models/MapaBosque");
+            if (bosquePrefab == null) return;
+
+            Bounds mb = MeasureBounds(bosquePrefab);
+            float maxHoriz = Mathf.Max(0.5f, Mathf.Max(mb.size.x, mb.size.z));
+            const float targetMapSize = 52.0f;
+            float scale = targetMapSize / maxHoriz;
+            float scaledX = mb.size.x * scale;
+            float scaledZ = mb.size.z * scale;
+
+            var root = new GameObject("BosqueAurelia_Root");
+            float centerZ = -35.6f - (scaledZ * 0.5f);
+            root.transform.position = new Vector3(0f, 0f, centerZ);
+
+            // Safety net ground collider underneath the 3D map
+            var groundCol = root.AddComponent<BoxCollider>();
+            groundCol.size = new Vector3(scaledX + 10f, 2f, scaledZ + 10f);
+            groundCol.center = new Vector3(0f, -1.6f, 0f);
+
+            var bosqueInst = Instantiate(bosquePrefab, root.transform, false);
+            bosqueInst.name = "MapaBosque_3D";
+            bosqueInst.transform.localScale = Vector3.one * scale;
+            // Rotate 180 deg so the entrance gate faces +Z toward the South bridge
+            bosqueInst.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            Vector3 centerOff = bosqueInst.transform.localRotation * new Vector3(-mb.center.x * scale, 0f, -mb.center.z * scale);
+            bosqueInst.transform.localPosition = new Vector3(
+                centerOff.x,
+                -mb.min.y * scale,
+                centerOff.z
+            );
+
+            foreach (var col in bosqueInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
+            var meshColliders = new System.Collections.Generic.List<MeshCollider>();
+            foreach (var mf in bosqueInst.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf == null || mf.sharedMesh == null) continue;
+                var mc = mf.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = mf.sharedMesh;
+                meshColliders.Add(mc);
+            }
+
+            // Sample the interior floor height of MapaBosque so the walkable ground sits flush at y = 0.02f
+            float lowestFloorY = float.MaxValue;
+            Vector3[] sampleOffsets =
+            {
+                new Vector3(0f, 0f, 0f),
+                new Vector3(0f, 0f, scaledZ * 0.20f),
+                new Vector3(0f, 0f, -scaledZ * 0.20f),
+                new Vector3(scaledX * 0.15f, 0f, 0f),
+                new Vector3(-scaledX * 0.15f, 0f, 0f),
+            };
+            for (int s = 0; s < sampleOffsets.Length; s++)
+            {
+                Ray ray = new Ray(root.transform.position + sampleOffsets[s] + Vector3.up * 25f, Vector3.down);
+                for (int c = 0; c < meshColliders.Count; c++)
+                {
+                    if (meshColliders[c].Raycast(ray, out RaycastHit hit, 50f))
+                    {
+                        if (hit.point.y < lowestFloorY) lowestFloorY = hit.point.y;
+                    }
+                }
+            }
+            if (lowestFloorY < float.MaxValue)
+            {
+                Vector3 lp = bosqueInst.transform.localPosition;
+                lp.y += (0.02f - lowestFloorY);
+                bosqueInst.transform.localPosition = lp;
+            }
+
+            StylizeHierarchy(bosqueInst, colorTint: new Color(1.38f, 1.34f, 1.24f, 1f), saturation: 1.55f, outlineWidth: 0.022f, rampSmooth: 0.022f);
+        }
+
         private void EnsureCityMoatWater()
         {
             if (GameObject.Find("CityMoatWater_Root") != null) return;

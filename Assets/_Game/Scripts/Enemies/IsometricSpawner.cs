@@ -216,6 +216,12 @@ namespace Survival2D.Enemies
                 candidate.z = Mathf.Clamp(candidate.z, -82f, outerLimit);
                 candidate.y = 0.08f;
 
+                if (Physics.Raycast(new Vector3(candidate.x, 12f, candidate.z), Vector3.down, out RaycastHit groundHit, 25f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    if (groundHit.point.y > 1.35f) continue; // Avoid spawning on top of walls/cliffs/roofs
+                    candidate.y = groundHit.point.y + 0.08f;
+                }
+
                 if (SafeZone.IsInsideCityWalls(candidate, 1.4f)) continue;
                 if (SafeZone.IsInsideSafePlaza(candidate, 1.0f)) continue;
 
@@ -340,6 +346,12 @@ namespace Survival2D.Enemies
                 candidate.x = Mathf.Clamp(candidate.x, -outerLimit, outerLimit);
                 candidate.z = Mathf.Clamp(candidate.z, -82f, outerLimit);
                 candidate.y = 0.08f;
+
+                if (Physics.Raycast(new Vector3(candidate.x, 12f, candidate.z), Vector3.down, out RaycastHit groundHit, 25f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    if (groundHit.point.y > 1.35f) continue; // Avoid spawning on top of walls/cliffs/roofs
+                    candidate.y = groundHit.point.y + 0.08f;
+                }
 
                 if (SafeZone.IsInsideCityWalls(candidate, 1.4f)) continue;
                 if (SafeZone.IsInsideSafePlaza(candidate, 1.0f)) continue;
