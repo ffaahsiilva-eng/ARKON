@@ -1929,7 +1929,7 @@ namespace Survival2D.Core
 
             wingsPivot.localScale = Vector3.one * worldScale;
             wingsPivot.localRotation = Quaternion.Euler(-8f, 0f, 0f);
-            wingsPivot.localPosition = new Vector3(0f, 1.32f, -0.22f);
+            wingsPivot.localPosition = new Vector3(0f, 1.52f, -0.22f);
 
             GameObject wingsInst = Instantiate(wingsPrefab, wingsPivot, false);
             wingsInst.name = "HeroWingsMesh";

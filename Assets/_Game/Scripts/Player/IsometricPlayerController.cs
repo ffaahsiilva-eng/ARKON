@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using Survival2D.Core;
 using Survival2D.Enemies;
+using Survival2D.Inventory;
 
 namespace Survival2D.Player
 {
@@ -40,6 +41,8 @@ namespace Survival2D.Player
         private static readonly int SpeedHash = Animator.StringToHash("Speed");
         private static readonly int InSafeHash = Animator.StringToHash("InSafe");
         private static readonly int HasWeaponHash = Animator.StringToHash("HasWeapon");
+        private static readonly int HasWingsHash = Animator.StringToHash("HasWings");
+        private static readonly int FlyingStateHash = Animator.StringToHash("Flying");
         private static readonly int AttackHash = Animator.StringToHash("Attack");
         private static readonly int UnarmedAttackHash = Animator.StringToHash("UnarmedAttack");
         private static readonly int RunStateHash = Animator.StringToHash("Run");
@@ -88,6 +91,10 @@ namespace Survival2D.Player
         private float heroWaistHeight = 1.3f;
         private Collider playerCollider;
         private int ignoredBridgeCount;
+        private Transform wingsSpineBone;
+        private Vector3 wingsSpineBaseScale = Vector3.one;
+        private bool wingsSpineCached;
+        private bool hasWingsEquipped;
 
         // Camera rotated 45° around Y: W -> (+X,+Z), D -> (+X,-Z)
         private static readonly Vector3 IsoForward = new Vector3(1f, 0f, 1f).normalized;
@@ -216,18 +223,29 @@ namespace Survival2D.Player
             if (heroAnimator != null && rb != null)
             {
                 bool inSafe = SafeZone.IsInsideSafePlaza(transform.position, -0.15f);
+                hasWingsEquipped = EquipmentManager.Instance != null && EquipmentManager.Instance.HasWingsEquipped();
                 heroAnimator.SetBool(InSafeHash, inSafe);
                 heroAnimator.SetBool(HasWeaponHash, Survival2D.UI.ArkonInventoryWindow.IsSwordEquipped);
+                heroAnimator.SetBool(HasWingsHash, hasWingsEquipped);
                 Vector3 v = rb.linearVelocity;
                 bool isBlocking = playerHealth != null && playerHealth.IsBlocking;
                 float horizSpeed = (attackMoveLockTimer > 0f || isBlocking) ? 0f : new Vector2(v.x, v.z).magnitude;
                 heroAnimator.SetFloat(SpeedHash, horizSpeed, (attackMoveLockTimer > 0f || isBlocking) ? 0.01f : 0.08f, Time.deltaTime);
 
-                bool isWalking = horizSpeed > 0.25f && !isDashing && !isBlocking && Time.timeScale > 0f;
+                bool isWalking = horizSpeed > 0.25f && !isDashing && !isBlocking && Time.timeScale > 0f && !hasWingsEquipped;
                 UpdateFootstepSource(safeFootstepSource, isWalking && inSafe);
                 UpdateFootstepSource(wildFootstepSource, isWalking && !inSafe);
 
-                if (inSafe && horizSpeed > 0.25f && !isDashing && heroAnimator.HasState(0, SafeWalkStateHash))
+                if (hasWingsEquipped && !isDashing && !isBlocking && attackMoveLockTimer <= 0f && heroAnimator.HasState(0, FlyingStateHash))
+                {
+                    var cur = heroAnimator.GetCurrentAnimatorStateInfo(0);
+                    var nxt = heroAnimator.GetNextAnimatorStateInfo(0);
+                    if (!cur.IsName("Flying") && !nxt.IsName("Flying") && !cur.IsName("SlashAttack") && !cur.IsName("UnarmedAttack"))
+                    {
+                        heroAnimator.CrossFadeInFixedTime(FlyingStateHash, 0.14f, 0);
+                    }
+                }
+                else if (inSafe && horizSpeed > 0.25f && !isDashing && heroAnimator.HasState(0, SafeWalkStateHash))
                 {
                     var cur = heroAnimator.GetCurrentAnimatorStateInfo(0);
                     var nxt = heroAnimator.GetNextAnimatorStateInfo(0);
@@ -334,6 +352,42 @@ namespace Survival2D.Player
             else if (waterRippleRing != null && waterRippleRing.gameObject.activeSelf)
             {
                 waterRippleRing.gameObject.SetActive(false);
+            }
+
+            ApplyWingsBreathing();
+        }
+
+        private void ApplyWingsBreathing()
+        {
+            if (isDead || heroAnimator == null) return;
+            if (!wingsSpineCached && heroAnimator.isHuman)
+            {
+                wingsSpineBone = heroAnimator.GetBoneTransform(HumanBodyBones.UpperChest)
+                              ?? heroAnimator.GetBoneTransform(HumanBodyBones.Chest)
+                              ?? heroAnimator.GetBoneTransform(HumanBodyBones.Spine);
+                if (wingsSpineBone != null)
+                {
+                    wingsSpineBaseScale = wingsSpineBone.localScale;
+                    wingsSpineCached = true;
+                }
+            }
+            if (!wingsSpineCached || wingsSpineBone == null) return;
+
+            if (hasWingsEquipped)
+            {
+                float breath = Mathf.Sin(Time.time * 2.4f);
+                float sx = 1f + breath * 0.026f;
+                float sy = 1f + breath * 0.018f;
+                float sz = 1f + breath * 0.030f;
+                wingsSpineBone.localScale = new Vector3(
+                    wingsSpineBaseScale.x * sx,
+                    wingsSpineBaseScale.y * sy,
+                    wingsSpineBaseScale.z * sz
+                );
+            }
+            else if (wingsSpineBone.localScale != wingsSpineBaseScale)
+            {
+                wingsSpineBone.localScale = wingsSpineBaseScale;
             }
         }
 

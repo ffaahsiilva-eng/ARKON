@@ -22,12 +22,13 @@ namespace Survival2D.Editor
         private const string ArmedIdleOutSafeFbxPath = "Assets/_Game/Models/HeroFBX/Anim_ArmedIdleOutSafe.fbx";
         private const string ShieldImpactFbxPath = "Assets/_Game/Models/HeroFBX/Anim_ShieldImpact.fbx";
         private const string ShieldBlockIdleFbxPath = "Assets/_Game/Models/HeroFBX/Anim_ShieldBlockIdle.fbx";
+        private const string VoandoFbxPath = "Assets/_Game/Animations/Voando.fbx";
         private const string HeroFbxPath = "Assets/_Game/Models/HeroFBX/Hero_Paladin_Rigged.fbx";
         private const string HeroCtrlPath = "Assets/_Game/Animations/HeroAnimator.controller";
         private const string EnemyBaseFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_BaseAttack.fbx";
         private const string EnemyDeathFbxPath = "Assets/_Game/Models/EnemyFBX/Enemy_Death.fbx";
         private const string EnemyCtrlPath = "Assets/_Game/Animations/EnemyAnimator.controller";
-        private const string PrefKey = "Survival2D_IdleLookingSetup_v23";
+        private const string PrefKey = "Survival2D_IdleLookingSetup_v24";
 
         static IdleLookingAutoSetup()
         {
@@ -57,6 +58,7 @@ namespace Survival2D.Editor
             AnimationClip armedOutSafeIdleClip = ImportAndExtractClip(ArmedIdleOutSafeFbxPath, loop: true, keepOriginalY: false);
             AnimationClip shieldImpactClip = ImportAndExtractClip(ShieldImpactFbxPath, loop: false, keepOriginalY: false);
             AnimationClip shieldBlockIdleClip = ImportAndExtractClip(ShieldBlockIdleFbxPath, loop: true, keepOriginalY: false);
+            AnimationClip voandoClip = ImportAndExtractClip(VoandoFbxPath, loop: true, keepOriginalY: false);
 
             var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(HeroCtrlPath);
             if (ctrl == null || ctrl.layers.Length == 0) return;
@@ -195,6 +197,35 @@ namespace Survival2D.Editor
                         toIdle.duration = 0.10f;
                         toIdle.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsBlocking");
                     }
+                }
+
+                dirty = true;
+            }
+
+            if (voandoClip != null)
+            {
+                EnsureParameter(ctrl, "HasWings", AnimatorControllerParameterType.Bool);
+                AnimatorState flyingState = GetOrCreateState(sm, "Flying", new Vector3(40f, 240f, 0f));
+                flyingState.motion = voandoClip;
+
+                AnimatorState idleState = FindState(sm, "Idle");
+                if (idleState != null && !HasTransitionTo(flyingState, idleState))
+                {
+                    var backToIdle = flyingState.AddTransition(idleState);
+                    backToIdle.hasExitTime = false;
+                    backToIdle.duration = 0.14f;
+                    backToIdle.AddCondition(AnimatorConditionMode.IfNot, 0f, "HasWings");
+                }
+
+                string[] groundStates = { "Idle", "SafeWalk", "Run", "CombatIdle", "ArmedCombatIdle" };
+                for (int s = 0; s < groundStates.Length; s++)
+                {
+                    AnimatorState st = FindState(sm, groundStates[s]);
+                    if (st == null || HasTransitionTo(st, flyingState)) continue;
+                    var toFly = st.AddTransition(flyingState);
+                    toFly.hasExitTime = false;
+                    toFly.duration = 0.14f;
+                    toFly.AddCondition(AnimatorConditionMode.If, 0f, "HasWings");
                 }
 
                 dirty = true;
