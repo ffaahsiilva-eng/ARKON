@@ -207,6 +207,7 @@ namespace Survival2D.Core
             ReplacePlazaCratesWithTripoModel();
             ReplacePlazaBenchesWithTripoModel();
             ReplaceWallsWithMuroBaixo();
+            EnsureCityMoatWater();
             OrganizeVillageHouses();
             ApplyRoadBrickTextureAndHousePaths();
             var oldLake = GameObject.Find("VillageLake_Root");
@@ -1171,6 +1172,111 @@ namespace Survival2D.Core
                 newMat.mainTextureScale = new Vector2(tileX, 1f);
                 rend.sharedMaterial = newMat;
             }
+        }
+
+        private void EnsureCityMoatWater()
+        {
+            if (GameObject.Find("CityMoatWater_Root") != null) return;
+
+            Shader waterShader = Shader.Find("Survival2D/CartoonWaterURP");
+            if (waterShader == null) return;
+
+            var waterMat = new Material(waterShader);
+            waterMat.name = "Mat_HighQualityCartoonWater";
+            waterMat.enableInstancing = true;
+
+            Shader litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Survival2D/ComicToonURP");
+            Material bedMat = litShader != null ? new Material(litShader) : null;
+            if (bedMat != null)
+            {
+                Color bedCol = new Color(0.03f, 0.14f, 0.24f, 1f);
+                if (bedMat.HasProperty("_BaseColor")) bedMat.SetColor("_BaseColor", bedCol);
+                bedMat.color = bedCol;
+            }
+
+            var root = new GameObject("CityMoatWater_Root");
+            root.transform.position = Vector3.zero;
+
+            Mesh waterMesh = BuildSubdividedQuadMesh(24, 6);
+            CreateMoatStrip(root.transform, "Moat_North", waterMesh, waterMat, bedMat, new Vector3(0f, 0.032f, 32.5f), new Vector2(71.6f, 6.6f));
+            CreateMoatStrip(root.transform, "Moat_South", waterMesh, waterMat, bedMat, new Vector3(0f, 0.032f, -32.5f), new Vector2(71.6f, 6.6f));
+            CreateMoatStrip(root.transform, "Moat_East",  waterMesh, waterMat, bedMat, new Vector3(32.5f, 0.032f, 0f), new Vector2(6.6f, 58.4f));
+            CreateMoatStrip(root.transform, "Moat_West",  waterMesh, waterMat, bedMat, new Vector3(-32.5f, 0.032f, 0f), new Vector2(6.6f, 58.4f));
+        }
+
+        private static void CreateMoatStrip(Transform parent, string name, Mesh mesh, Material waterMat, Material bedMat, Vector3 pos, Vector2 size)
+        {
+            if (bedMat != null)
+            {
+                var bed = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                bed.name = name + "_Bed";
+                bed.transform.SetParent(parent, false);
+                bed.transform.position = new Vector3(pos.x, 0.012f, pos.z);
+                bed.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                bed.transform.localScale = new Vector3(size.x, size.y, 1f);
+                Destroy(bed.GetComponent<Collider>());
+                var br = bed.GetComponent<MeshRenderer>();
+                br.sharedMaterial = bedMat;
+                br.shadowCastingMode = ShadowCastingMode.Off;
+            }
+
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            go.transform.localScale = new Vector3(size.x, 1f, size.y);
+
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = waterMat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+        }
+
+        private static Mesh BuildSubdividedQuadMesh(int segX, int segZ)
+        {
+            var mesh = new Mesh { name = "SubdividedWaterPlane" };
+            int vxCount = (segX + 1) * (segZ + 1);
+            var verts = new Vector3[vxCount];
+            var uvs = new Vector2[vxCount];
+            var normals = new Vector3[vxCount];
+
+            int idx = 0;
+            for (int z = 0; z <= segZ; z++)
+            {
+                float tz = z / (float)segZ;
+                for (int x = 0; x <= segX; x++)
+                {
+                    float tx = x / (float)segX;
+                    verts[idx] = new Vector3(tx - 0.5f, 0f, tz - 0.5f);
+                    uvs[idx] = new Vector2(tx, tz);
+                    normals[idx] = Vector3.up;
+                    idx++;
+                }
+            }
+
+            var tris = new int[segX * segZ * 6];
+            int t = 0;
+            for (int z = 0; z < segZ; z++)
+            {
+                for (int x = 0; x < segX; x++)
+                {
+                    int bl = z * (segX + 1) + x;
+                    int br = bl + 1;
+                    int tl = bl + (segX + 1);
+                    int tr = tl + 1;
+
+                    tris[t++] = bl; tris[t++] = tl; tris[t++] = tr;
+                    tris[t++] = bl; tris[t++] = tr; tris[t++] = br;
+                }
+            }
+
+            mesh.vertices = verts;
+            mesh.uv = uvs;
+            mesh.normals = normals;
+            mesh.triangles = tris;
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         private void EnsureRuntimeGrassNearTrees()
