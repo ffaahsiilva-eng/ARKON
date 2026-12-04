@@ -1269,33 +1269,37 @@ namespace Survival2D.Core
                 meshColliders.Add(mc);
             }
 
-            // Sample the interior walkable floor height so even the lowest floor dip sits above BackdropBase (y = 0)
+            // Sample a 7x7 grid across the entire MapaBosque footprint so even the lowest courtyard sits above BackdropBase (y = 0)
             float lowestInteriorY = float.MaxValue;
-            Vector3[] sampleOffsets =
+            for (int gz = -3; gz <= 3; gz++)
             {
-                new Vector3(0f, 0f, 0f),
-                new Vector3(0f, 0f, scaledZ * 0.16f),
-                new Vector3(0f, 0f, -scaledZ * 0.16f),
-                new Vector3(scaledX * 0.12f, 0f, 0f),
-                new Vector3(-scaledX * 0.12f, 0f, 0f),
-                new Vector3(scaledX * 0.14f, 0f, scaledZ * 0.14f),
-                new Vector3(-scaledX * 0.14f, 0f, scaledZ * 0.14f),
-            };
-            for (int s = 0; s < sampleOffsets.Length; s++)
-            {
-                Ray ray = new Ray(root.transform.position + sampleOffsets[s] + Vector3.up * 25f, Vector3.down);
-                for (int c = 0; c < meshColliders.Count; c++)
+                for (int gx = -3; gx <= 3; gx++)
                 {
-                    if (meshColliders[c].Raycast(ray, out RaycastHit hit, 50f))
+                    Vector3 sampleOffset = new Vector3(gx * (scaledX * 0.13f), 0f, gz * (scaledZ * 0.13f));
+                    Ray ray = new Ray(root.transform.position + sampleOffset + Vector3.up * 25f, Vector3.down);
+                    float topHitAtCell = float.MinValue;
+                    bool hitAny = false;
+                    for (int c = 0; c < meshColliders.Count; c++)
                     {
-                        if (hit.point.y < lowestInteriorY) lowestInteriorY = hit.point.y;
+                        if (meshColliders[c].Raycast(ray, out RaycastHit hit, 50f))
+                        {
+                            if (!hitAny || hit.point.y > topHitAtCell)
+                            {
+                                topHitAtCell = hit.point.y;
+                                hitAny = true;
+                            }
+                        }
+                    }
+                    if (hitAny && topHitAtCell < lowestInteriorY)
+                    {
+                        lowestInteriorY = topHitAtCell;
                     }
                 }
             }
             if (lowestInteriorY < float.MaxValue)
             {
                 Vector3 lp = bosqueInst.transform.localPosition;
-                lp.y += (0.14f - lowestInteriorY);
+                lp.y += (0.12f - lowestInteriorY);
                 bosqueInst.transform.localPosition = lp;
             }
 
