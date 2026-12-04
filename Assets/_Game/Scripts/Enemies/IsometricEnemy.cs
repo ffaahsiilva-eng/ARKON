@@ -416,7 +416,9 @@ namespace Survival2D.Enemies
 
         private void PickNextPatrolPoint(Vector3? avoidPos = null)
         {
-            float half = SafeZone.MapPatrolHalfBounds;
+            bool customDim = IsometricSpawner.Instance != null && IsometricSpawner.Instance.IsInCustomDimension;
+            Vector3 patrolOrigin = customDim ? IsometricSpawner.Instance.DimensionCenter : Vector3.zero;
+            float half = customDim ? IsometricSpawner.Instance.DimensionHalfExtent : SafeZone.MapPatrolHalfBounds;
             Vector3 awayFromObstacle = Vector3.zero;
             if (avoidPos.HasValue)
             {
@@ -426,11 +428,12 @@ namespace Survival2D.Enemies
 
             for (int attempt = 0; attempt < 22; attempt++)
             {
-                Vector3 candidate = new Vector3(
+                Vector3 candidate = patrolOrigin + new Vector3(
                     Random.Range(-half, half),
-                    transform.position.y,
+                    0f,
                     Random.Range(-half, half)
                 );
+                candidate.y = transform.position.y;
 
                 if (SafeZone.IsInsideCityWalls(candidate, 1.2f)) continue;
                 if (SafeZone.SegmentIntersectsCityWalls(transform.position, candidate, 0.9f)) continue;

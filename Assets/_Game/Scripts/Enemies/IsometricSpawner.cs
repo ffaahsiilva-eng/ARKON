@@ -30,6 +30,11 @@ namespace Survival2D.Enemies
         [SerializeField] private float groupSpreadRadius = 5.5f;
         [SerializeField] private float minMonsterSpacingInGroup = 2.0f;
 
+        public static IsometricSpawner Instance { get; private set; }
+        public bool IsInCustomDimension { get; private set; }
+        public Vector3 DimensionCenter { get; private set; }
+        public float DimensionHalfExtent { get; private set; } = 20f;
+
         private Transform player;
         private float timer = 1.5f;
         private float relocateTimer = 1.5f;
@@ -56,6 +61,11 @@ namespace Survival2D.Enemies
             new Vector3(  0f, 0f,  24f), // North Moat Gate
             new Vector3(  0f, 0f, -24f), // South Moat Gate
         };
+
+        private void Awake()
+        {
+            Instance = this;
+        }
 
         private void OnEnable()
         {
@@ -265,13 +275,48 @@ namespace Survival2D.Enemies
             return false;
         }
 
+        public void SetDimensionMode(bool inDimension, Vector3 center, float halfExtent)
+        {
+            IsInCustomDimension = inDimension;
+            DimensionCenter = center;
+            DimensionHalfExtent = halfExtent;
+            pendingRespawns = 0;
+
+            for (int i = activeEnemies.Count - 1; i >= 0; i--)
+            {
+                if (activeEnemies[i] != null) Destroy(activeEnemies[i]);
+            }
+            activeEnemies.Clear();
+
+            if (!inDimension)
+            {
+                SpawnAllCityNpcsAtStart();
+            }
+            else
+            {
+                int count = 20;
+                for (int i = 0; i < count; i++)
+                {
+                    TrySpawnOneOuterEnemy();
+                }
+            }
+        }
+
         private bool TrySpawnOneOuterEnemy()
         {
             if (enemyPrefabs == null || enemyPrefabs.Length == 0) return false;
             activeEnemies.RemoveAll(e => e == null);
 
-            Vector3 center = SampleRandomPointOutsideGates(outerSpawnMinEdge, outerSpawnMaxEdge);
-            if (!TryFindValidOuterClusterPosition(center, out Vector3 pos)) return false;
+            Vector3 pos;
+            if (IsInCustomDimension)
+            {
+                if (!TryFindValidDimensionSpawnPosition(out pos)) return false;
+            }
+            else
+            {
+                Vector3 center = SampleRandomPointOutsideGates(outerSpawnMinEdge, outerSpawnMaxEdge);
+                if (!TryFindValidOuterClusterPosition(center, out pos)) return false;
+            }
 
             GameObject prefab = enemyPrefabs[Random.Range(0, enemyPrefabs.Length)];
             if (prefab == null) return false;
@@ -280,6 +325,35 @@ namespace Survival2D.Enemies
             var e = Instantiate(prefab, pos, rot);
             activeEnemies.Add(e);
             return true;
+        }
+
+        private bool TryFindValidDimensionSpawnPosition(out Vector3 validPos)
+        {
+            Vector3 playerPos = player != null ? player.position : DimensionCenter;
+            for (int attempt = 0; attempt < 28; attempt++)
+            {
+                float rx = Random.Range(-DimensionHalfExtent, DimensionHalfExtent);
+                float rz = Random.Range(-DimensionHalfExtent, DimensionHalfExtent);
+                Vector3 candidate = DimensionCenter + new Vector3(rx, 0.08f, rz);
+
+                Vector3 dp = candidate - playerPos;
+                dp.y = 0f;
+                if (dp.sqrMagnitude < 49f) continue;
+
+                if (Physics.Raycast(new Vector3(candidate.x, 12f, candidate.z), Vector3.down, out RaycastHit hit, 25f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    if (hit.point.y > 1.35f) continue;
+                    candidate.y = hit.point.y + 0.08f;
+                }
+
+                if (IsPositionClearOfObstacles(candidate))
+                {
+                    validPos = candidate;
+                    return true;
+                }
+            }
+            validPos = Vector3.zero;
+            return false;
         }
 
         private void FindPlayer()
