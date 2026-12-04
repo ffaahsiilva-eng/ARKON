@@ -80,6 +80,12 @@ namespace Survival2D.Player
         private bool isInWater;
         private bool isOnBridge;
         private float currentBridgeY;
+        // Altura da superfície da água do fosso (as faixas de água ficam em y = 0.038).
+        private const float MoatWaterSurfaceY = 0.038f;
+        // A cintura fica a ~52% da altura total do personagem, medida a partir dos pés.
+        private const float WaistHeightFraction = 0.52f;
+        // Altura da cintura acima dos pés; calculada a partir do CapsuleCollider.
+        private float heroWaistHeight = 1.3f;
         private Collider playerCollider;
         private int ignoredBridgeCount;
 
@@ -281,8 +287,16 @@ namespace Survival2D.Player
             currentBridgeY = bridgeY;
             isInWater = !isOnBridge && SafeZone.IsInMoatWater(transform.position);
 
+            // Cintura na linha da água: afunda o visual até a cintura (heroWaistHeight
+            // acima dos pés) ficar na superfície do fosso. Usa a altura atual do
+            // personagem, então funciona tanto no fundo do fosso quanto na borda.
+            // Da cintura para baixo o corpo fica dentro da água, sem aparecer.
+            if (playerCollider is CapsuleCollider cap && cap.height > 0.1f)
+            {
+                heroWaistHeight = cap.height * WaistHeightFraction;
+            }
             float targetOffset = isInWater
-                ? -0.75f + Mathf.Sin(Time.time * 4.2f) * 0.03f
+                ? (MoatWaterSurfaceY - transform.position.y - heroWaistHeight) + Mathf.Sin(Time.time * 4.2f) * 0.03f
                 : 0f;
             currentWaterOffsetY = Mathf.MoveTowards(currentWaterOffsetY, targetOffset, Time.deltaTime * 5.2f);
 

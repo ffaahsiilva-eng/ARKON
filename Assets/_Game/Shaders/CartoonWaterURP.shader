@@ -2,7 +2,7 @@ Shader "Survival2D/CartoonWaterURP"
 {
     Properties
     {
-        _ShallowColor ("Shallow Water Color", Color) = (0.08, 0.56, 0.66, 0.72)
+        _ShallowColor ("Shallow Water Color", Color) = (0.08, 0.56, 0.66, 0.94)
         _DeepColor ("Deep Water Color", Color) = (0.02, 0.16, 0.32, 0.94)
         _FoamColor ("Shore Foam Color", Color) = (0.92, 0.97, 1.0, 0.85)
         _SpecularColor ("Sun Specular Color", Color) = (1.0, 0.96, 0.88, 1.0)
@@ -173,9 +173,11 @@ Shader "Survival2D/CartoonWaterURP"
                 float depthFactor = 1.0 - exp(-waterDepth / max(0.1, _DepthFade));
                 half3 waterTint = lerp(_ShallowColor.rgb, _DeepColor.rgb, saturate(depthFactor));
 
-                // Sample refracted underwater scene color and apply Beer-Lambert absorption
+                // Sample refracted underwater scene color and apply Beer-Lambert absorption.
+                // A cor da água domina mesmo em pouca profundidade (0.70): o corpo
+                // submerso (da cintura para baixo) não aparece através da superfície.
                 half3 sceneColor = SampleSceneColor(refractedUV);
-                half3 underwater = lerp(sceneColor * _ShallowColor.rgb * 1.15, waterTint, saturate(depthFactor * 0.85 + 0.18));
+                half3 underwater = lerp(sceneColor * _ShallowColor.rgb * 1.15, waterTint, saturate(depthFactor * 0.85 + 0.70));
 
                 // Physical Schlick Fresnel & URP environment skybox reflection
                 half NdotV = saturate(dot(normalWS, viewDirWS));

@@ -51,6 +51,15 @@ namespace Survival2D.Enemies
         private bool hasVisualBaseLocalPos;
         private Transform[] trackedBodyBones;
 
+        // Submersão na água do fosso (igual ao jogador): afunda o visual até a
+        // cintura ficar na linha da água; da cintura para baixo o corpo some na água.
+        private Transform waterVisualTarget;
+        private float waterVisualBaseLocalY;
+        private float currentWaterOffsetY;
+        private float enemyWaistHeight = 1.0f;
+        private const float MoatWaterSurfaceY = 0.038f;
+        private const float WaistHeightFraction = 0.52f;
+
         private float nextAttackTime;
         private float flashTimer;
         private float knockbackTimer;
@@ -199,6 +208,8 @@ namespace Survival2D.Enemies
             {
                 RefreshVisualRefs();
             }
+
+            UpdateWaterSubmersion();
 
             if (enemyAnimator != null && rb != null)
             {
@@ -665,10 +676,52 @@ namespace Survival2D.Enemies
             Destroy(gameObject);
         }
 
+        private void UpdateWaterSubmersion()
+        {
+            Transform visual = enemyAnimator != null
+                ? enemyAnimator.transform
+                : (proceduralAnim != null ? proceduralAnim.transform : null);
+            if (visual == null || visual == transform) return;
+
+            if (waterVisualTarget != visual)
+            {
+                waterVisualTarget = visual;
+                waterVisualBaseLocalY = visual.localPosition.y;
+            }
+
+            CapsuleCollider cap = GetComponent<CapsuleCollider>();
+            if (cap != null && cap.height > 0.1f)
+            {
+                enemyWaistHeight = cap.height * WaistHeightFraction;
+            }
+
+            bool onBridge = SafeZone.TrySampleBridgeHeight(transform.position, out float bridgeY);
+            bool inWater = !onBridge && SafeZone.IsInMoatWater(transform.position);
+
+            // Cintura na linha da água: afunda o visual até a cintura ficar na
+            // superfície do fosso. Usa a altura atual do monstro, então cada
+            // tamanho de monstro afunda o tanto certo.
+            float targetOffset = inWater
+                ? (MoatWaterSurfaceY - transform.position.y - enemyWaistHeight) + Mathf.Sin(Time.time * 4.2f) * 0.03f
+                : 0f;
+            currentWaterOffsetY = Mathf.MoveTowards(currentWaterOffsetY, targetOffset, Time.deltaTime * 5.2f);
+        }
+
         private void LateUpdate()
         {
+            // Afundado na água: o visual (Animator ou animador procedural) desce até
+            // a cintura ficar na linha da água. O LateUpdate roda depois do Update,
+            // então é a posição afundada que aparece na tela.
+            bool sunkInWater = currentWaterOffsetY < -0.01f;
+
             if (enemyAnimator == null || enemyAnimator.transform == transform)
             {
+                if (sunkInWater && proceduralAnim != null && waterVisualTarget != null && waterVisualTarget != transform)
+                {
+                    Vector3 lp = waterVisualTarget.localPosition;
+                    lp.y = waterVisualBaseLocalY + currentWaterOffsetY;
+                    waterVisualTarget.localPosition = lp;
+                }
                 return;
             }
 
@@ -676,6 +729,17 @@ namespace Survival2D.Enemies
             {
                 enemyAnimator.transform.localPosition = enemyVisualBaseLocalPos;
             }
+
+            if (sunkInWater)
+            {
+                Vector3 sunk = enemyAnimator.transform.localPosition;
+                sunk.y += currentWaterOffsetY;
+                enemyAnimator.transform.localPosition = sunk;
+            }
+
+            // Enquanto afundado, não levanta o visual: os pés ficam debaixo d'água
+            // de propósito. Fora da água, o comportamento antigo continua igual.
+            if (sunkInWater) return;
 
             float minY = float.MaxValue;
             if (trackedBodyBones != null && trackedBodyBones.Length > 0)
