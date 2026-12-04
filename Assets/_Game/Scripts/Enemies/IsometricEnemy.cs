@@ -57,6 +57,7 @@ namespace Survival2D.Enemies
         private float waterVisualBaseLocalY;
         private float currentWaterOffsetY;
         private float enemyWaistHeight = 1.0f;
+        private CapsuleCollider enemyCapsule;
         private const float MoatWaterSurfaceY = 0.038f;
         private const float WaistHeightFraction = 0.52f;
 
@@ -116,6 +117,7 @@ namespace Survival2D.Enemies
             contactDamage = Mathf.Min(contactDamage, 2);
             rb = GetComponent<Rigidbody>();
             rb.useGravity = true;
+            enemyCapsule = GetComponent<CapsuleCollider>();
             rb.constraints = RigidbodyConstraints.FreezeRotation;
             rb.interpolation = RigidbodyInterpolation.Interpolate;
             health = GetComponent<Health>();
@@ -692,14 +694,23 @@ namespace Survival2D.Enemies
                 waterVisualBaseLocalY = visual.localPosition.y;
             }
 
-            CapsuleCollider cap = GetComponent<CapsuleCollider>();
-            if (cap != null && cap.height > 0.1f)
+            if (enemyCapsule != null && enemyCapsule.height > 0.1f)
             {
-                enemyWaistHeight = cap.height * WaistHeightFraction;
+                enemyWaistHeight = enemyCapsule.height * WaistHeightFraction;
             }
 
-            bool onBridge = SafeZone.TrySampleBridgeHeight(transform.position, out float bridgeY);
-            bool inWater = !onBridge && SafeZone.IsInMoatWater(transform.position);
+            // O teste barato primeiro: o raycast da ponte testa TODOS os colliders
+            // das pontes (MeshColliders) e, com dezenas de monstros fazendo isso
+            // todo frame, trava o jogo. Só faz o raycast se o monstro estiver
+            // na área do fosso — fora dela ele não está na água nem na ponte.
+            // O resultado é o mesmo de antes, só muito mais rápido.
+            bool inMoatRing = SafeZone.IsInMoatWater(transform.position);
+            bool onBridge = false;
+            if (inMoatRing)
+            {
+                onBridge = SafeZone.TrySampleBridgeHeight(transform.position, out float bridgeY);
+            }
+            bool inWater = inMoatRing && !onBridge;
 
             // Cintura na linha da água: afunda o visual até a cintura ficar na
             // superfície do fosso. Usa a altura atual do monstro, então cada
