@@ -584,9 +584,9 @@ namespace Survival2D.Player
             {
                 rb.useGravity = false;
                 float baseGroundY = isOnBridge ? currentBridgeY : 0f;
-                float targetHoverY = baseGroundY + 0.42f + Mathf.Sin(Time.time * 2.4f) * 0.06f;
+                float targetHoverY = baseGroundY + 0.36f + HeroWingFlapAnimator.CurrentFlapEased * 0.22f;
                 Vector3 p = rb.position;
-                p.y = Mathf.MoveTowards(p.y, targetHoverY, Time.fixedDeltaTime * 10f);
+                p.y = Mathf.MoveTowards(p.y, targetHoverY, Time.fixedDeltaTime * 12f);
                 rb.position = p;
                 rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
             }
@@ -651,9 +651,9 @@ namespace Survival2D.Player
             {
                 rb.useGravity = false;
                 float baseGroundY = isOnBridge ? currentBridgeY : 0f;
-                float targetHoverY = baseGroundY + 0.42f + Mathf.Sin(Time.time * 2.4f) * 0.06f;
+                float targetHoverY = baseGroundY + 0.36f + HeroWingFlapAnimator.CurrentFlapEased * 0.22f;
                 Vector3 p = rb.position;
-                p.y = Mathf.MoveTowards(p.y, targetHoverY, Time.fixedDeltaTime * 10f);
+                p.y = Mathf.MoveTowards(p.y, targetHoverY, Time.fixedDeltaTime * 12f);
                 rb.position = p;
                 rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
             }

@@ -9,11 +9,13 @@ namespace Survival2D.Player
     /// </summary>
     public class HeroWingFlapAnimator : MonoBehaviour
     {
+        public static float CurrentFlapEased { get; private set; }
+
         private readonly List<Transform> leftPivots = new List<Transform>();
         private readonly List<Transform> rightPivots = new List<Transform>();
-        private float closedAngle = -24f;
-        private float openAngle = 14f;
-        private float flapSpeed = 1.85f;
+        private float closedAngle = -36f;
+        private float openAngle = 26f;
+        private float flapSpeed = 2.15f;
         private Vector3 baseLocalPos;
         private Vector3 baseLocalScale;
         private bool initialized;
@@ -137,22 +139,24 @@ namespace Survival2D.Player
 
             float wave = 0.5f + 0.5f * Mathf.Sin(Time.time * flapSpeed);
             float eased = Mathf.SmoothStep(0f, 1f, wave);
-            float angle = Mathf.Lerp(closedAngle, openAngle, eased);
+            CurrentFlapEased = eased;
+            float yawAngle = Mathf.Lerp(closedAngle, openAngle, eased);
+            float liftAngle = Mathf.Lerp(-8f, 18f, eased);
 
             if (leftPivots.Count > 0 || rightPivots.Count > 0)
             {
                 for (int i = 0; i < leftPivots.Count; i++)
                 {
-                    if (leftPivots[i] != null) leftPivots[i].localRotation = Quaternion.Euler(0f, -angle, 0f);
+                    if (leftPivots[i] != null) leftPivots[i].localRotation = Quaternion.Euler(-liftAngle, -yawAngle, 0f);
                 }
                 for (int i = 0; i < rightPivots.Count; i++)
                 {
-                    if (rightPivots[i] != null) rightPivots[i].localRotation = Quaternion.Euler(0f, angle, 0f);
+                    if (rightPivots[i] != null) rightPivots[i].localRotation = Quaternion.Euler(liftAngle, yawAngle, 0f);
                 }
             }
             else
             {
-                float spread = Mathf.Lerp(0.84f, 1.08f, eased);
+                float spread = Mathf.Lerp(0.80f, 1.20f, eased);
                 transform.localScale = new Vector3(baseLocalScale.x * spread, baseLocalScale.y, baseLocalScale.z);
             }
 
