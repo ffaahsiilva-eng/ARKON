@@ -49,10 +49,10 @@ namespace Survival2D.UI
             CreateSlotOverlay(barRoot, "Slot1_Heal", new Vector2(0.292f, 0.480f), barHeight * 0.125f, out healCdOverlay, out healCdText, out _, out _, UseQuickHeal);
 
             // Slot Q (Red HP Potion - 10% Max HP)
-            CreateSlotOverlay(barRoot, "SlotQ_HpPotion", new Vector2(0.578f, 0.480f), barHeight * 0.125f, out qCdOverlay, out qCdText, out qPotionIcon, out qQtyText, UseHpPotionQ);
+            CreateSlotOverlay(barRoot, "SlotQ_HpPotion", new Vector2(0.564f, 0.4545f), barHeight * 0.082f, out qCdOverlay, out qCdText, out qPotionIcon, out qQtyText, UseHpPotionQ);
 
             // Slot E (Blue Resistance Potion - 10% Max Stamina)
-            CreateSlotOverlay(barRoot, "SlotE_ResPotion", new Vector2(0.621f, 0.480f), barHeight * 0.125f, out eCdOverlay, out eCdText, out ePotionIcon, out eQtyText, UseResistancePotionE);
+            CreateSlotOverlay(barRoot, "SlotE_ResPotion", new Vector2(0.600f, 0.4545f), barHeight * 0.082f, out eCdOverlay, out eCdText, out ePotionIcon, out eQtyText, UseResistancePotionE);
         }
 
         private void Update()
@@ -75,7 +75,11 @@ namespace Survival2D.UI
 
         private void RefreshPotionSlotVisuals()
         {
-            if (previewStudio == null) previewStudio = FindAnyObjectByType<HeroPreviewStudio>();
+            if (previewStudio == null)
+            {
+                InventoryUIController.Instance?.EnsureStudio();
+                previewStudio = FindAnyObjectByType<HeroPreviewStudio>();
+            }
             var inv = InventoryManager.Instance;
             int hpCount = inv != null ? inv.GetItemCount("potion_health_small") : 0;
             int resCount = inv != null ? inv.GetItemCount("elixir_strength") : 0;
@@ -84,26 +88,28 @@ namespace Survival2D.UI
             {
                 if (previewStudio != null && previewStudio.HealthPotionTexture != null)
                     qPotionIcon.texture = previewStudio.HealthPotionTexture;
-                qPotionIcon.enabled = qPotionIcon.texture != null;
-                qPotionIcon.color = hpCount > 0 ? Color.white : new Color(1f, 1f, 1f, 0.30f);
+                qPotionIcon.enabled = hpCount > 0 && qPotionIcon.texture != null;
+                qPotionIcon.color = Color.white;
             }
             if (qQtyText != null)
             {
-                qQtyText.text = hpCount > 0 ? hpCount.ToString() : "0";
-                qQtyText.color = hpCount > 0 ? Color.white : new Color(1f, 0.45f, 0.45f, 0.85f);
+                qQtyText.enabled = hpCount > 0;
+                qQtyText.text = hpCount > 0 ? hpCount.ToString() : "";
+                qQtyText.color = Color.white;
             }
 
             if (ePotionIcon != null)
             {
                 if (previewStudio != null && previewStudio.ElixirTexture != null)
                     ePotionIcon.texture = previewStudio.ElixirTexture;
-                ePotionIcon.enabled = ePotionIcon.texture != null;
-                ePotionIcon.color = resCount > 0 ? Color.white : new Color(1f, 1f, 1f, 0.30f);
+                ePotionIcon.enabled = resCount > 0 && ePotionIcon.texture != null;
+                ePotionIcon.color = Color.white;
             }
             if (eQtyText != null)
             {
-                eQtyText.text = resCount > 0 ? resCount.ToString() : "0";
-                eQtyText.color = resCount > 0 ? Color.white : new Color(1f, 0.45f, 0.45f, 0.85f);
+                eQtyText.enabled = resCount > 0;
+                eQtyText.text = resCount > 0 ? resCount.ToString() : "";
+                eQtyText.color = Color.white;
             }
         }
 

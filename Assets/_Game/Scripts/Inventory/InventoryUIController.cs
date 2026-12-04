@@ -118,7 +118,7 @@ namespace Survival2D.Inventory
             es.AddComponent<InputSystemUIInputModule>();
         }
 
-        private void EnsureStudio()
+        public void EnsureStudio()
         {
             if (studio == null)
             {
