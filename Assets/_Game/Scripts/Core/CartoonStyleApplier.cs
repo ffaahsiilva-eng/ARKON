@@ -789,6 +789,39 @@ namespace Survival2D.Core
             StylizeHierarchy(gate, colorTint: new Color(1.16f, 1.10f, 1.06f, 1f), saturation: 1.58f, outlineWidth: 0.022f, rampSmooth: 0.022f);
         }
 
+        private void SpawnPerimeterBridgeAtCenter(Transform parent, string wallName, Bounds wb, bool worldAlongX, float groundY)
+        {
+            string bridgeName = wallName + "_Ponte";
+            if (parent != null && parent.Find(bridgeName) != null) return;
+
+            GameObject bridgePrefab = Resources.Load<GameObject>("Models/Ponte");
+            if (bridgePrefab == null) return;
+
+            Bounds pb = MeasureBounds(bridgePrefab);
+            float modelLen = Mathf.Max(0.2f, Mathf.Max(pb.size.x, pb.size.z));
+            float modelWidth = Mathf.Max(0.2f, Mathf.Min(pb.size.x, pb.size.z));
+            float scale = 7.6f / modelLen;
+            if (modelWidth * scale > 5.6f)
+            {
+                scale = 5.6f / modelWidth;
+            }
+
+            var bridge = Instantiate(bridgePrefab, parent, false);
+            bridge.name = bridgeName;
+
+            // Bridge length should run perpendicular to the wall (along Z when wall is along X, along X when wall is along Z)
+            bool modelAlongZ = pb.size.z >= pb.size.x;
+            bool rotate90 = worldAlongX ? !modelAlongZ : modelAlongZ;
+            bridge.transform.localScale = Vector3.one * scale;
+            bridge.transform.rotation = rotate90 ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
+
+            Vector3 centerOff = bridge.transform.rotation * new Vector3(-pb.center.x * scale, 0f, -pb.center.z * scale);
+            bridge.transform.position = new Vector3(wb.center.x + centerOff.x, groundY - pb.min.y * scale + 0.02f, wb.center.z + centerOff.z);
+
+            foreach (var col in bridge.GetComponentsInChildren<Collider>(true)) Destroy(col);
+            StylizeHierarchy(bridge, colorTint: new Color(1.12f, 1.08f, 1.04f, 1f), saturation: 1.45f, outlineWidth: 0.020f, rampSmooth: 0.022f);
+        }
+
         private void ReplaceWallsWithMuroBaixo()
         {
             GameObject wallPrefab = Resources.Load<GameObject>("Models/MuroBaixo");
@@ -854,6 +887,7 @@ namespace Survival2D.Core
                 {
                     SplitWallColliderForGate(wall, worldAlongX, worldLen, gateHalfGap);
                     SpawnPerimeterGateAtCenter(wall.parent, wall.name, wb, worldAlongX, wallBottomY);
+                    SpawnPerimeterBridgeAtCenter(wall.parent, wall.name, wb, worldAlongX, wallBottomY);
                 }
 
                 for (int s = 0; s < segments; s++)
