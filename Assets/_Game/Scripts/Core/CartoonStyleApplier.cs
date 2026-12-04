@@ -1429,11 +1429,13 @@ namespace Survival2D.Core
             float baseWidth = Mathf.Max(0.1f, Mathf.Max(b.size.x, b.size.z));
 
             Material[] sharedGrassMats = null;
+            Material[] sharedOuterGrassMats = null;
             Mesh[] sharedGrassMeshes = null;
             int idx = 0;
 
             void SpawnGrassTile(float px, float pz, float tileWidth, float baseY)
             {
+                bool isOuter = Mathf.Abs(px) >= 29.0f || Mathf.Abs(pz) >= 29.0f;
                 float s = tileWidth / baseWidth;
                 GameObject inst = Instantiate(grassPrefab, grassRoot.transform);
                 inst.name = $"CartoonGrass_{idx++}";
@@ -1473,6 +1475,7 @@ namespace Survival2D.Core
                     if (firstRend != null)
                     {
                         sharedGrassMats = firstRend.sharedMaterials;
+                        sharedOuterGrassMats = new Material[sharedGrassMats.Length];
                         for (int m = 0; m < sharedGrassMats.Length; m++)
                         {
                             Material gm = sharedGrassMats[m];
@@ -1484,14 +1487,30 @@ namespace Survival2D.Core
                             if (gm.HasProperty(SpecStrengthId)) gm.SetFloat(SpecStrengthId, 0.10f);
                             if (gm.HasProperty("_WindStrength")) gm.SetFloat("_WindStrength", 0.085f);
                             if (gm.HasProperty("_WindSpeed")) gm.SetFloat("_WindSpeed", 2.1f);
+
+                            // Lighter pastel-bright grass variant for all grass outside the gates
+                            var ogm = new Material(gm);
+                            ogm.name = gm.name + "_OuterLight";
+                            ogm.enableInstancing = true;
+                            if (ogm.HasProperty(BaseColorId))
+                            {
+                                Color c = ogm.GetColor(BaseColorId);
+                                ogm.SetColor(BaseColorId, new Color(Mathf.Min(4.0f, c.r * 1.25f), Mathf.Min(4.0f, c.g * 1.48f), Mathf.Min(4.0f, c.b * 1.75f), 1f));
+                            }
+                            if (ogm.HasProperty(SaturationId)) ogm.SetFloat(SaturationId, 0.90f);
+                            if (ogm.HasProperty(ColorLiftId)) ogm.SetFloat(ColorLiftId, 0.30f);
+                            if (ogm.HasProperty(ShadowColorId)) ogm.SetColor(ShadowColorId, new Color(0.84f, 0.82f, 0.58f, 1f));
+                            if (ogm.HasProperty(RampThresholdId)) ogm.SetFloat(RampThresholdId, 0.24f);
+                            sharedOuterGrassMats[m] = ogm;
                         }
                     }
                 }
 
+                Material[] targetMats = isOuter && sharedOuterGrassMats != null ? sharedOuterGrassMats : sharedGrassMats;
                 foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
                 {
                     if (r == null) continue;
-                    if (sharedGrassMats != null) r.sharedMaterials = sharedGrassMats;
+                    if (targetMats != null) r.sharedMaterials = targetMats;
                     r.shadowCastingMode = ShadowCastingMode.Off;
                     r.receiveShadows = true;
                 }
