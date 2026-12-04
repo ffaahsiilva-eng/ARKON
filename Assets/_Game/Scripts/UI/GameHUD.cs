@@ -32,6 +32,11 @@ namespace Survival2D.UI
         private Text hpOrbText;
         private Image staminaOrbFill;
         private Text staminaOrbText;
+        private RectTransform xpFillRt;
+        private Text xpBarText;
+        private float xpDisplayedRatio;
+        private int lastXpShown = -1;
+        private int lastLevelShown = -1;
         private long lastDisplayedBetaCoin = -1L;
         private bool subscribedCurrency;
 
@@ -78,6 +83,7 @@ namespace Survival2D.UI
             {
                 UpdateBetaCoinDisplay();
             }
+            UpdateXpBar();
 
             if (isoPlayer != null)
             {
@@ -273,6 +279,86 @@ namespace Survival2D.UI
             );
 
             barGo.AddComponent<DragonBarController>().Initialize(barGo.transform, targetHeight);
+            BuildThinXpBar(hudRoot, targetWidth);
+        }
+
+        private void BuildThinXpBar(Transform hudRoot, float barWidth)
+        {
+            var xpGo = new GameObject("ArkonBottomXpBar");
+            xpGo.transform.SetParent(hudRoot, false);
+
+            var rt = xpGo.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0f);
+            rt.anchorMax = new Vector2(0.5f, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = new Vector2(0f, 3f);
+            rt.sizeDelta = new Vector2(barWidth * 0.96f, 15f);
+
+            var bg = xpGo.AddComponent<Image>();
+            bg.color = new Color(0.05f, 0.04f, 0.06f, 0.92f);
+            bg.raycastTarget = false;
+
+            var outl = xpGo.AddComponent<Outline>();
+            outl.effectColor = new Color(0.82f, 0.64f, 0.22f, 0.85f);
+            outl.effectDistance = new Vector2(1f, -1f);
+
+            var fillGo = new GameObject("XpFill");
+            fillGo.transform.SetParent(xpGo.transform, false);
+            xpFillRt = fillGo.AddComponent<RectTransform>();
+            xpFillRt.anchorMin = Vector2.zero;
+            xpFillRt.anchorMax = new Vector2(0f, 1f);
+            xpFillRt.offsetMin = new Vector2(1f, 1f);
+            xpFillRt.offsetMax = new Vector2(-1f, -1f);
+
+            var fillImg = fillGo.AddComponent<Image>();
+            fillImg.color = new Color(0.95f, 0.74f, 0.14f, 1f);
+            fillImg.raycastTarget = false;
+
+            var txtGo = new GameObject("XpText");
+            txtGo.transform.SetParent(xpGo.transform, false);
+            var txtRt = txtGo.AddComponent<RectTransform>();
+            txtRt.anchorMin = Vector2.zero;
+            txtRt.anchorMax = Vector2.one;
+            txtRt.offsetMin = Vector2.zero;
+            txtRt.offsetMax = Vector2.zero;
+
+            xpBarText = txtGo.AddComponent<Text>();
+            xpBarText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            xpBarText.fontSize = 11;
+            xpBarText.fontStyle = FontStyle.Bold;
+            xpBarText.alignment = TextAnchor.MiddleCenter;
+            xpBarText.color = Color.white;
+            xpBarText.raycastTarget = false;
+
+            var tOut = txtGo.AddComponent<Outline>();
+            tOut.effectColor = Color.black;
+            tOut.effectDistance = new Vector2(1f, -1f);
+
+            UpdateXpBar(true);
+        }
+
+        private void UpdateXpBar(bool instant = false)
+        {
+            if (xpFillRt == null || xpBarText == null) return;
+            var stats = CharacterStats.Instance;
+            int lvl = stats != null ? Mathf.Max(1, stats.Level) : 1;
+            int cur = stats != null ? Mathf.Max(0, stats.currentXP) : 0;
+            int req = stats != null ? Mathf.Max(1, stats.xpToNextLevel) : 300;
+            float targetRatio = Mathf.Clamp01((float)cur / req);
+
+            if (instant) xpDisplayedRatio = targetRatio;
+            else xpDisplayedRatio = Mathf.MoveTowards(xpDisplayedRatio, targetRatio, Time.unscaledDeltaTime * 1.8f);
+
+            xpFillRt.anchorMax = new Vector2(xpDisplayedRatio, 1f);
+
+            if (instant || cur != lastXpShown || lvl != lastLevelShown)
+            {
+                lastXpShown = cur;
+                lastLevelShown = lvl;
+                int remaining = Mathf.Max(0, req - cur);
+                int pct = Mathf.RoundToInt(targetRatio * 100f);
+                xpBarText.text = $"Nv. {lvl}  •  EXP: {cur:N0} / {req:N0} ({pct}%)  •  Faltam {remaining:N0} EXP para Nv. {lvl + 1}";
+            }
         }
 
         private static void CreateOrbOverlay(

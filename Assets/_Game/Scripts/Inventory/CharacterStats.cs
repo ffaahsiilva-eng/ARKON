@@ -123,6 +123,10 @@ namespace Survival2D.Inventory
                 OnLevelUp?.Invoke(Level);
                 LevelUpBrushTornado.SpawnOnPlayer(Level);
             }
+            else
+            {
+                OnStatsUpdated?.Invoke();
+            }
         }
 
         public string GetHeroName() => ArkonCharacterSelectScreen.SelectedCharacterName;
