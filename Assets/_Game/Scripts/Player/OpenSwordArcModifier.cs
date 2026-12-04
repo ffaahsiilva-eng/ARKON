@@ -22,6 +22,7 @@ namespace Survival2D.Player
 
         private Animator anim;
         private Transform playerRoot;
+        private IsometricPlayerController playerController;
         private Transform spine;
         private Transform chest;
         private Transform rightUpperArm;
@@ -54,6 +55,7 @@ namespace Survival2D.Player
         public void CacheBones()
         {
             playerRoot = transform.parent != null ? transform.parent : transform;
+            if (playerController == null && playerRoot != null) playerController = playerRoot.GetComponent<IsometricPlayerController>();
             if (playerRoot != transform && !hasVisualBaseLocalPos)
             {
                 visualBaseLocalPos = transform.localPosition;
@@ -296,6 +298,23 @@ namespace Survival2D.Player
         private void KeepFeetAboveFloor()
         {
             if (transform == playerRoot || (leftFoot == null && rightFoot == null)) return;
+
+            // Na água o visual afunda de propósito (cintura na linha da água):
+            // mantém o afundamento em vez de voltar à posição base e levantar os pés,
+            // senão o afundamento seria desfeito todo frame no LateUpdate.
+            if (playerController == null && playerRoot != null) playerController = playerRoot.GetComponent<IsometricPlayerController>();
+            float waterOffset = playerController != null ? playerController.CurrentWaterOffsetY : 0f;
+            if (waterOffset < -0.01f)
+            {
+                if (hasVisualBaseLocalPos)
+                {
+                    Vector3 lp = visualBaseLocalPos;
+                    lp.y += waterOffset;
+                    transform.localPosition = lp;
+                }
+                return;
+            }
+
             if (hasVisualBaseLocalPos) transform.localPosition = visualBaseLocalPos;
 
             float minFootY = float.MaxValue;
