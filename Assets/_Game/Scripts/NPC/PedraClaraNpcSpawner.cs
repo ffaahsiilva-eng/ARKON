@@ -78,6 +78,9 @@ namespace Survival2D.NPC
             if (objName == "NPC_MercadoraElara" && TrySpawnModelNpc(root, "NPCs/Npc_MercadoraElara", "NPCs/MercadoraElaraAnimator", 3.15f, npcName, title, role, greeting))
                 return;
 
+            if (objName == "NPC_FerreiroBorin" && TrySpawnModelNpc(root, "NPCs/Npc_FerreiroBorin", "NPCs/CapitaoRowanAnimator", 3.05f, npcName, title, role, greeting))
+                return;
+
             Shader toonShader = Shader.Find("Survival2D/ComicToonURP") ?? Shader.Find("Universal Render Pipeline/Lit");
             Material bodyMat = new Material(toonShader);
             bodyMat.SetColor("_BaseColor", cloakColor);
@@ -132,7 +135,7 @@ namespace Survival2D.NPC
             bool useHumanoidAnim = anim != null && anim.avatar != null && anim.avatar.isHuman;
             if (useHumanoidAnim)
             {
-                var ctrl = Resources.Load<RuntimeAnimatorController>(animResource);
+                var ctrl = !string.IsNullOrEmpty(animResource) ? Resources.Load<RuntimeAnimatorController>(animResource) : null;
                 if (ctrl != null) anim.runtimeAnimatorController = ctrl;
                 anim.applyRootMotion = false;
                 anim.Update(0.02f);
@@ -180,6 +183,11 @@ namespace Survival2D.NPC
                 AlignTripoFrontToCamera(root.transform, model.transform, 225f);
                 ApplyCartoonStyle(model);
             }
+            else if (root.name == "NPC_FerreiroBorin")
+            {
+                AlignTripoFrontToCamera(root.transform, model.transform, 315f);
+                ApplyCartoonStyle(model);
+            }
 
             if (!useHumanoidAnim)
             {
@@ -194,8 +202,12 @@ namespace Survival2D.NPC
 
         private static void AlignTripoFrontToCamera(Transform root, Transform model, float targetYawDeg)
         {
-            Transform lArm = FindChildRecursive(model, "L_Upperarm");
-            Transform rArm = FindChildRecursive(model, "R_Upperarm");
+            Transform lArm = FindChildRecursive(model, "L_Upperarm")
+                          ?? FindChildRecursive(model, "LeftUpperArm")
+                          ?? FindChildRecursive(model, "upperarm_l");
+            Transform rArm = FindChildRecursive(model, "R_Upperarm")
+                          ?? FindChildRecursive(model, "RightUpperArm")
+                          ?? FindChildRecursive(model, "upperarm_r");
             if (lArm == null || rArm == null) return;
 
             Vector3 rightDir = rArm.position - lArm.position;
