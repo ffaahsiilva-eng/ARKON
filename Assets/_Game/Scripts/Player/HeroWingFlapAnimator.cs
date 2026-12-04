@@ -182,6 +182,7 @@ namespace Survival2D.Player
 
             Vector3 lp = baseLocalPos;
             lp.y += (eased - 0.5f) * 0.04f;
+            lp.z -= 0.10f;
             transform.localPosition = lp;
         }
 
@@ -204,7 +205,7 @@ namespace Survival2D.Player
             yawDelta = Mathf.Clamp(yawDelta, -45f, 45f);
             rollDelta = Mathf.Clamp(rollDelta, -22f, 22f);
 
-            Quaternion targetRot = Quaternion.Euler(-8f, yawDelta, rollDelta);
+            Quaternion targetRot = Quaternion.Euler(-22f, yawDelta, rollDelta);
             transform.localRotation = Quaternion.Slerp(transform.localRotation, targetRot, Time.deltaTime * 18f);
         }
     }

@@ -192,6 +192,13 @@ namespace Survival2D.Player
 
             KeepFeetAboveFloor();
 
+            bool hasWings = EquipmentManager.Instance != null && EquipmentManager.Instance.HasWingsEquipped();
+            if (transform != playerRoot)
+            {
+                // Recline upper body/shoulders back and bring feet forward while flying with wings
+                transform.localRotation = hasWings ? Quaternion.Euler(-16f, 0f, 0f) : Quaternion.identity;
+            }
+
             Vector3 pRight = playerRoot.right;
             Vector3 pUp = playerRoot.up;
             Vector3 pFwd = playerRoot.forward;
@@ -339,43 +346,46 @@ namespace Survival2D.Player
 
         private void PositionFlyingCombatArms(Vector3 pRight, Vector3 pUp, Vector3 pFwd)
         {
-            // Right arm holding sword forward/ready while flying outside Safe
+            // Natural human-like sword & shield arm posture when flying outside Safe
             if (rightUpperArm != null && rightLowerArm != null)
             {
-                Vector3 targetUpper = (pFwd * 0.45f + pRight * 0.45f - pUp * 0.72f).normalized;
+                Vector3 targetUpper = (pFwd * 0.22f + pRight * 0.24f - pUp * 0.92f).normalized;
                 Vector3 curUpper = (rightLowerArm.position - rightUpperArm.position).normalized;
                 if (curUpper.sqrMagnitude > 0.001f)
                 {
-                    rightUpperArm.rotation = Quaternion.FromToRotation(curUpper, targetUpper) * rightUpperArm.rotation;
+                    Quaternion goal = Quaternion.FromToRotation(curUpper, targetUpper) * rightUpperArm.rotation;
+                    rightUpperArm.rotation = Quaternion.Slerp(rightUpperArm.rotation, goal, 0.58f);
                 }
             }
             if (rightLowerArm != null && rightHand != null)
             {
-                Vector3 targetFore = (pFwd * 0.85f + pUp * 0.30f + pRight * 0.12f).normalized;
+                Vector3 targetFore = (pFwd * 0.88f + pUp * 0.16f).normalized;
                 Vector3 curFore = (rightHand.position - rightLowerArm.position).normalized;
                 if (curFore.sqrMagnitude > 0.001f)
                 {
-                    rightLowerArm.rotation = Quaternion.FromToRotation(curFore, targetFore) * rightLowerArm.rotation;
+                    Quaternion goal = Quaternion.FromToRotation(curFore, targetFore) * rightLowerArm.rotation;
+                    rightLowerArm.rotation = Quaternion.Slerp(rightLowerArm.rotation, goal, 0.65f);
                 }
             }
 
-            // Left arm holding shield in front-left guard while flying outside Safe
             if (leftUpperArm != null && leftLowerArm != null)
             {
-                Vector3 targetUpperL = (pFwd * 0.42f - pRight * 0.55f - pUp * 0.65f).normalized;
+                Vector3 targetUpperL = (pFwd * 0.20f - pRight * 0.26f - pUp * 0.92f).normalized;
                 Vector3 curUpperL = (leftLowerArm.position - leftUpperArm.position).normalized;
                 if (curUpperL.sqrMagnitude > 0.001f)
                 {
-                    leftUpperArm.rotation = Quaternion.FromToRotation(curUpperL, targetUpperL) * leftUpperArm.rotation;
+                    Quaternion goal = Quaternion.FromToRotation(curUpperL, targetUpperL) * leftUpperArm.rotation;
+                    leftUpperArm.rotation = Quaternion.Slerp(leftUpperArm.rotation, goal, 0.58f);
                 }
             }
             if (leftLowerArm != null && leftHand != null)
             {
-                Vector3 targetForeL = (pFwd * 0.78f - pRight * 0.40f + pUp * 0.25f).normalized;
+                Vector3 targetForeL = (pFwd * 0.80f - pRight * 0.18f + pUp * 0.16f).normalized;
                 Vector3 curForeL = (leftHand.position - leftLowerArm.position).normalized;
                 if (curForeL.sqrMagnitude > 0.001f)
                 {
-                    leftLowerArm.rotation = Quaternion.FromToRotation(curForeL, targetForeL) * leftLowerArm.rotation;
+                    Quaternion goal = Quaternion.FromToRotation(curForeL, targetForeL) * leftLowerArm.rotation;
+                    leftLowerArm.rotation = Quaternion.Slerp(leftLowerArm.rotation, goal, 0.65f);
                 }
             }
         }
