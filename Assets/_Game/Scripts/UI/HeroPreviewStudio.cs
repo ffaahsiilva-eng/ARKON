@@ -59,6 +59,21 @@ namespace Survival2D.UI
 
         private string initialAnimState = "Idle";
 
+        // Lobby live preview: keep the hero camera + Animator running even with the inventory closed.
+        // Only the character select screen sets this; the inventory studio keeps the default (false).
+        public bool LivePreview { get; set; }
+
+        // Selection spotlight + breathing, driven by the character select screen.
+        private Light selectionSpot;
+        private float selectionGlow;
+        private bool selectionGlowTarget;
+        private bool breathingEnabled;
+        private float breathTime;
+        private Transform spineBone;
+        private Transform chestBone;
+        private Vector3 chestBaseScale = Vector3.one;
+        private bool chestBaseScaleCached;
+
         public static HeroPreviewStudio Create(Vector3 stageOffset, int heroWidth = 512, int heroHeight = 768, string animState = "Idle")
         {
             var go = new GameObject("HeroPreviewStudio");
@@ -110,6 +125,18 @@ namespace Survival2D.UI
             keyLight.range = 12f;
             keyLight.intensity = 14f;
             keyLight.color = new Color(1f, 0.94f, 0.86f);
+
+            // Selection spotlight: warm light from above-front, off until the hero is selected.
+            var spotGo = new GameObject("StudioSelectionSpot");
+            spotGo.transform.SetParent(stageRoot.transform, false);
+            spotGo.transform.localPosition = new Vector3(0f, 3.4f, 2.6f);
+            selectionSpot = spotGo.AddComponent<Light>();
+            selectionSpot.type = LightType.Spot;
+            selectionSpot.range = 12f;
+            selectionSpot.spotAngle = 48f;
+            selectionSpot.intensity = 0f;
+            selectionSpot.color = new Color(1f, 0.78f, 0.42f);
+            spotGo.transform.LookAt(stageRoot.transform.position + Vector3.up * 1.1f);
 
             // Hero Camera (isolated far from main arena)
             var hCamGo = new GameObject("HeroPreviewCam");
@@ -579,14 +606,31 @@ namespace Survival2D.UI
         {
             bool invOpen = Survival2D.Inventory.InventoryUIController.Instance != null &&
                            Survival2D.Inventory.InventoryUIController.Instance.IsOpen;
-            if (heroCam != null && heroCam.enabled != invOpen)
+            // In the lobby the inventory is closed, so without LivePreview the hero camera
+            // and the Animator would stay off and the preview would look frozen.
+            bool previewActive = invOpen || LivePreview;
+            if (heroCam != null && heroCam.enabled != previewActive)
             {
-                heroCam.enabled = invOpen;
+                heroCam.enabled = previewActive;
             }
-            if (cloneAnim != null && cloneAnim.enabled != invOpen)
+            if (cloneAnim != null && cloneAnim.enabled != previewActive)
             {
-                cloneAnim.enabled = invOpen;
+                cloneAnim.enabled = previewActive;
             }
+
+            // Selection spotlight fade-in/out (unscaled time: the lobby runs with timeScale 0).
+            if (selectionSpot != null)
+            {
+                selectionGlow = Mathf.MoveTowards(selectionGlow, selectionGlowTarget ? 1f : 0f, Time.unscaledDeltaTime * 2.5f);
+                float pulse = 1f + Mathf.Sin(Time.unscaledTime * 2f) * 0.05f;
+                selectionSpot.intensity = selectionGlow * 30f * pulse;
+            }
+
+            if (breathingEnabled)
+            {
+                breathTime += Time.unscaledDeltaTime;
+            }
+
             if (!invOpen) return;
 
             if (isSwordHoverSpinning && swordIconClone != null && swordCam != null)
@@ -613,12 +657,53 @@ namespace Survival2D.UI
 
         private void LateUpdate()
         {
+            ApplyBreathing();
+
             if (Survival2D.Inventory.InventoryUIController.Instance == null ||
                 !Survival2D.Inventory.InventoryUIController.Instance.IsOpen)
             {
                 return;
             }
             GroundCloneFeet();
+        }
+
+        /// <summary>
+        /// Subtle breathing layered on top of the Animator (runs after it every frame):
+        /// the chest rises and falls, ~3.6 s per breath. Only active while the hero is selected.
+        /// </summary>
+        private void ApplyBreathing()
+        {
+            if (!breathingEnabled || cloneAnim == null || heroClone == null) return;
+
+            float breath = Mathf.Sin(breathTime * (Mathf.PI * 2f / 3.6f));
+            float breatheIn = breath * 0.5f + 0.5f; // 0..1
+
+            if (spineBone == null)
+            {
+                spineBone = cloneAnim.GetBoneTransform(HumanBodyBones.Spine);
+            }
+            if (chestBone == null)
+            {
+                chestBone = cloneAnim.GetBoneTransform(HumanBodyBones.Chest);
+                if (chestBone != null && !chestBaseScaleCached)
+                {
+                    chestBaseScale = chestBone.localScale;
+                    chestBaseScaleCached = true;
+                }
+            }
+
+            if (spineBone != null)
+            {
+                spineBone.localRotation *= Quaternion.Euler(breath * 1.4f, 0f, 0f);
+            }
+            if (chestBone != null)
+            {
+                float expand = 1f + breatheIn * 0.02f;
+                chestBone.localScale = new Vector3(
+                    chestBaseScale.x * expand,
+                    chestBaseScale.y * (1f + breatheIn * 0.012f),
+                    chestBaseScale.z * expand);
+            }
         }
 
         public void PlayState(string stateName)
@@ -632,6 +717,21 @@ namespace Survival2D.UI
             else
             {
                 cloneAnim.Play("Idle", 0, 0f);
+            }
+        }
+
+        /// <summary>Turns the selection spotlight and the breathing motion on or off (lobby selection).</summary>
+        public void SetSelected(bool selected)
+        {
+            selectionGlowTarget = selected;
+            breathingEnabled = selected;
+            if (!selected)
+            {
+                breathTime = 0f;
+                if (chestBone != null)
+                {
+                    chestBone.localScale = chestBaseScale;
+                }
             }
         }
 

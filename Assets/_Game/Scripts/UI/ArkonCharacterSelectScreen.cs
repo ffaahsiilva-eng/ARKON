@@ -70,6 +70,9 @@ namespace Survival2D.UI
             IsShowing = true;
             EnsureEventSystem();
             studio = HeroPreviewStudio.Create(new Vector3(450f, -200f, 450f), 640, 860, "CharSelectIdle");
+            // Keep the lobby preview live: without this the hero camera + Animator stay off
+            // (they only run while the inventory is open) and the hero looks frozen.
+            if (studio != null) studio.LivePreview = true;
             BuildUI();
 
             AudioClip lobbyClip = Resources.Load<AudioClip>("Audio/LobbyTheme");
@@ -259,6 +262,9 @@ namespace Survival2D.UI
                 startButtonBg.color = new Color(0.76f, 0.24f, 0.10f, 0.98f);
                 startButtonGroup.alpha = 1f;
             }
+
+            // Selection spotlight + breathing on the chosen hero.
+            if (studio != null) studio.SetSelected(true);
         }
 
         private void OnStartGameClicked()
