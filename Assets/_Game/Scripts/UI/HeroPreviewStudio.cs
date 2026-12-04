@@ -74,6 +74,17 @@ namespace Survival2D.UI
         private Vector3 chestBaseScale = Vector3.one;
         private bool chestBaseScaleCached;
 
+        // Shield facing in the hero preview clone: OpenSwordArcModifier is destroyed in the
+        // clone, so nothing orients the shield pivot — it keeps the forearm bone's orientation
+        // and the decorated face can end up pointing backwards. We orient it like the in-game
+        // arm pose (see OpenSwordArcModifier.PositionShieldOnLeftArm).
+        private Transform cloneShieldPivot;
+        private Transform cloneShieldChest;
+        private Transform cloneShieldLeftLowerArm;
+        private Transform cloneShieldLeftHand;
+        private Vector3 cloneShieldNormal = Vector3.forward;
+        private Vector3 cloneShieldUp = Vector3.up;
+
         public static HeroPreviewStudio Create(Vector3 stageOffset, int heroWidth = 512, int heroHeight = 768, string animState = "Idle")
         {
             var go = new GameObject("HeroPreviewStudio");
@@ -281,6 +292,8 @@ namespace Survival2D.UI
             BuildShieldIconSnapshot();
             BuildElixirIconSnapshot();
             BuildHealthPotionIconSnapshot();
+            CacheCloneShield();
+            OrientCloneShield();
         }
 
         private void GroundCloneFeet()
@@ -658,6 +671,7 @@ namespace Survival2D.UI
         private void LateUpdate()
         {
             ApplyBreathing();
+            OrientCloneShield();
 
             if (Survival2D.Inventory.InventoryUIController.Instance == null ||
                 !Survival2D.Inventory.InventoryUIController.Instance.IsOpen)
@@ -704,6 +718,98 @@ namespace Survival2D.UI
                     chestBaseScale.y * (1f + breatheIn * 0.012f),
                     chestBaseScale.z * expand);
             }
+        }
+
+        /// <summary>
+        /// Finds the shield pivot in the hero clone and works out the shield's face normal in
+        /// pivot space, using the same thinnest-axis rule as CartoonStyleApplier.AttachHeroShield.
+        /// The face normal is mirrored across the YZ plane because glTFast 4+ inverts the X axis
+        /// when converting glTF to Unity space, so the decorated face sits on the opposite side
+        /// of the thinnest axis (same reason the sword needed its 180° flip).
+        /// </summary>
+        private void CacheCloneShield()
+        {
+            cloneShieldPivot = null;
+            cloneShieldChest = null;
+            cloneShieldLeftLowerArm = null;
+            cloneShieldLeftHand = null;
+            if (heroClone == null || cloneAnim == null || !cloneAnim.isHuman) return;
+
+            foreach (Transform t in heroClone.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "ShieldAttachPivot") { cloneShieldPivot = t; break; }
+            }
+            if (cloneShieldPivot == null) return;
+
+            cloneShieldChest = cloneAnim.GetBoneTransform(HumanBodyBones.Chest);
+            cloneShieldLeftLowerArm = cloneAnim.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            cloneShieldLeftHand = cloneAnim.GetBoneTransform(HumanBodyBones.LeftHand);
+
+            Vector3 meshSize = Vector3.zero;
+            var mf = cloneShieldPivot.GetComponentInChildren<MeshFilter>(true);
+            if (mf != null && mf.sharedMesh != null)
+            {
+                meshSize = mf.sharedMesh.bounds.size;
+            }
+            else
+            {
+                var smr = cloneShieldPivot.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                if (smr != null && smr.sharedMesh != null) meshSize = smr.sharedMesh.bounds.size;
+            }
+            if (meshSize == Vector3.zero) return;
+
+            Vector3 axisNormal = Vector3.forward;
+            if (meshSize.x <= meshSize.y && meshSize.x <= meshSize.z) axisNormal = Vector3.right;
+            else if (meshSize.y <= meshSize.x && meshSize.y <= meshSize.z) axisNormal = Vector3.up;
+
+            Vector3 axisUp = Vector3.up;
+            if (axisNormal == Vector3.up)
+            {
+                axisUp = meshSize.z >= meshSize.x ? Vector3.forward : Vector3.right;
+            }
+            else if (meshSize.z > meshSize.y && axisNormal != Vector3.forward)
+            {
+                axisUp = Vector3.forward;
+            }
+            else if (meshSize.x > meshSize.y && axisNormal != Vector3.right)
+            {
+                axisUp = Vector3.right;
+            }
+
+            cloneShieldNormal = new Vector3(-axisNormal.x, axisNormal.y, axisNormal.z);
+            cloneShieldUp = axisUp;
+        }
+
+        /// <summary>
+        /// Keeps the clone's shield facing outward from the body (same pose as in-game), so the
+        /// decorated face shows in the lobby / inventory preview instead of the back of the shield.
+        /// </summary>
+        private void OrientCloneShield()
+        {
+            if (cloneShieldPivot == null || cloneAnim == null || heroClone == null) return;
+
+            Transform bodyOrigin = cloneShieldChest != null ? cloneShieldChest : heroClone.transform;
+            Vector3 armMid = cloneShieldPivot.position;
+            if (cloneShieldLeftLowerArm != null && cloneShieldLeftHand != null)
+            {
+                armMid = Vector3.Lerp(cloneShieldLeftLowerArm.position, cloneShieldLeftHand.position, 0.58f);
+            }
+            else if (cloneShieldLeftLowerArm != null)
+            {
+                armMid = cloneShieldLeftLowerArm.position;
+            }
+
+            Vector3 radialOut = armMid - bodyOrigin.position;
+            radialOut.y = 0f;
+            Vector3 pFwd = heroClone.transform.forward;
+            Vector3 pUp = heroClone.transform.up;
+            Vector3 outDir = radialOut.sqrMagnitude > 0.001f ? radialOut.normalized : -heroClone.transform.right;
+            Vector3 shieldOutNormal = (outDir * 0.78f + pFwd * 0.22f).normalized;
+
+            Quaternion localFrame = Quaternion.LookRotation(cloneShieldNormal, cloneShieldUp);
+            Quaternion worldFrame = Quaternion.LookRotation(shieldOutNormal, pUp);
+            cloneShieldPivot.rotation = worldFrame * Quaternion.Inverse(localFrame);
+            cloneShieldPivot.position = armMid + shieldOutNormal * 0.08f;
         }
 
         public void PlayState(string stateName)
