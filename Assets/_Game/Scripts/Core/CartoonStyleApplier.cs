@@ -196,6 +196,7 @@ namespace Survival2D.Core
                 StylizeHierarchy(player, colorTint: new Color(1.38f, 1.24f, 1.12f, 1f), saturation: 1.85f, outlineWidth: 0.024f, rampSmooth: 0.015f);
                 ApplyVibrantPlayerCartoonParams(player);
                 AttachHeroShield(player);
+                AttachHeroWings(player);
                 EnableCharacterOcclusionStencil(player);
             }
 
@@ -1884,6 +1885,79 @@ namespace Survival2D.Core
             }
 
             Survival2D.UI.ArkonInventoryWindow.SetShieldEquippedState(true);
+        }
+
+        private void AttachHeroWings(GameObject player)
+        {
+            if (player == null) return;
+            GameObject wingsPrefab = Resources.Load<GameObject>("Models/AsasInicial");
+            if (wingsPrefab == null) return;
+
+            Animator anim = player.GetComponentInChildren<Animator>();
+            Transform chest = anim != null && anim.isHuman
+                ? (anim.GetBoneTransform(HumanBodyBones.UpperChest)
+                   ?? anim.GetBoneTransform(HumanBodyBones.Chest)
+                   ?? anim.GetBoneTransform(HumanBodyBones.Spine))
+                : null;
+
+            Transform wingsPivot = null;
+            foreach (Transform t in player.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "WingsAttachPivot") { wingsPivot = t; break; }
+                if (chest == null && (t.name.Contains("UpperChest") || t.name.Contains("Chest") || t.name.Contains("Spine2")))
+                    chest = t;
+            }
+
+            if (chest == null && wingsPivot != null) chest = wingsPivot.parent;
+            if (chest == null) return;
+
+            if (wingsPivot == null)
+            {
+                var pGo = new GameObject("WingsAttachPivot");
+                wingsPivot = pGo.transform;
+                wingsPivot.SetParent(chest, false);
+            }
+            else if (wingsPivot.parent != chest)
+            {
+                wingsPivot.SetParent(chest, false);
+            }
+
+            wingsPivot.gameObject.layer = player.layer;
+            wingsPivot.gameObject.SetActive(true);
+            for (int c = wingsPivot.childCount - 1; c >= 0; c--)
+            {
+                GameObject oldChild = wingsPivot.GetChild(c).gameObject;
+                oldChild.SetActive(false);
+                Destroy(oldChild);
+            }
+
+            float parentScale = Mathf.Max(0.001f, chest.lossyScale.x);
+            Bounds wb = MeasureBounds(wingsPrefab);
+            bool wingspanAlongZ = wb.size.z >= wb.size.x;
+            float span = Mathf.Max(0.2f, Mathf.Max(wb.size.x, wb.size.z));
+            float worldScale = 2.05f / span;
+
+            wingsPivot.localScale = Vector3.one * (worldScale / parentScale);
+            wingsPivot.localRotation = Quaternion.Euler(-8f, 0f, 0f);
+            wingsPivot.localPosition = new Vector3(0f, 0.08f / parentScale, -0.20f / parentScale);
+
+            GameObject wingsInst = Instantiate(wingsPrefab, wingsPivot, false);
+            wingsInst.name = "HeroWingsMesh";
+            wingsInst.transform.localScale = Vector3.one;
+            wingsInst.transform.localRotation = wingspanAlongZ ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
+            Vector3 rotatedCenter = wingsInst.transform.localRotation * wb.center;
+            wingsInst.transform.localPosition = -rotatedCenter;
+
+            foreach (var col in wingsInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
+            foreach (var r in wingsInst.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r != null) r.gameObject.layer = player.layer;
+            }
+            StylizeHierarchy(wingsInst, colorTint: Color.white, saturation: 1.0f, outlineWidth: 0.024f, rampSmooth: 0.015f);
+
+            var flap = wingsPivot.GetComponent<Survival2D.Player.HeroWingFlapAnimator>()
+                    ?? wingsPivot.gameObject.AddComponent<Survival2D.Player.HeroWingFlapAnimator>();
+            flap.Initialize(wingspanAlongZ);
         }
 
         private void ApplyVibrantPlayerCartoonParams(GameObject player)
