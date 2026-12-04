@@ -72,6 +72,13 @@ namespace Survival2D.Player
         private float autoRepathTimer;
         private float autoStuckTimer;
         private Vector3 autoLastProgressPos;
+        private Transform waterVisualTarget;
+        private float baseVisualLocalY;
+        private bool hasBaseVisualLocalY;
+        private float currentWaterOffsetY;
+        private GameObject playerRoundShadow;
+        private Transform waterRippleRing;
+        private bool isInWater;
 
         // Camera rotated 45° around Y: W -> (+X,+Z), D -> (+X,-Z)
         private static readonly Vector3 IsoForward = new Vector3(1f, 0f, 1f).normalized;
@@ -220,6 +227,8 @@ namespace Survival2D.Player
                 }
             }
 
+            UpdateWaterSubmersion();
+
             if (hitFlashTimer > 0f)
             {
                 hitFlashTimer -= Time.deltaTime;
@@ -234,6 +243,91 @@ namespace Survival2D.Player
             {
                 currentStamina = Mathf.Min(maxStamina, currentStamina + staminaRegenRate * Time.deltaTime);
             }
+        }
+
+        private void UpdateWaterSubmersion()
+        {
+            if (waterVisualTarget == null && heroAnimator != null)
+            {
+                waterVisualTarget = heroAnimator.transform;
+                baseVisualLocalY = waterVisualTarget.localPosition.y;
+                hasBaseVisualLocalY = true;
+            }
+            if (playerRoundShadow == null)
+            {
+                var sh = transform.Find("PlayerRoundShadow");
+                if (sh != null) playerRoundShadow = sh.gameObject;
+            }
+
+            isInWater = SafeZone.IsInMoatWater(transform.position);
+            float targetOffset = isInWater
+                ? -0.68f + Mathf.Sin(Time.time * 4.2f) * 0.03f
+                : 0f;
+            currentWaterOffsetY = Mathf.MoveTowards(currentWaterOffsetY, targetOffset, Time.deltaTime * 4.8f);
+
+            if (waterVisualTarget != null && hasBaseVisualLocalY)
+            {
+                Vector3 lp = waterVisualTarget.localPosition;
+                lp.y = baseVisualLocalY + currentWaterOffsetY;
+                waterVisualTarget.localPosition = lp;
+            }
+
+            if (playerRoundShadow != null)
+            {
+                bool showShadow = currentWaterOffsetY > -0.15f;
+                if (playerRoundShadow.activeSelf != showShadow)
+                {
+                    playerRoundShadow.SetActive(showShadow);
+                }
+            }
+
+            if (isInWater)
+            {
+                EnsureWaterRippleRing();
+                if (waterRippleRing != null)
+                {
+                    waterRippleRing.gameObject.SetActive(true);
+                    float pulse = 1.0f + Mathf.Sin(Time.time * 5.0f) * 0.14f;
+                    waterRippleRing.localScale = new Vector3(1.15f * pulse, 1.15f * pulse, 1f);
+                    waterRippleRing.position = new Vector3(transform.position.x, 0.048f, transform.position.z);
+                }
+            }
+            else if (waterRippleRing != null && waterRippleRing.gameObject.activeSelf)
+            {
+                waterRippleRing.gameObject.SetActive(false);
+            }
+        }
+
+        private void EnsureWaterRippleRing()
+        {
+            if (waterRippleRing != null) return;
+            var go = new GameObject("PlayerWaterRipple");
+            go.transform.SetParent(transform, false);
+            go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = CreateWaterRingSprite();
+            sr.color = new Color(0.85f, 0.96f, 1f, 0.45f);
+            sr.sortingOrder = 5;
+            waterRippleRing = go.transform;
+        }
+
+        private static Sprite CreateWaterRingSprite()
+        {
+            const int size = 64;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            float center = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x, y), new Vector2(center, center)) / center;
+                    float ring = Mathf.Exp(-Mathf.Pow((d - 0.80f) * 10f, 2f)) * 0.85f
+                               + Mathf.Exp(-Mathf.Pow((d - 0.54f) * 12f, 2f)) * 0.40f;
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(ring)));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 64f);
         }
 
         private void OnPlayerHealthChanged(int current, int max)
@@ -373,6 +467,7 @@ namespace Survival2D.Player
             float activeSpeed = inSafe
                 ? moveSpeed * 0.56f
                 : moveSpeed * (isSprinting ? sprintSpeedMultiplier : 1f);
+            if (isInWater) activeSpeed *= 0.72f;
             if (playerHealth != null && playerHealth.IsBlocking)
             {
                 rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);

@@ -1215,7 +1215,7 @@ namespace Survival2D.Core
                 var bed = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 bed.name = name + "_Bed";
                 bed.transform.SetParent(parent, false);
-                bed.transform.position = new Vector3(pos.x, 0.012f, pos.z);
+                bed.transform.position = new Vector3(pos.x, -1.25f, pos.z);
                 bed.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                 bed.transform.localScale = new Vector3(size.x, size.y, 1f);
                 Destroy(bed.GetComponent<Collider>());

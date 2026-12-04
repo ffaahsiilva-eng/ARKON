@@ -127,5 +127,21 @@ namespace Survival2D.Core
             }
             return false;
         }
+
+        /// <summary>
+        /// Returns true when the position is inside the moat water ring (28.8..34.8m) and not on one of the 4 bridges.
+        /// </summary>
+        public static bool IsInMoatWater(Vector3 worldPos)
+        {
+            float ax = Mathf.Abs(worldPos.x);
+            float az = Mathf.Abs(worldPos.z);
+            const float inner = 28.8f;
+            const float outer = 34.8f;
+            const float bridgeHalfWidth = 2.65f;
+
+            bool inNSStrip = az >= inner && az <= outer && ax <= outer && ax > bridgeHalfWidth;
+            bool inEWStrip = ax >= inner && ax <= outer && az <= outer && az > bridgeHalfWidth;
+            return inNSStrip || inEWStrip;
+        }
     }
 }
