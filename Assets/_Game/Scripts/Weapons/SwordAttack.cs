@@ -2,6 +2,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Survival2D.Core;
+using Survival2D.Inventory;
 using Survival2D.UI;
 
 namespace Survival2D.Weapons
@@ -132,7 +133,8 @@ namespace Survival2D.Weapons
             blockTapTimer = Mathf.Max(0f, blockTapTimer - Time.deltaTime);
             rapidClickTimer = Mathf.Max(0f, rapidClickTimer - Time.deltaTime);
 
-            if (Time.timeScale <= 0f || SafeZone.IsInsideSafePlaza(transform.position, -0.15f))
+            bool inventoryOpen = InventoryUIController.Instance != null && InventoryUIController.Instance.IsOpen;
+            if (Time.timeScale <= 0f || inventoryOpen || SafeZone.IsInsideSafePlaza(transform.position, -0.15f))
             {
                 if (heroAnimator != null) heroAnimator.speed = 1f;
                 SetBlockingState(false);

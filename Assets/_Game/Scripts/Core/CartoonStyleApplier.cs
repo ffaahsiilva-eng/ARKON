@@ -190,10 +190,10 @@ namespace Survival2D.Core
                     Destroy(occ);
                 }
                 AttachHeroSword(player);
-                AttachHeroShield(player);
                 RestoreOriginalOpaqueLit(player);
                 StylizeHierarchy(player, colorTint: new Color(1.38f, 1.24f, 1.12f, 1f), saturation: 1.85f, outlineWidth: 0.024f, rampSmooth: 0.015f);
                 ApplyVibrantPlayerCartoonParams(player);
+                AttachHeroShield(player);
                 EnableCharacterOcclusionStencil(player);
             }
 
@@ -1550,6 +1550,7 @@ namespace Survival2D.Core
             {
                 if (r != null) r.gameObject.layer = player.layer;
             }
+            StylizeHierarchy(shieldInst, colorTint: Color.white, saturation: 1.0f, outlineWidth: 0.026f, rampSmooth: 0.012f);
 
             // Determine thinnest axis (shield face normal) and tallest axis (shield up)
             Vector3 localNormal = Vector3.forward;
