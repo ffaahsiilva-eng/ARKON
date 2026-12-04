@@ -22,11 +22,11 @@ namespace Survival2D.Enemies
         [SerializeField] private float relocateDistance = 36f;
 
         [Header("Outer Gate Spawns")]
-        [SerializeField] private int outerSpawnGroups = 5;
+        [SerializeField] private int outerSpawnGroups = 10;
         [SerializeField] private int monstersPerGroup = 5;
         [SerializeField] private float outerSpawnMinEdge = 31.2f;
         [SerializeField] private float outerSpawnMaxEdge = 45.5f;
-        [SerializeField] private float minGroupCenterSpacing = 12.0f;
+        [SerializeField] private float minGroupCenterSpacing = 8.5f;
         [SerializeField] private float groupSpreadRadius = 5.5f;
         [SerializeField] private float minMonsterSpacingInGroup = 2.0f;
 
@@ -34,6 +34,7 @@ namespace Survival2D.Enemies
         private float timer = 1.5f;
         private float relocateTimer = 1.5f;
         private bool initialCitySpawnDone;
+        private int pendingRespawns;
         private readonly List<GameObject> activeEnemies = new List<GameObject>();
         private static readonly Collider[] overlapBuffer = new Collider[16];
 
@@ -56,6 +57,25 @@ namespace Survival2D.Enemies
             new Vector3(  0f, 0f, -24f), // South Moat Gate
         };
 
+        private void OnEnable()
+        {
+            IsometricEnemy.OnAnyEnemyKilled += HandleEnemyKilled;
+        }
+
+        private void OnDisable()
+        {
+            IsometricEnemy.OnAnyEnemyKilled -= HandleEnemyKilled;
+        }
+
+        private void HandleEnemyKilled()
+        {
+            if (GameManager.Instance != null && GameManager.Instance.IsGameOver) return;
+            if (!TrySpawnOneOuterEnemy())
+            {
+                pendingRespawns++;
+            }
+        }
+
         private void Start()
         {
             FindPlayer();
@@ -75,6 +95,10 @@ namespace Survival2D.Enemies
                 if (!initialCitySpawnDone)
                 {
                     SpawnAllCityNpcsAtStart();
+                }
+                while (pendingRespawns > 0 && TrySpawnOneOuterEnemy())
+                {
+                    pendingRespawns--;
                 }
                 return;
             }
@@ -232,6 +256,23 @@ namespace Survival2D.Enemies
 
             validPos = Vector3.zero;
             return false;
+        }
+
+        private bool TrySpawnOneOuterEnemy()
+        {
+            if (enemyPrefabs == null || enemyPrefabs.Length == 0) return false;
+            activeEnemies.RemoveAll(e => e == null);
+
+            Vector3 center = SampleRandomPointOutsideGates(outerSpawnMinEdge, outerSpawnMaxEdge);
+            if (!TryFindValidOuterClusterPosition(center, out Vector3 pos)) return false;
+
+            GameObject prefab = enemyPrefabs[Random.Range(0, enemyPrefabs.Length)];
+            if (prefab == null) return false;
+
+            Quaternion rot = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            var e = Instantiate(prefab, pos, rot);
+            activeEnemies.Add(e);
+            return true;
         }
 
         private void FindPlayer()
