@@ -104,6 +104,8 @@ namespace Survival2D.Core
                 urp.msaaSampleCount = 2;
                 urp.shadowCascadeCount = 1;
                 urp.shadowDistance = 28f;
+                urp.supportsCameraDepthTexture = true;
+                urp.supportsCameraOpaqueTexture = true;
             }
         }
 
