@@ -44,6 +44,7 @@ namespace Survival2D.UI
         private readonly List<RectTransform> slotRoots = new List<RectTransform>();
         private Button startButton;
         private Image startButtonBg;
+        private bool startButtonUsesArt;
         private Text statusPrompt;
         private CanvasGroup startButtonGroup;
         private HeroPreviewStudio studio;
@@ -139,15 +140,35 @@ namespace Survival2D.UI
             topShade.rectTransform.offsetMax = Vector2.zero;
             topShade.raycastTarget = false;
 
-            var title = CreateText("HeaderTitle", transform, "SELECIONE SEU PERSONAGEM", 30, FontStyle.Bold, new Color(0.96f, 0.84f, 0.52f, 1f));
-            title.rectTransform.anchorMin = new Vector2(0.5f, 1f);
-            title.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            title.rectTransform.pivot = new Vector2(0.5f, 1f);
-            title.rectTransform.anchoredPosition = new Vector2(0f, -20f);
-            title.rectTransform.sizeDelta = new Vector2(820f, 46f);
-            var titleShadow = title.gameObject.AddComponent<Shadow>();
-            titleShadow.effectColor = new Color(0f, 0f, 0f, 0.95f);
-            titleShadow.effectDistance = new Vector2(2f, -2f);
+            // Header banner art ("SELECIONE O PERSONAGEM") replaces the text title.
+            // Falls back to the text title if the banner art fails to load.
+            Sprite titleSprite = Resources.Load<Sprite>("UI/LobbyBannerSelecionePersonagem");
+            if (titleSprite != null)
+            {
+                var titleGo = new GameObject("HeaderBanner");
+                titleGo.transform.SetParent(transform, false);
+                var titleImg = titleGo.AddComponent<Image>();
+                titleImg.sprite = titleSprite;
+                titleImg.raycastTarget = false;
+                var titleRt = titleImg.rectTransform;
+                titleRt.anchorMin = new Vector2(0.5f, 1f);
+                titleRt.anchorMax = new Vector2(0.5f, 1f);
+                titleRt.pivot = new Vector2(0.5f, 1f);
+                titleRt.anchoredPosition = new Vector2(0f, -8f);
+                titleRt.sizeDelta = new Vector2(720f, 240f);
+            }
+            else
+            {
+                var title = CreateText("HeaderTitle", transform, "SELECIONE SEU PERSONAGEM", 30, FontStyle.Bold, new Color(0.96f, 0.84f, 0.52f, 1f));
+                title.rectTransform.anchorMin = new Vector2(0.5f, 1f);
+                title.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+                title.rectTransform.pivot = new Vector2(0.5f, 1f);
+                title.rectTransform.anchoredPosition = new Vector2(0f, -20f);
+                title.rectTransform.sizeDelta = new Vector2(820f, 46f);
+                var titleShadow = title.gameObject.AddComponent<Shadow>();
+                titleShadow.effectColor = new Color(0f, 0f, 0f, 0.95f);
+                titleShadow.effectDistance = new Vector2(2f, -2f);
+            }
 
             // Spawn owned account characters on bottom-left floor, expanding to the right
             for (int i = 0; i < AccountCharacters.Count; i++)
@@ -166,7 +187,7 @@ namespace Survival2D.UI
             statusPrompt.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             statusPrompt.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             statusPrompt.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            statusPrompt.rectTransform.anchoredPosition = new Vector2(0f, 126f);
+            statusPrompt.rectTransform.anchoredPosition = new Vector2(0f, 200f);
             statusPrompt.rectTransform.sizeDelta = new Vector2(900f, 36f);
 
             var btnGo = new GameObject("StartGameButton");
@@ -175,29 +196,43 @@ namespace Survival2D.UI
             btnRect.anchorMin = new Vector2(0.5f, 0f);
             btnRect.anchorMax = new Vector2(0.5f, 0f);
             btnRect.pivot = new Vector2(0.5f, 0.5f);
-            btnRect.anchoredPosition = new Vector2(0f, 62f);
-            btnRect.sizeDelta = new Vector2(360f, 74f);
+            btnRect.anchoredPosition = new Vector2(0f, 80f);
+            btnRect.sizeDelta = new Vector2(450f, 150f);
 
             startButtonGroup = btnGo.AddComponent<CanvasGroup>();
             startButtonGroup.alpha = 0.35f;
 
+            // Start button art ("INICIAR JOGO" banner) replaces the brown box + text label.
+            // Falls back to the old box + label if the art fails to load.
+            Sprite startSprite = Resources.Load<Sprite>("UI/LobbyBotaoIniciarJogo");
+            startButtonUsesArt = startSprite != null;
             startButtonBg = btnGo.AddComponent<Image>();
-            startButtonBg.color = new Color(0.25f, 0.14f, 0.08f, 0.92f);
-
-            var btnOutline = btnGo.AddComponent<Outline>();
-            btnOutline.effectColor = new Color(0.95f, 0.72f, 0.24f, 0.95f);
-            btnOutline.effectDistance = new Vector2(2.5f, -2.5f);
+            if (startButtonUsesArt)
+            {
+                startButtonBg.sprite = startSprite;
+                startButtonBg.color = Color.white;
+            }
+            else
+            {
+                startButtonBg.color = new Color(0.25f, 0.14f, 0.08f, 0.92f);
+                var btnOutline = btnGo.AddComponent<Outline>();
+                btnOutline.effectColor = new Color(0.95f, 0.72f, 0.24f, 0.95f);
+                btnOutline.effectDistance = new Vector2(2.5f, -2.5f);
+            }
 
             startButton = btnGo.AddComponent<Button>();
             startButton.interactable = false;
             startButton.targetGraphic = startButtonBg;
             startButton.onClick.AddListener(OnStartGameClicked);
 
-            var startLabel = CreateText("StartLabel", btnGo.transform, "INICIAR JOGO", 30, FontStyle.Bold, new Color(0.98f, 0.88f, 0.56f, 1f));
-            StretchFull(startLabel.rectTransform);
-            var lblShadow = startLabel.gameObject.AddComponent<Shadow>();
-            lblShadow.effectColor = new Color(0f, 0f, 0f, 0.95f);
-            lblShadow.effectDistance = new Vector2(2f, -2f);
+            if (!startButtonUsesArt)
+            {
+                var startLabel = CreateText("StartLabel", btnGo.transform, "INICIAR JOGO", 30, FontStyle.Bold, new Color(0.98f, 0.88f, 0.56f, 1f));
+                StretchFull(startLabel.rectTransform);
+                var lblShadow = startLabel.gameObject.AddComponent<Shadow>();
+                lblShadow.effectColor = new Color(0f, 0f, 0f, 0.95f);
+                lblShadow.effectDistance = new Vector2(2f, -2f);
+            }
         }
 
         private void BuildCharacterFloorSlot(int index)
@@ -259,7 +294,8 @@ namespace Survival2D.UI
             if (startButton != null)
             {
                 startButton.interactable = true;
-                startButtonBg.color = new Color(0.76f, 0.24f, 0.10f, 0.98f);
+                // With the banner art the button stays white; the red tint is only for the old box style.
+                if (!startButtonUsesArt) startButtonBg.color = new Color(0.76f, 0.24f, 0.10f, 0.98f);
                 startButtonGroup.alpha = 1f;
             }
 
