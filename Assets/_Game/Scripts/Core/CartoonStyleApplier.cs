@@ -1925,11 +1925,11 @@ namespace Survival2D.Core
             Bounds wb = MeasureBounds(wingsPrefab);
             bool wingspanAlongZ = wb.size.z >= wb.size.x;
             float span = Mathf.Max(0.2f, Mathf.Max(wb.size.x, wb.size.z));
-            float worldScale = 2.10f / span;
+            float worldScale = 2.35f / span;
 
             wingsPivot.localScale = Vector3.one * worldScale;
-            wingsPivot.localRotation = Quaternion.Euler(-8f, 0f, 0f);
-            wingsPivot.localPosition = new Vector3(0f, 1.52f, -0.22f);
+            wingsPivot.localRotation = Quaternion.Euler(-16f, 0f, 0f);
+            wingsPivot.localPosition = new Vector3(0f, 1.56f, -0.22f);
 
             GameObject wingsInst = Instantiate(wingsPrefab, wingsPivot, false);
             wingsInst.name = "HeroWingsMesh";
@@ -1943,7 +1943,8 @@ namespace Survival2D.Core
             {
                 if (r != null) r.gameObject.layer = player.layer;
             }
-            StylizeHierarchy(wingsInst, colorTint: Color.white, saturation: 1.0f, outlineWidth: 0.024f, rampSmooth: 0.015f);
+            StylizeHierarchy(wingsInst, colorTint: new Color(2.65f, 1.98f, 0.52f, 1f), saturation: 1.45f, outlineWidth: 0.018f, rampSmooth: 0.024f);
+            ApplyGoldenWingMaterialParams(wingsInst);
 
             Animator anim = player.GetComponentInChildren<Animator>();
             Transform leftShoulder = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.LeftUpperArm) : null;
@@ -1952,6 +1953,30 @@ namespace Survival2D.Core
             var flap = wingsPivot.GetComponent<Survival2D.Player.HeroWingFlapAnimator>()
                     ?? wingsPivot.gameObject.AddComponent<Survival2D.Player.HeroWingFlapAnimator>();
             flap.Initialize(wingspanAlongZ, player.transform, leftShoulder, rightShoulder);
+        }
+
+        private void ApplyGoldenWingMaterialParams(GameObject wingsInst)
+        {
+            if (wingsInst == null) return;
+            var renderers = wingsInst.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null) continue;
+                var mats = r.sharedMaterials;
+                for (int m = 0; m < mats.Length; m++)
+                {
+                    Material mat = mats[m];
+                    if (mat == null) continue;
+                    if (mat.HasProperty(BaseColorId)) mat.SetColor(BaseColorId, new Color(2.65f, 1.98f, 0.52f, 1f));
+                    if (mat.HasProperty(ColorLiftId)) mat.SetFloat(ColorLiftId, 0.42f);
+                    if (mat.HasProperty(ShadowColorId)) mat.SetColor(ShadowColorId, new Color(0.58f, 0.36f, 0.06f, 1f));
+                    if (mat.HasProperty(RampThresholdId)) mat.SetFloat(RampThresholdId, 0.28f);
+                    if (mat.HasProperty(SpecStrengthId)) mat.SetFloat(SpecStrengthId, 0.65f);
+                    if (mat.HasProperty(OutlineColorId)) mat.SetColor(OutlineColorId, new Color(0.28f, 0.16f, 0.02f, 1f));
+                    if (mat.HasProperty(EmissionColorId)) mat.SetColor(EmissionColorId, new Color(0.32f, 0.22f, 0.04f, 1f));
+                }
+            }
         }
 
         private void ApplyVibrantPlayerCartoonParams(GameObject player)

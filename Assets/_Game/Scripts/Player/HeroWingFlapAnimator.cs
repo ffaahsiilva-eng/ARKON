@@ -14,8 +14,8 @@ namespace Survival2D.Player
 
         private readonly List<Transform> leftPivots = new List<Transform>();
         private readonly List<Transform> rightPivots = new List<Transform>();
-        private float closedAngle = -36f;
-        private float openAngle = 26f;
+        private float closedAngle = -30f;
+        private float openAngle = 28f;
         private float flapSpeed = 2.15f;
         private float flapPhase;
         private float currentEased = 0.5f;
@@ -161,7 +161,7 @@ namespace Survival2D.Player
             float eased = currentEased;
             CurrentFlapEased = eased;
             float yawAngle = Mathf.Lerp(closedAngle, openAngle, eased);
-            float liftAngle = Mathf.Lerp(-8f, 18f, eased);
+            float liftAngle = Mathf.Lerp(6f, 28f, eased);
 
             if (leftPivots.Count > 0 || rightPivots.Count > 0)
             {

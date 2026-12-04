@@ -517,6 +517,34 @@ namespace Survival2D.UI
             wingsIconClone.transform.localRotation = wingsBaseLocalRot;
             wingsIconClone.transform.localScale = Vector3.one;
 
+            Shader toonSh = Shader.Find("Survival2D/ComicToonURP");
+            if (toonSh != null)
+            {
+                foreach (var r in wingsIconClone.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null) continue;
+                    var mats = r.sharedMaterials;
+                    for (int m = 0; m < mats.Length; m++)
+                    {
+                        if (mats[m] == null) continue;
+                        var gm = new Material(toonSh);
+                        Texture tex = mats[m].HasProperty("_BaseMap") ? mats[m].GetTexture("_BaseMap")
+                                    : (mats[m].HasProperty("_MainTex") ? mats[m].GetTexture("_MainTex") : mats[m].mainTexture);
+                        if (tex != null) gm.SetTexture("_BaseMap", tex);
+                        gm.SetColor("_BaseColor", new Color(2.65f, 1.98f, 0.52f, 1f));
+                        gm.SetColor("_ShadowColor", new Color(0.58f, 0.36f, 0.06f, 1f));
+                        gm.SetColor("_OutlineColor", new Color(0.28f, 0.16f, 0.02f, 1f));
+                        gm.SetFloat("_OutlineWidth", 0.016f);
+                        gm.SetFloat("_ColorLift", 0.42f);
+                        gm.SetFloat("_Saturation", 1.45f);
+                        gm.SetFloat("_SpecStrength", 0.65f);
+                        gm.SetColor("_EmissionColor", new Color(0.32f, 0.22f, 0.04f, 1f));
+                        mats[m] = gm;
+                    }
+                    r.sharedMaterials = mats;
+                }
+            }
+
             Bounds testB = CalculateBounds(wingsIconClone);
             if (testB.size.x < testB.size.z)
             {
