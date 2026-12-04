@@ -815,8 +815,16 @@ namespace Survival2D.Core
             bridge.transform.localScale = Vector3.one * scale;
             bridge.transform.rotation = rotate90 ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
 
+            float scaledLen = modelLen * scale;
+            Vector3 outwardDir = worldAlongX
+                ? new Vector3(0f, 0f, wb.center.z >= 0f ? 1f : -1f)
+                : new Vector3(wb.center.x >= 0f ? 1f : -1f, 0f, 0f);
+
+            // Start the bridge right at the end of the stone street (wb.center) extending outward,
+            // and sink its base slightly (-0.18f) so support posts sit firmly in the ground without floating.
             Vector3 centerOff = bridge.transform.rotation * new Vector3(-pb.center.x * scale, 0f, -pb.center.z * scale);
-            bridge.transform.position = new Vector3(wb.center.x + centerOff.x, groundY - pb.min.y * scale + 0.02f, wb.center.z + centerOff.z);
+            Vector3 startAnchor = new Vector3(wb.center.x, 0f, wb.center.z) + outwardDir * (scaledLen * 0.5f - 0.15f);
+            bridge.transform.position = new Vector3(startAnchor.x + centerOff.x, groundY - pb.min.y * scale - 0.18f, startAnchor.z + centerOff.z);
 
             foreach (var col in bridge.GetComponentsInChildren<Collider>(true)) Destroy(col);
             StylizeHierarchy(bridge, colorTint: new Color(1.12f, 1.08f, 1.04f, 1f), saturation: 1.45f, outlineWidth: 0.020f, rampSmooth: 0.022f);
