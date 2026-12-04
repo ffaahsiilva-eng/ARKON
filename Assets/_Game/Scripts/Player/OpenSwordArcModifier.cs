@@ -1,4 +1,5 @@
 using UnityEngine;
+using Survival2D.Inventory;
 
 namespace Survival2D.Player
 {
@@ -28,6 +29,7 @@ namespace Survival2D.Player
         private Transform rightUpperArm;
         private Transform rightLowerArm;
         private Transform rightHand;
+        private Transform leftUpperArm;
         private Transform leftLowerArm;
         private Transform leftHand;
         private Transform leftFoot;
@@ -69,6 +71,7 @@ namespace Survival2D.Player
                 rightUpperArm = anim.GetBoneTransform(HumanBodyBones.RightUpperArm);
                 rightLowerArm = anim.GetBoneTransform(HumanBodyBones.RightLowerArm);
                 rightHand = anim.GetBoneTransform(HumanBodyBones.RightHand);
+                leftUpperArm = anim.GetBoneTransform(HumanBodyBones.LeftUpperArm);
                 leftLowerArm = anim.GetBoneTransform(HumanBodyBones.LeftLowerArm);
                 leftHand = anim.GetBoneTransform(HumanBodyBones.LeftHand);
                 leftFoot = anim.GetBoneTransform(HumanBodyBones.LeftFoot);
@@ -202,13 +205,19 @@ namespace Survival2D.Player
                 return;
             }
 
-            PositionShieldOnLeftArm(pRight, pUp, pFwd);
-
-            if (!Survival2D.UI.ArkonInventoryWindow.IsSwordEquipped) return;
-
             bool inSlashState = anim != null &&
                 (anim.GetCurrentAnimatorStateInfo(0).IsName("SlashAttack") ||
                  anim.GetNextAnimatorStateInfo(0).IsName("SlashAttack"));
+
+            bool hasWingsOutSafe = EquipmentManager.Instance != null && EquipmentManager.Instance.HasWingsEquipped();
+            if (hasWingsOutSafe && slashTimer <= 0f && thrustTimer <= 0f && !inSlashState)
+            {
+                PositionFlyingCombatArms(pRight, pUp, pFwd);
+            }
+
+            PositionShieldOnLeftArm(pRight, pUp, pFwd);
+
+            if (!Survival2D.UI.ArkonInventoryWindow.IsSwordEquipped) return;
 
             if (slashTimer > 0f || inSlashState)
             {
@@ -325,6 +334,49 @@ namespace Survival2D.Player
             if (minFootY < targetMinY)
             {
                 transform.position += Vector3.up * (targetMinY - minFootY);
+            }
+        }
+
+        private void PositionFlyingCombatArms(Vector3 pRight, Vector3 pUp, Vector3 pFwd)
+        {
+            // Right arm holding sword forward/ready while flying outside Safe
+            if (rightUpperArm != null && rightLowerArm != null)
+            {
+                Vector3 targetUpper = (pFwd * 0.45f + pRight * 0.45f - pUp * 0.72f).normalized;
+                Vector3 curUpper = (rightLowerArm.position - rightUpperArm.position).normalized;
+                if (curUpper.sqrMagnitude > 0.001f)
+                {
+                    rightUpperArm.rotation = Quaternion.FromToRotation(curUpper, targetUpper) * rightUpperArm.rotation;
+                }
+            }
+            if (rightLowerArm != null && rightHand != null)
+            {
+                Vector3 targetFore = (pFwd * 0.85f + pUp * 0.30f + pRight * 0.12f).normalized;
+                Vector3 curFore = (rightHand.position - rightLowerArm.position).normalized;
+                if (curFore.sqrMagnitude > 0.001f)
+                {
+                    rightLowerArm.rotation = Quaternion.FromToRotation(curFore, targetFore) * rightLowerArm.rotation;
+                }
+            }
+
+            // Left arm holding shield in front-left guard while flying outside Safe
+            if (leftUpperArm != null && leftLowerArm != null)
+            {
+                Vector3 targetUpperL = (pFwd * 0.42f - pRight * 0.55f - pUp * 0.65f).normalized;
+                Vector3 curUpperL = (leftLowerArm.position - leftUpperArm.position).normalized;
+                if (curUpperL.sqrMagnitude > 0.001f)
+                {
+                    leftUpperArm.rotation = Quaternion.FromToRotation(curUpperL, targetUpperL) * leftUpperArm.rotation;
+                }
+            }
+            if (leftLowerArm != null && leftHand != null)
+            {
+                Vector3 targetForeL = (pFwd * 0.78f - pRight * 0.40f + pUp * 0.25f).normalized;
+                Vector3 curForeL = (leftHand.position - leftLowerArm.position).normalized;
+                if (curForeL.sqrMagnitude > 0.001f)
+                {
+                    leftLowerArm.rotation = Quaternion.FromToRotation(curForeL, targetForeL) * leftLowerArm.rotation;
+                }
             }
         }
 
