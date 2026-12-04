@@ -229,6 +229,7 @@ namespace Survival2D.Player
                 heroAnimator.SetBool(HasWingsHash, hasWingsEquipped);
                 Vector3 v = rb.linearVelocity;
                 bool isBlocking = playerHealth != null && playerHealth.IsBlocking;
+                HeroWingFlapAnimator.IsBlockingPose = isBlocking;
                 float horizSpeed = (attackMoveLockTimer > 0f || isBlocking) ? 0f : new Vector2(v.x, v.z).magnitude;
                 heroAnimator.SetFloat(SpeedHash, horizSpeed, (attackMoveLockTimer > 0f || isBlocking) ? 0.01f : 0.08f, Time.deltaTime);
 
@@ -583,6 +584,11 @@ namespace Survival2D.Player
             if (hasWingsEquipped && !isInWater)
             {
                 rb.useGravity = false;
+                if (playerHealth != null && playerHealth.IsBlocking)
+                {
+                    rb.linearVelocity = Vector3.zero;
+                    return;
+                }
                 float baseGroundY = isOnBridge ? currentBridgeY : 0f;
                 float targetHoverY = baseGroundY + 0.36f + HeroWingFlapAnimator.CurrentFlapEased * 0.22f;
                 Vector3 p = rb.position;
@@ -650,6 +656,11 @@ namespace Survival2D.Player
             if (hasWingsEquipped && !isInWater)
             {
                 rb.useGravity = false;
+                if (playerHealth != null && playerHealth.IsBlocking)
+                {
+                    rb.linearVelocity = Vector3.zero;
+                    return;
+                }
                 float baseGroundY = isOnBridge ? currentBridgeY : 0f;
                 float targetHoverY = baseGroundY + 0.36f + HeroWingFlapAnimator.CurrentFlapEased * 0.22f;
                 Vector3 p = rb.position;

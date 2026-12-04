@@ -10,22 +10,31 @@ namespace Survival2D.Player
     public class HeroWingFlapAnimator : MonoBehaviour
     {
         public static float CurrentFlapEased { get; private set; }
+        public static bool IsBlockingPose { get; set; }
 
         private readonly List<Transform> leftPivots = new List<Transform>();
         private readonly List<Transform> rightPivots = new List<Transform>();
         private float closedAngle = -36f;
         private float openAngle = 26f;
         private float flapSpeed = 2.15f;
+        private float flapPhase;
+        private float currentEased = 0.5f;
         private Vector3 baseLocalPos;
         private Vector3 baseLocalScale;
+        private Transform heroRoot;
+        private Transform leftShoulderBone;
+        private Transform rightShoulderBone;
         private bool initialized;
 
-        public void Initialize(bool wingspanAlongZ, Transform backBone = null)
+        public void Initialize(bool wingspanAlongZ, Transform playerRoot = null, Transform leftShoulder = null, Transform rightShoulder = null)
         {
             if (initialized) return;
             initialized = true;
             baseLocalPos = transform.localPosition;
             baseLocalScale = transform.localScale;
+            heroRoot = playerRoot;
+            leftShoulderBone = leftShoulder;
+            rightShoulderBone = rightShoulder;
 
             var meshFilters = GetComponentsInChildren<MeshFilter>(true);
             for (int f = 0; f < meshFilters.Length; f++)
@@ -137,8 +146,19 @@ namespace Survival2D.Player
         {
             if (!initialized) return;
 
-            float wave = 0.5f + 0.5f * Mathf.Sin(Time.time * flapSpeed);
-            float eased = Mathf.SmoothStep(0f, 1f, wave);
+            if (IsBlockingPose)
+            {
+                // Hold wings wide open while blocking so only character breathing remains
+                currentEased = Mathf.MoveTowards(currentEased, 1.0f, Time.deltaTime * 6.0f);
+            }
+            else
+            {
+                flapPhase += Time.deltaTime * flapSpeed;
+                float wave = 0.5f + 0.5f * Mathf.Sin(flapPhase);
+                currentEased = Mathf.SmoothStep(0f, 1f, wave);
+            }
+
+            float eased = currentEased;
             CurrentFlapEased = eased;
             float yawAngle = Mathf.Lerp(closedAngle, openAngle, eased);
             float liftAngle = Mathf.Lerp(-8f, 18f, eased);
@@ -163,6 +183,29 @@ namespace Survival2D.Player
             Vector3 lp = baseLocalPos;
             lp.y += (eased - 0.5f) * 0.04f;
             transform.localPosition = lp;
+        }
+
+        private void LateUpdate()
+        {
+            if (!initialized || heroRoot == null || leftShoulderBone == null || rightShoulderBone == null) return;
+
+            Vector3 shoulderRight = rightShoulderBone.position - leftShoulderBone.position;
+            if (shoulderRight.sqrMagnitude < 0.0001f) return;
+            shoulderRight.Normalize();
+
+            Vector3 flatRight = Vector3.ProjectOnPlane(shoulderRight, heroRoot.up);
+            float yawDelta = flatRight.sqrMagnitude > 0.0001f
+                ? Vector3.SignedAngle(heroRoot.right, flatRight.normalized, heroRoot.up)
+                : 0f;
+            float rollDelta = flatRight.sqrMagnitude > 0.0001f
+                ? Vector3.SignedAngle(flatRight.normalized, shoulderRight, heroRoot.forward)
+                : 0f;
+
+            yawDelta = Mathf.Clamp(yawDelta, -45f, 45f);
+            rollDelta = Mathf.Clamp(rollDelta, -22f, 22f);
+
+            Quaternion targetRot = Quaternion.Euler(-8f, yawDelta, rollDelta);
+            transform.localRotation = Quaternion.Slerp(transform.localRotation, targetRot, Time.deltaTime * 18f);
         }
     }
 }

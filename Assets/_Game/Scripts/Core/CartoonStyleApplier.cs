@@ -1946,15 +1946,12 @@ namespace Survival2D.Core
             StylizeHierarchy(wingsInst, colorTint: Color.white, saturation: 1.0f, outlineWidth: 0.024f, rampSmooth: 0.015f);
 
             Animator anim = player.GetComponentInChildren<Animator>();
-            Transform backBone = anim != null && anim.isHuman
-                ? (anim.GetBoneTransform(HumanBodyBones.UpperChest)
-                   ?? anim.GetBoneTransform(HumanBodyBones.Chest)
-                   ?? anim.GetBoneTransform(HumanBodyBones.Spine))
-                : null;
+            Transform leftShoulder = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.LeftUpperArm) : null;
+            Transform rightShoulder = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.RightUpperArm) : null;
 
             var flap = wingsPivot.GetComponent<Survival2D.Player.HeroWingFlapAnimator>()
                     ?? wingsPivot.gameObject.AddComponent<Survival2D.Player.HeroWingFlapAnimator>();
-            flap.Initialize(wingspanAlongZ, backBone);
+            flap.Initialize(wingspanAlongZ, player.transform, leftShoulder, rightShoulder);
         }
 
         private void ApplyVibrantPlayerCartoonParams(GameObject player)
