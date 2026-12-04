@@ -72,6 +72,7 @@ namespace Survival2D.World
                     r.receiveShadows = false;
                     if (!hasB) { b = r.bounds; hasB = true; }
                     else b.Encapsulate(r.bounds);
+                    ApplyYellowCartoonCoinMaterial(r);
                 }
                 if (hasB && b.size.y > 0.001f)
                 {
@@ -212,15 +213,74 @@ namespace Survival2D.World
             pickup.startY = spawnPos.y;
         }
 
+        private static void ApplyYellowCartoonCoinMaterial(Renderer rend)
+        {
+            Shader toonShader = Shader.Find("Survival2D/ComicToonURP");
+            if (toonShader == null)
+            {
+                rend.sharedMaterial = GetCoinMaterial();
+                return;
+            }
+
+            Material[] mats = rend.sharedMaterials;
+            bool changed = false;
+            Color yellowCartoon = new Color(1.0f, 0.88f, 0.12f, 1f);
+            Color warmShadow = new Color(0.58f, 0.36f, 0.04f, 1f);
+
+            for (int i = 0; i < mats.Length; i++)
+            {
+                Material src = mats[i];
+                var mat = new Material(toonShader);
+                mat.name = (src != null ? src.name : "BetaCoin") + "_YellowCartoon";
+                mat.enableInstancing = true;
+
+                Texture tex = null;
+                if (src != null)
+                {
+                    if (src.HasProperty("_BaseMap")) tex = src.GetTexture("_BaseMap");
+                    if (tex == null && src.HasProperty("_MainTex")) tex = src.GetTexture("_MainTex");
+                    if (tex == null && src.HasProperty("baseColorTexture")) tex = src.GetTexture("baseColorTexture");
+                }
+                if (tex != null) mat.SetTexture("_BaseMap", tex);
+
+                mat.SetColor("_BaseColor", yellowCartoon);
+                mat.SetColor("_ShadowColor", warmShadow);
+                mat.SetColor("_OutlineColor", Color.black);
+                mat.SetFloat("_OutlineWidth", 0.032f);
+                mat.SetFloat("_RampThreshold", 0.35f);
+                mat.SetFloat("_RampSmooth", 0.014f);
+                mat.SetFloat("_Saturation", 1.50f);
+                mat.SetFloat("_ColorLift", 0.08f);
+                mat.SetFloat("_SpecStrength", 0.32f);
+
+                mats[i] = mat;
+                changed = true;
+            }
+
+            if (changed) rend.sharedMaterials = mats;
+        }
+
         private static Material GetCoinMaterial()
         {
             if (sharedCoinMat != null) return sharedCoinMat;
-            Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
+            Shader sh = Shader.Find("Survival2D/ComicToonURP");
+            if (sh == null) sh = Shader.Find("Universal Render Pipeline/Unlit");
             if (sh == null) sh = Shader.Find("Sprites/Default");
             sharedCoinMat = new Material(sh);
-            Color gold = new Color(1f, 0.82f, 0.18f, 1f);
+            Color gold = new Color(1f, 0.88f, 0.12f, 1f);
             sharedCoinMat.SetColor("_BaseColor", gold);
             sharedCoinMat.color = gold;
+            if (sh.name == "Survival2D/ComicToonURP")
+            {
+                sharedCoinMat.SetColor("_ShadowColor", new Color(0.58f, 0.36f, 0.04f, 1f));
+                sharedCoinMat.SetColor("_OutlineColor", Color.black);
+                sharedCoinMat.SetFloat("_OutlineWidth", 0.032f);
+                sharedCoinMat.SetFloat("_RampThreshold", 0.35f);
+                sharedCoinMat.SetFloat("_RampSmooth", 0.014f);
+                sharedCoinMat.SetFloat("_Saturation", 1.50f);
+                sharedCoinMat.SetFloat("_ColorLift", 0.08f);
+                sharedCoinMat.SetFloat("_SpecStrength", 0.32f);
+            }
             return sharedCoinMat;
         }
 
