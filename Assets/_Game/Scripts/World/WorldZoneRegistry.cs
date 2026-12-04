@@ -132,6 +132,18 @@ namespace Survival2D.World
                 center = new Vector3(0f, 0f, -58f),
                 halfExtents = new Vector2(28f, 26f)
             });
+
+            Zones.Add(new WorldZoneInfo
+            {
+                zoneId = "terras_ermas",
+                displayName = "Terras Ermas de Arkon",
+                subtitle = "Território Selvagem • Nv. Recomendado 3+",
+                zoneType = WorldZoneType.Wilderness,
+                recommendedLevel = 3,
+                isSafeZone = false,
+                center = new Vector3(0f, 0f, 58f),
+                halfExtents = new Vector2(28f, 26f)
+            });
         }
 
         public static void RegisterZone(WorldZoneInfo zone)

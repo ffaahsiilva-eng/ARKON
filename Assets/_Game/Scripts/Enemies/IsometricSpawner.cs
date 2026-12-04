@@ -186,7 +186,7 @@ namespace Survival2D.Enemies
 
         private Vector3 SampleRandomPointOutsideGates(float minEdge, float maxEdge)
         {
-            int side = Random.Range(0, 5);
+            int side = Random.Range(0, 6);
             float depth = Random.Range(minEdge, maxEdge);
             float along = Random.Range(-maxEdge, maxEdge);
 
@@ -196,7 +196,8 @@ namespace Survival2D.Enemies
                 1 => new Vector3(along, 0.08f, -depth),                          // South outside gate
                 2 => new Vector3(depth, 0.08f, along),                           // East outside gate
                 3 => new Vector3(-depth, 0.08f, along),                          // West outside gate
-                _ => new Vector3(Random.Range(-23f, 23f), 0.08f, Random.Range(-80f, -38f)), // Bosque de Aurelia
+                4 => new Vector3(Random.Range(-23f, 23f), 0.08f, Random.Range(-80f, -38f)), // Bosque de Aurelia
+                _ => new Vector3(Random.Range(-23f, 23f), 0.08f, Random.Range(38f, 80f)),   // Terras Ermas
             };
         }
 
@@ -213,7 +214,7 @@ namespace Survival2D.Enemies
                 float dist = Random.Range(minMonsterSpacingInGroup * 0.9f, groupSpreadRadius);
                 Vector3 candidate = groupCenter + new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
                 candidate.x = Mathf.Clamp(candidate.x, -outerLimit, outerLimit);
-                candidate.z = Mathf.Clamp(candidate.z, -82f, outerLimit);
+                candidate.z = Mathf.Clamp(candidate.z, -82f, 82f);
                 candidate.y = 0.08f;
 
                 if (Physics.Raycast(new Vector3(candidate.x, 12f, candidate.z), Vector3.down, out RaycastHit groundHit, 25f, ~0, QueryTriggerInteraction.Ignore))
@@ -344,7 +345,7 @@ namespace Survival2D.Enemies
                 Vector3 candidate = player.position + new Vector3(rand2D.x, 0f, rand2D.y);
                 float outerLimit = Mathf.Max(arenaHalfBounds, SafeZone.OuterWildernessHalfBounds);
                 candidate.x = Mathf.Clamp(candidate.x, -outerLimit, outerLimit);
-                candidate.z = Mathf.Clamp(candidate.z, -82f, outerLimit);
+                candidate.z = Mathf.Clamp(candidate.z, -82f, 82f);
                 candidate.y = 0.08f;
 
                 if (Physics.Raycast(new Vector3(candidate.x, 12f, candidate.z), Vector3.down, out RaycastHit groundHit, 25f, ~0, QueryTriggerInteraction.Ignore))

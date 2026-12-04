@@ -217,6 +217,7 @@ namespace Survival2D.Core
             EnsureRuntimeGrassNearTrees();
             ScatterCartoonRocksOnGrass();
             EnsureBosqueAureliaMap();
+            EnsureTerrasErmasMap();
             ShrinkAmbientParticles();
 
             // 4. All Houses, Trees, Walls & Grounds (Unified colorful hand-drawn cartoon look)
@@ -1269,12 +1270,12 @@ namespace Survival2D.Core
                 meshColliders.Add(mc);
             }
 
-            // Trim BackdropBase so it stops at z = -35.2f and never pokes through MapaBosque's lower courtyards
+            // Trim BackdropBase so it stops at +-35.2f and never pokes through MapaBosque or MapaErmas
             var backdrop = GameObject.Find("BackdropBase");
             if (backdrop != null)
             {
-                backdrop.transform.localScale = new Vector3(110f, 90.2f, 1f);
-                backdrop.transform.position = new Vector3(0f, backdrop.transform.position.y, 9.9f);
+                backdrop.transform.localScale = new Vector3(110f, 70.4f, 1f);
+                backdrop.transform.position = new Vector3(0f, backdrop.transform.position.y, 0f);
             }
 
             // Sample the entrance road (+Z side) so the threshold aligns flush with the South bridge at y = 0.02f
@@ -1305,6 +1306,102 @@ namespace Survival2D.Core
             }
 
             StylizeHierarchy(bosqueInst, colorTint: new Color(1.38f, 1.34f, 1.24f, 1f), saturation: 1.55f, outlineWidth: 0.022f, rampSmooth: 0.022f);
+        }
+
+        private void EnsureTerrasErmasMap()
+        {
+            if (GameObject.Find("TerrasErmas_Root") != null) return;
+
+            GameObject ermasPrefab = Resources.Load<GameObject>("Models/MapaErmas");
+            if (ermasPrefab == null) return;
+
+            Bounds mb = MeasureBounds(ermasPrefab);
+            float maxHoriz = Mathf.Max(0.5f, Mathf.Max(mb.size.x, mb.size.z));
+            const float targetMapSize = 52.0f;
+            float scale = targetMapSize / maxHoriz;
+            float scaledX = mb.size.x * scale;
+            float scaledZ = mb.size.z * scale;
+
+            var root = new GameObject("TerrasErmas_Root");
+            float centerZ = 35.6f + (scaledZ * 0.5f);
+            root.transform.position = new Vector3(0f, 0f, centerZ);
+
+            // Safety net ground collider underneath the 3D map
+            var groundCol = root.AddComponent<BoxCollider>();
+            groundCol.size = new Vector3(scaledX + 10f, 2f, scaledZ + 10f);
+            groundCol.center = new Vector3(0f, -1.6f, 0f);
+
+            var ermasInst = Instantiate(ermasPrefab, root.transform, false);
+            ermasInst.name = "MapaErmas_3D";
+            ermasInst.transform.localScale = Vector3.one * scale;
+            ermasInst.transform.localRotation = Quaternion.identity;
+            Vector3 centerOff = new Vector3(-mb.center.x * scale, 0f, -mb.center.z * scale);
+            ermasInst.transform.localPosition = new Vector3(
+                centerOff.x,
+                -mb.min.y * scale,
+                centerOff.z
+            );
+
+            // Remove everything in the Terras Ermas area (houses, trees, grass, rocks) so nothing overlaps
+            float minErmasZ = 34.6f;
+            float maxErmasZ = 35.6f + scaledZ + 3.0f;
+            float halfErmasX = scaledX * 0.5f + 3.0f;
+            var sceneTransforms = FindObjectsByType<Transform>();
+            for (int i = 0; i < sceneTransforms.Length; i++)
+            {
+                Transform t = sceneTransforms[i];
+                if (t == null || t == root.transform || t.IsChildOf(root.transform)) continue;
+                string n = t.name;
+                if (!n.StartsWith("OuterHouse_N") && !n.StartsWith("OuterTree_N")
+                    && !n.StartsWith("CartoonGrass_") && !n.StartsWith("VillageRock_"))
+                {
+                    continue;
+                }
+                Vector3 p = t.position;
+                if (p.z >= minErmasZ && p.z <= maxErmasZ && Mathf.Abs(p.x) <= halfErmasX)
+                {
+                    Destroy(t.gameObject);
+                }
+            }
+
+            foreach (var col in ermasInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
+            var meshColliders = new System.Collections.Generic.List<MeshCollider>();
+            foreach (var mf in ermasInst.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf == null || mf.sharedMesh == null) continue;
+                var mc = mf.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = mf.sharedMesh;
+                meshColliders.Add(mc);
+            }
+
+            // Sample the entrance road (-Z side) so the threshold aligns flush with the North bridge at y = 0.02f
+            float entranceFloorY = float.MaxValue;
+            Vector3[] entranceSamples =
+            {
+                new Vector3(0f, 0f, -scaledZ * 0.44f),
+                new Vector3(0f, 0f, -scaledZ * 0.38f),
+                new Vector3(0f, 0f, -scaledZ * 0.30f),
+                new Vector3(0f, 0f, 0f),
+            };
+            for (int s = 0; s < entranceSamples.Length; s++)
+            {
+                Ray ray = new Ray(root.transform.position + entranceSamples[s] + Vector3.up * 25f, Vector3.down);
+                for (int c = 0; c < meshColliders.Count; c++)
+                {
+                    if (meshColliders[c].Raycast(ray, out RaycastHit hit, 50f))
+                    {
+                        if (hit.point.y < entranceFloorY) entranceFloorY = hit.point.y;
+                    }
+                }
+            }
+            if (entranceFloorY < float.MaxValue)
+            {
+                Vector3 lp = ermasInst.transform.localPosition;
+                lp.y += (0.02f - entranceFloorY);
+                ermasInst.transform.localPosition = lp;
+            }
+
+            StylizeHierarchy(ermasInst, colorTint: new Color(1.38f, 1.34f, 1.24f, 1f), saturation: 1.55f, outlineWidth: 0.022f, rampSmooth: 0.022f);
         }
 
         private void EnsureCityMoatWater()
