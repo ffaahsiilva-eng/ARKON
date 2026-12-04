@@ -100,6 +100,13 @@ namespace Survival2D.Player
             autoPath.Clear();
             autoPathIndex = 0;
         }
+
+        public bool RestoreStaminaPercent(float fraction)
+        {
+            if (currentStamina >= maxStamina - 0.01f) return false;
+            currentStamina = Mathf.Min(maxStamina, currentStamina + maxStamina * Mathf.Clamp01(fraction));
+            return true;
+        }
         public float StaminaNormalized => maxStamina > 0f ? currentStamina / maxStamina : 1f;
         public float StaminaPercent => Mathf.RoundToInt(StaminaNormalized * 100f);
 

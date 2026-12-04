@@ -3,13 +3,15 @@ using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using Survival2D.Core;
 using Survival2D.Inventory;
+using Survival2D.NPC;
+using Survival2D.Player;
 using Survival2D.Weapons;
 
 namespace Survival2D.UI
 {
     /// <summary>
-    /// Connects the Dragon Bottom HUD buttons (Inventory backpack) and quick-action slots (1, Q, E)
-    /// with cooldown overlays and keybind triggers without modifying existing character controllers.
+    /// Connects the Dragon Bottom HUD buttons (Inventory backpack) and quick-action slots:
+    /// Slot 1 (Quick Heal), Slot Q (Red HP Potion - 10% HP), Slot E (Blue Resistance Potion - 10% Stamina).
     /// </summary>
     public class DragonBarController : MonoBehaviour
     {
@@ -20,31 +22,37 @@ namespace Survival2D.UI
 
         private Text qCdText;
         private Image qCdOverlay;
+        private RawImage qPotionIcon;
+        private Text qQtyText;
         private float qCooldown;
-        private const float QMaxCd = 3.5f;
+        private const float QMaxCd = 1.5f;
 
         private Text eCdText;
         private Image eCdOverlay;
+        private RawImage ePotionIcon;
+        private Text eQtyText;
         private float eCooldown;
-        private const float EMaxCd = 5.0f;
+        private const float EMaxCd = 1.5f;
 
         private InventoryUIController invUi;
+        private HeroPreviewStudio previewStudio;
         private SwordAttack swordAttack;
         private Health playerHealth;
+        private IsometricPlayerController isoPlayer;
 
         public void Initialize(Transform barRoot, float barHeight)
         {
             // Backpack button over the 2nd circular icon on the left side of the Dragon Bar
             CreateIconButton(barRoot, "BackpackBtn", new Vector2(0.171f, 0.485f), barHeight * 0.115f, ToggleInventory);
 
-            // Slot 1 (Quick Heal Potion)
-            CreateSlotOverlay(barRoot, "Slot1_Heal", new Vector2(0.292f, 0.480f), barHeight * 0.125f, out healCdOverlay, out healCdText, UseQuickHeal);
+            // Slot 1 (Quick Heal)
+            CreateSlotOverlay(barRoot, "Slot1_Heal", new Vector2(0.292f, 0.480f), barHeight * 0.125f, out healCdOverlay, out healCdText, out _, out _, UseQuickHeal);
 
-            // Slot Q (Piercing Thrust Skill)
-            CreateSlotOverlay(barRoot, "SlotQ_Thrust", new Vector2(0.578f, 0.480f), barHeight * 0.125f, out qCdOverlay, out qCdText, UseThrustSkill);
+            // Slot Q (Red HP Potion - 10% Max HP)
+            CreateSlotOverlay(barRoot, "SlotQ_HpPotion", new Vector2(0.578f, 0.480f), barHeight * 0.125f, out qCdOverlay, out qCdText, out qPotionIcon, out qQtyText, UseHpPotionQ);
 
-            // Slot E (Whirlwind Cleave Skill)
-            CreateSlotOverlay(barRoot, "SlotE_Cleave", new Vector2(0.621f, 0.480f), barHeight * 0.125f, out eCdOverlay, out eCdText, UseCleaveSkill);
+            // Slot E (Blue Resistance Potion - 10% Max Stamina)
+            CreateSlotOverlay(barRoot, "SlotE_ResPotion", new Vector2(0.621f, 0.480f), barHeight * 0.125f, out eCdOverlay, out eCdText, out ePotionIcon, out eQtyText, UseResistancePotionE);
         }
 
         private void Update()
@@ -56,21 +64,70 @@ namespace Survival2D.UI
             UpdateCooldownVisual(healCooldown, HealMaxCd, healCdOverlay, healCdText);
             UpdateCooldownVisual(qCooldown, QMaxCd, qCdOverlay, qCdText);
             UpdateCooldownVisual(eCooldown, EMaxCd, eCdOverlay, eCdText);
+            RefreshPotionSlotVisuals();
 
             if (Time.timeScale <= 0f || Keyboard.current == null) return;
 
             if (Keyboard.current.digit1Key.wasPressedThisFrame) UseQuickHeal();
-            if (Keyboard.current.qKey.wasPressedThisFrame) UseThrustSkill();
-            if (Keyboard.current.eKey.wasPressedThisFrame) UseCleaveSkill();
+            if (Keyboard.current.qKey.wasPressedThisFrame) UseHpPotionQ();
+            if (Keyboard.current.eKey.wasPressedThisFrame && !IsNearAnyNpc()) UseResistancePotionE();
+        }
+
+        private void RefreshPotionSlotVisuals()
+        {
+            if (previewStudio == null) previewStudio = FindAnyObjectByType<HeroPreviewStudio>();
+            var inv = InventoryManager.Instance;
+            int hpCount = inv != null ? inv.GetItemCount("potion_health_small") : 0;
+            int resCount = inv != null ? inv.GetItemCount("elixir_strength") : 0;
+
+            if (qPotionIcon != null)
+            {
+                if (previewStudio != null && previewStudio.HealthPotionTexture != null)
+                    qPotionIcon.texture = previewStudio.HealthPotionTexture;
+                qPotionIcon.enabled = qPotionIcon.texture != null;
+                qPotionIcon.color = hpCount > 0 ? Color.white : new Color(1f, 1f, 1f, 0.30f);
+            }
+            if (qQtyText != null)
+            {
+                qQtyText.text = hpCount > 0 ? hpCount.ToString() : "0";
+                qQtyText.color = hpCount > 0 ? Color.white : new Color(1f, 0.45f, 0.45f, 0.85f);
+            }
+
+            if (ePotionIcon != null)
+            {
+                if (previewStudio != null && previewStudio.ElixirTexture != null)
+                    ePotionIcon.texture = previewStudio.ElixirTexture;
+                ePotionIcon.enabled = ePotionIcon.texture != null;
+                ePotionIcon.color = resCount > 0 ? Color.white : new Color(1f, 1f, 1f, 0.30f);
+            }
+            if (eQtyText != null)
+            {
+                eQtyText.text = resCount > 0 ? resCount.ToString() : "0";
+                eQtyText.color = resCount > 0 ? Color.white : new Color(1f, 0.45f, 0.45f, 0.85f);
+            }
+        }
+
+        private bool IsNearAnyNpc()
+        {
+            CachePlayerRefs();
+            if (playerHealth == null) return false;
+            var npcs = FindObjectsByType<NpcInteractable>();
+            for (int i = 0; i < npcs.Length; i++)
+            {
+                if (npcs[i] != null && Vector3.Distance(npcs[i].transform.position, playerHealth.transform.position) <= 3.3f)
+                    return true;
+            }
+            return false;
         }
 
         private void CachePlayerRefs()
         {
-            if (playerHealth != null && swordAttack != null) return;
+            if (playerHealth != null && swordAttack != null && isoPlayer != null) return;
             var p = GameObject.FindGameObjectWithTag("Player");
             if (p == null) return;
             if (playerHealth == null) playerHealth = p.GetComponent<Health>();
             if (swordAttack == null) swordAttack = p.GetComponent<SwordAttack>();
+            if (isoPlayer == null) isoPlayer = p.GetComponent<IsometricPlayerController>();
         }
 
         private void ToggleInventory()
@@ -90,28 +147,29 @@ namespace Survival2D.UI
             healCooldown = HealMaxCd;
         }
 
-        private void UseThrustSkill()
+        private void UseHpPotionQ()
         {
             if (qCooldown > 0f) return;
             CachePlayerRefs();
-            if (swordAttack == null || (playerHealth != null && playerHealth.IsDead)) return;
-            if (SafeZone.IsInsideSafePlaza(swordAttack.transform.position, -0.15f)) return;
+            if (playerHealth == null || playerHealth.IsDead) return;
+            if (playerHealth.CurrentHealth >= playerHealth.MaxHealth) return;
+            if (InventoryManager.Instance == null || !InventoryManager.Instance.TryConsumeItemById("potion_health_small", 1)) return;
 
-            if (swordAttack.TriggerSkillThrust())
-            {
-                qCooldown = QMaxCd;
-            }
+            int healAmount = Mathf.Max(1, Mathf.RoundToInt(playerHealth.MaxHealth * 0.10f));
+            playerHealth.Heal(healAmount);
+            qCooldown = QMaxCd;
         }
 
-        private void UseCleaveSkill()
+        private void UseResistancePotionE()
         {
             if (eCooldown > 0f) return;
             CachePlayerRefs();
-            if (swordAttack == null || (playerHealth != null && playerHealth.IsDead)) return;
-            if (SafeZone.IsInsideSafePlaza(swordAttack.transform.position, -0.15f)) return;
+            if (isoPlayer == null || (playerHealth != null && playerHealth.IsDead)) return;
+            if (InventoryManager.Instance == null || InventoryManager.Instance.GetItemCount("elixir_strength") <= 0) return;
 
-            if (swordAttack.TriggerSkillWhirlwind())
+            if (isoPlayer.RestoreStaminaPercent(0.10f))
             {
+                InventoryManager.Instance.TryConsumeItemById("elixir_strength", 1);
                 eCooldown = EMaxCd;
             }
         }
@@ -155,6 +213,8 @@ namespace Survival2D.UI
             float size,
             out Image cdOverlay,
             out Text cdText,
+            out RawImage potionIcon,
+            out Text qtyText,
             UnityEngine.Events.UnityAction onClick)
         {
             var go = new GameObject(name);
@@ -171,6 +231,35 @@ namespace Survival2D.UI
             var btn = go.AddComponent<Button>();
             btn.transition = Selectable.Transition.None;
             btn.onClick.AddListener(onClick);
+
+            var iconGo = new GameObject("PotionIcon");
+            iconGo.transform.SetParent(go.transform, false);
+            var iconRt = iconGo.AddComponent<RectTransform>();
+            iconRt.anchorMin = Vector2.zero;
+            iconRt.anchorMax = Vector2.one;
+            iconRt.offsetMin = new Vector2(2f, 2f);
+            iconRt.offsetMax = new Vector2(-2f, -2f);
+            potionIcon = iconGo.AddComponent<RawImage>();
+            potionIcon.raycastTarget = false;
+            potionIcon.enabled = false;
+
+            var qtyGo = new GameObject("QtyText");
+            qtyGo.transform.SetParent(go.transform, false);
+            var qtyRt = qtyGo.AddComponent<RectTransform>();
+            qtyRt.anchorMin = Vector2.zero;
+            qtyRt.anchorMax = Vector2.one;
+            qtyRt.offsetMin = new Vector2(2f, 1f);
+            qtyRt.offsetMax = new Vector2(-3f, -2f);
+            qtyText = qtyGo.AddComponent<Text>();
+            qtyText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            qtyText.fontSize = 11;
+            qtyText.fontStyle = FontStyle.Bold;
+            qtyText.alignment = TextAnchor.LowerRight;
+            qtyText.color = Color.white;
+            qtyText.raycastTarget = false;
+            var qtyOut = qtyGo.AddComponent<Outline>();
+            qtyOut.effectColor = Color.black;
+            qtyOut.effectDistance = new Vector2(1f, -1f);
 
             var cdGo = new GameObject("Cooldown");
             cdGo.transform.SetParent(go.transform, false);

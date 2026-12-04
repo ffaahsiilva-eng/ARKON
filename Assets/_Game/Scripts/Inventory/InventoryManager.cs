@@ -109,12 +109,18 @@ namespace Survival2D.Inventory
             placedIndex = -1;
             if (newItem == null || !newItem.IsValid) return false;
 
+            int targetTab = (newItem.Data.category == ItemCategory.Consumivel || newItem.Data.category == ItemCategory.Pergaminho)
+                ? 1
+                : ActiveTab;
+            List<InventoryItem> targetList = tabSlots[targetTab];
+            EnsureTabSize(targetList);
+
             // Stack onto existing compatible slots first
             if (newItem.Data.maxStack > 1)
             {
-                for (int i = 0; i < slots.Count; i++)
+                for (int i = 0; i < targetList.Count; i++)
                 {
-                    InventoryItem cur = slots[i];
+                    InventoryItem cur = targetList[i];
                     if (cur != null && cur.CanStackWith(newItem) && cur.quantity < cur.Data.maxStack)
                     {
                         int space = cur.Data.maxStack - cur.quantity;
@@ -125,7 +131,7 @@ namespace Survival2D.Inventory
                         if (newItem.quantity <= 0)
                         {
                             OnInventoryChanged?.Invoke();
-                            OnItemAcquired?.Invoke(i);
+                            if (targetTab == ActiveTab) OnItemAcquired?.Invoke(i);
                             SaveAll();
                             return true;
                         }
@@ -133,13 +139,65 @@ namespace Survival2D.Inventory
                 }
             }
 
-            int free = FindFirstFreeSlot();
+            int free = -1;
+            for (int i = 0; i < targetList.Count; i++)
+            {
+                if (targetList[i] == null || !targetList[i].IsValid) { free = i; break; }
+            }
             if (free < 0) return false;
 
-            slots[free] = newItem;
+            targetList[free] = newItem;
             placedIndex = free;
             OnInventoryChanged?.Invoke();
-            OnItemAcquired?.Invoke(free);
+            if (targetTab == ActiveTab) OnItemAcquired?.Invoke(free);
+            SaveAll();
+            return true;
+        }
+
+        private void EnsureTabSize(List<InventoryItem> list)
+        {
+            while (list.Count < Capacity) list.Add(null);
+        }
+
+        public int GetItemCount(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return 0;
+            int total = 0;
+            for (int t = 0; t < TabCount; t++)
+            {
+                var list = tabSlots[t];
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (list[i] != null && list[i].IsValid && list[i].itemId == itemId)
+                        total += list[i].quantity;
+                }
+            }
+            return total;
+        }
+
+        public bool TryConsumeItemById(string itemId, int amount = 1)
+        {
+            if (string.IsNullOrEmpty(itemId) || amount <= 0) return false;
+            if (GetItemCount(itemId) < amount) return false;
+
+            int remaining = amount;
+            int[] tabOrder = { 1, 0, 2 };
+            for (int ti = 0; ti < tabOrder.Length && remaining > 0; ti++)
+            {
+                var list = tabSlots[tabOrder[ti]];
+                for (int i = 0; i < list.Count && remaining > 0; i++)
+                {
+                    var cur = list[i];
+                    if (cur == null || !cur.IsValid || cur.itemId != itemId) continue;
+
+                    int take = Mathf.Min(remaining, cur.quantity);
+                    cur.quantity -= take;
+                    remaining -= take;
+                    if (cur.quantity <= 0) list[i] = null;
+                }
+            }
+
+            OnInventoryChanged?.Invoke();
             SaveAll();
             return true;
         }
