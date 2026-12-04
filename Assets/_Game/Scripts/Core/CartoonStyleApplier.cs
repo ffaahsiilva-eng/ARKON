@@ -210,13 +210,13 @@ namespace Survival2D.Core
             ReplacePlazaBenchesWithTripoModel();
             ReplaceWallsWithMuroBaixo();
             EnsureCityMoatWater();
-            EnsureBosqueAureliaMap();
             OrganizeVillageHouses();
             ApplyRoadBrickTextureAndHousePaths();
             var oldLake = GameObject.Find("VillageLake_Root");
             if (oldLake != null) Destroy(oldLake);
             EnsureRuntimeGrassNearTrees();
             ScatterCartoonRocksOnGrass();
+            EnsureBosqueAureliaMap();
             ShrinkAmbientParticles();
 
             // 4. All Houses, Trees, Walls & Grounds (Unified colorful hand-drawn cartoon look)
@@ -1228,14 +1228,36 @@ namespace Survival2D.Core
             var bosqueInst = Instantiate(bosquePrefab, root.transform, false);
             bosqueInst.name = "MapaBosque_3D";
             bosqueInst.transform.localScale = Vector3.one * scale;
-            // Rotate 180 deg so the entrance gate faces +Z toward the South bridge
-            bosqueInst.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            // Rotate 90 deg so the stone entrance gate faces +Z directly toward the South bridge
+            bosqueInst.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
             Vector3 centerOff = bosqueInst.transform.localRotation * new Vector3(-mb.center.x * scale, 0f, -mb.center.z * scale);
             bosqueInst.transform.localPosition = new Vector3(
                 centerOff.x,
                 -mb.min.y * scale,
                 centerOff.z
             );
+
+            // Clear any outer houses, trees, grass, or rocks overlapping the Bosque de Aurelia footprint
+            float minBosqueZ = -34.6f;
+            float maxBosqueDepth = -35.6f - scaledZ - 3.0f;
+            float halfBosqueX = scaledX * 0.5f + 3.0f;
+            var sceneTransforms = FindObjectsByType<Transform>();
+            for (int i = 0; i < sceneTransforms.Length; i++)
+            {
+                Transform t = sceneTransforms[i];
+                if (t == null || t == root.transform || t.IsChildOf(root.transform)) continue;
+                string n = t.name;
+                if (!n.StartsWith("OuterHouse_S") && !n.StartsWith("OuterTree_S")
+                    && !n.StartsWith("CartoonGrass_") && !n.StartsWith("VillageRock_"))
+                {
+                    continue;
+                }
+                Vector3 p = t.position;
+                if (p.z <= minBosqueZ && p.z >= maxBosqueDepth && Mathf.Abs(p.x) <= halfBosqueX)
+                {
+                    Destroy(t.gameObject);
+                }
+            }
 
             foreach (var col in bosqueInst.GetComponentsInChildren<Collider>(true)) Destroy(col);
             var meshColliders = new System.Collections.Generic.List<MeshCollider>();
@@ -1247,31 +1269,35 @@ namespace Survival2D.Core
                 meshColliders.Add(mc);
             }
 
-            // Sample the interior floor height of MapaBosque so the walkable ground sits flush at y = 0.02f
-            float lowestFloorY = float.MaxValue;
+            // Sample the interior walkable floor height near the center/entrance so it sits cleanly at y = 0.08f
+            var floorSamples = new System.Collections.Generic.List<float>();
             Vector3[] sampleOffsets =
             {
                 new Vector3(0f, 0f, 0f),
-                new Vector3(0f, 0f, scaledZ * 0.20f),
-                new Vector3(0f, 0f, -scaledZ * 0.20f),
-                new Vector3(scaledX * 0.15f, 0f, 0f),
-                new Vector3(-scaledX * 0.15f, 0f, 0f),
+                new Vector3(0f, 0f, scaledZ * 0.16f),
+                new Vector3(0f, 0f, -scaledZ * 0.16f),
+                new Vector3(scaledX * 0.12f, 0f, 0f),
+                new Vector3(-scaledX * 0.12f, 0f, 0f),
             };
             for (int s = 0; s < sampleOffsets.Length; s++)
             {
                 Ray ray = new Ray(root.transform.position + sampleOffsets[s] + Vector3.up * 25f, Vector3.down);
+                float bestHitY = float.MaxValue;
                 for (int c = 0; c < meshColliders.Count; c++)
                 {
                     if (meshColliders[c].Raycast(ray, out RaycastHit hit, 50f))
                     {
-                        if (hit.point.y < lowestFloorY) lowestFloorY = hit.point.y;
+                        if (hit.point.y < bestHitY) bestHitY = hit.point.y;
                     }
                 }
+                if (bestHitY < float.MaxValue) floorSamples.Add(bestHitY);
             }
-            if (lowestFloorY < float.MaxValue)
+            if (floorSamples.Count > 0)
             {
+                floorSamples.Sort();
+                float medianFloorY = floorSamples[floorSamples.Count / 2];
                 Vector3 lp = bosqueInst.transform.localPosition;
-                lp.y += (0.02f - lowestFloorY);
+                lp.y += (0.08f - medianFloorY);
                 bosqueInst.transform.localPosition = lp;
             }
 
