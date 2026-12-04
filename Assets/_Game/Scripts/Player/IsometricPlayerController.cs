@@ -79,6 +79,8 @@ namespace Survival2D.Player
         private GameObject playerRoundShadow;
         private Transform waterRippleRing;
         private bool isInWater;
+        private Collider playerCollider;
+        private int ignoredBridgeCount;
 
         // Camera rotated 45° around Y: W -> (+X,+Z), D -> (+X,-Z)
         private static readonly Vector3 IsoForward = new Vector3(1f, 0f, 1f).normalized;
@@ -247,6 +249,13 @@ namespace Survival2D.Player
 
         private void UpdateWaterSubmersion()
         {
+            if (playerCollider == null) playerCollider = GetComponent<Collider>();
+            if (playerCollider != null && ignoredBridgeCount != SafeZone.BridgeSurfaceCount)
+            {
+                SafeZone.IgnoreBridgeSurfaceCollisions(playerCollider);
+                ignoredBridgeCount = SafeZone.BridgeSurfaceCount;
+            }
+
             if (waterVisualTarget == null && heroAnimator != null)
             {
                 waterVisualTarget = heroAnimator.transform;
@@ -259,11 +268,21 @@ namespace Survival2D.Player
                 if (sh != null) playerRoundShadow = sh.gameObject;
             }
 
-            isInWater = SafeZone.IsInMoatWater(transform.position);
-            float targetOffset = isInWater
-                ? -0.68f + Mathf.Sin(Time.time * 4.2f) * 0.03f
-                : 0f;
-            currentWaterOffsetY = Mathf.MoveTowards(currentWaterOffsetY, targetOffset, Time.deltaTime * 4.8f);
+            bool onBridge = SafeZone.TrySampleBridgeHeight(transform.position, out float bridgeY);
+            isInWater = !onBridge && SafeZone.IsInMoatWater(transform.position);
+
+            float targetOffset = 0f;
+            if (onBridge)
+            {
+                targetOffset = Mathf.Max(0f, bridgeY - transform.position.y);
+            }
+            else if (isInWater)
+            {
+                targetOffset = -0.68f + Mathf.Sin(Time.time * 4.2f) * 0.03f;
+            }
+
+            float smoothSpeed = onBridge ? 14.0f : 4.8f;
+            currentWaterOffsetY = Mathf.MoveTowards(currentWaterOffsetY, targetOffset, Time.deltaTime * smoothSpeed);
 
             if (waterVisualTarget != null && hasBaseVisualLocalY)
             {

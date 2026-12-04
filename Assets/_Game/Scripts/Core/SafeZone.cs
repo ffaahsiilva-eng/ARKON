@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Survival2D.Core
@@ -142,6 +143,63 @@ namespace Survival2D.Core
             bool inNSStrip = az >= inner && az <= outer && ax <= outer && ax > bridgeHalfWidth;
             bool inEWStrip = ax >= inner && ax <= outer && az <= outer && az > bridgeHalfWidth;
             return inNSStrip || inEWStrip;
+        }
+
+        private static readonly List<Collider> BridgeSurfaceColliders = new List<Collider>();
+
+        public static void RegisterBridgeSurface(Collider col)
+        {
+            if (col == null) return;
+            BridgeSurfaceColliders.RemoveAll(c => c == null);
+            if (!BridgeSurfaceColliders.Contains(col))
+            {
+                BridgeSurfaceColliders.Add(col);
+            }
+        }
+
+        public static int BridgeSurfaceCount => BridgeSurfaceColliders.Count;
+
+        public static void IgnoreBridgeSurfaceCollisions(Collider actorCollider)
+        {
+            if (actorCollider == null) return;
+            for (int i = BridgeSurfaceColliders.Count - 1; i >= 0; i--)
+            {
+                Collider bc = BridgeSurfaceColliders[i];
+                if (bc == null)
+                {
+                    BridgeSurfaceColliders.RemoveAt(i);
+                    continue;
+                }
+                Physics.IgnoreCollision(actorCollider, bc, true);
+            }
+        }
+
+        public static bool TrySampleBridgeHeight(Vector3 worldPos, out float surfaceY)
+        {
+            Ray ray = new Ray(new Vector3(worldPos.x, 4.5f, worldPos.z), Vector3.down);
+            bool found = false;
+            float bestY = 0f;
+
+            for (int i = BridgeSurfaceColliders.Count - 1; i >= 0; i--)
+            {
+                Collider bc = BridgeSurfaceColliders[i];
+                if (bc == null)
+                {
+                    BridgeSurfaceColliders.RemoveAt(i);
+                    continue;
+                }
+                if (bc.Raycast(ray, out RaycastHit hit, 7.0f))
+                {
+                    if (hit.point.y >= 0.01f && hit.point.y <= 2.2f && (!found || hit.point.y > bestY))
+                    {
+                        bestY = hit.point.y;
+                        found = true;
+                    }
+                }
+            }
+
+            surfaceY = bestY;
+            return found;
         }
     }
 }

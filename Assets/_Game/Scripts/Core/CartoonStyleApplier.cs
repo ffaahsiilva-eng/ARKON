@@ -815,23 +815,46 @@ namespace Survival2D.Core
             // Bridge length should run perpendicular to the wall (along Z when wall is along X, along X when wall is along Z)
             bool modelAlongZ = pb.size.z >= pb.size.x;
             bool rotate90 = worldAlongX ? !modelAlongZ : modelAlongZ;
-            float scaleY = scale * 0.50f;
+            float scaleY = scale * 0.85f;
             bridge.transform.localScale = new Vector3(scale, scaleY, scale);
             bridge.transform.rotation = rotate90 ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
 
             float scaledLen = modelLen * scale;
+            float scaledWidth = modelWidth * scale;
             Vector3 outwardDir = worldAlongX
                 ? new Vector3(0f, 0f, wb.center.z >= 0f ? 1f : -1f)
                 : new Vector3(wb.center.x >= 0f ? 1f : -1f, 0f, 0f);
 
             // Start the bridge right at the end of the stone street extending outward,
-            // and lower it so the deck surface sits right at ground/water level (no clipping player's body).
+            // with its base seated cleanly at ground level.
             Vector3 centerOff = bridge.transform.rotation * new Vector3(-pb.center.x * scale, 0f, -pb.center.z * scale);
             Vector3 startAnchor = new Vector3(wb.center.x, 0f, wb.center.z) + outwardDir * (scaledLen * 0.5f - 0.15f);
-            float deckOffsetY = (pb.min.y + pb.size.y * 0.30f) * scaleY;
-            bridge.transform.position = new Vector3(startAnchor.x + centerOff.x, groundY - deckOffsetY + 0.04f, startAnchor.z + centerOff.z);
+            bridge.transform.position = new Vector3(startAnchor.x + centerOff.x, groundY - pb.min.y * scaleY - 0.05f, startAnchor.z + centerOff.z);
 
             foreach (var col in bridge.GetComponentsInChildren<Collider>(true)) Destroy(col);
+            foreach (var mf in bridge.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf == null || mf.sharedMesh == null) continue;
+                var mc = mf.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = mf.sharedMesh;
+                SafeZone.RegisterBridgeSurface(mc);
+            }
+
+            // Invisible side railing colliders so the player cannot exit off the sides of the bridge
+            Vector3 sideAxis = worldAlongX ? Vector3.right : Vector3.forward;
+            float sideOffset = Mathf.Max(1.4f, scaledWidth * 0.5f - 0.25f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var rail = new GameObject($"{bridgeName}_Rail{(side < 0 ? "L" : "R")}");
+                rail.transform.SetParent(parent, false);
+                rail.tag = "Obstacle";
+                rail.transform.position = new Vector3(startAnchor.x, groundY + 1.1f, startAnchor.z) + sideAxis * (side * sideOffset);
+                var bc = rail.AddComponent<BoxCollider>();
+                bc.size = worldAlongX
+                    ? new Vector3(0.45f, 2.4f, scaledLen + 0.4f)
+                    : new Vector3(scaledLen + 0.4f, 2.4f, 0.45f);
+            }
+
             StylizeHierarchy(bridge, colorTint: new Color(1.12f, 1.08f, 1.04f, 1f), saturation: 1.45f, outlineWidth: 0.020f, rampSmooth: 0.022f);
         }
 
