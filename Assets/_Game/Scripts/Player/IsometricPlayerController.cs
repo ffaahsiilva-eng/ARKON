@@ -72,9 +72,6 @@ namespace Survival2D.Player
         private float autoRepathTimer;
         private float autoStuckTimer;
         private Vector3 autoLastProgressPos;
-        private readonly List<Transform> waterVisualChildren = new List<Transform>();
-        private readonly List<float> waterVisualBaseY = new List<float>();
-        private float currentWaterOffsetY;
         private GameObject playerRoundShadow;
         private Transform waterRippleRing;
         private bool isInWater;
@@ -87,6 +84,8 @@ namespace Survival2D.Player
         // Altura da cintura acima dos pés; calculada a partir do CapsuleCollider.
         private float heroWaistHeight = 1.3f;
         private Collider playerCollider;
+        private Collider cityGroundCollider;
+        private bool groundCollisionIgnored;
         private int ignoredBridgeCount;
 
         // Camera rotated 45° around Y: W -> (+X,+Z), D -> (+X,-Z)
@@ -263,20 +262,6 @@ namespace Survival2D.Player
                 ignoredBridgeCount = SafeZone.BridgeSurfaceCount;
             }
 
-            if (waterVisualChildren.Count == 0)
-            {
-                for (int i = 0; i < transform.childCount; i++)
-                {
-                    Transform ch = transform.GetChild(i);
-                    string n = ch.name;
-                    if (n == "PlayerRoundShadow" || n == "PlayerWaterRipple" || n == "PlayerGroundCircle") continue;
-                    if (ch.GetComponentInChildren<Renderer>(true) != null || ch.GetComponentInChildren<Animator>(true) != null)
-                    {
-                        waterVisualChildren.Add(ch);
-                        waterVisualBaseY.Add(ch.localPosition.y);
-                    }
-                }
-            }
             if (playerRoundShadow == null)
             {
                 var sh = transform.Find("PlayerRoundShadow");
@@ -287,31 +272,14 @@ namespace Survival2D.Player
             currentBridgeY = bridgeY;
             isInWater = !isOnBridge && SafeZone.IsInMoatWater(transform.position);
 
-            // Cintura na linha da água: afunda o visual até a cintura (heroWaistHeight
-            // acima dos pés) ficar na superfície do fosso. Usa a altura atual do
-            // personagem, então funciona tanto no fundo do fosso quanto na borda.
-            // Da cintura para baixo o corpo fica dentro da água, sem aparecer.
             if (playerCollider is CapsuleCollider cap && cap.height > 0.1f)
             {
                 heroWaistHeight = cap.height * WaistHeightFraction;
             }
-            float targetOffset = isInWater
-                ? (MoatWaterSurfaceY - transform.position.y - heroWaistHeight) + Mathf.Sin(Time.time * 4.2f) * 0.03f
-                : 0f;
-            currentWaterOffsetY = Mathf.MoveTowards(currentWaterOffsetY, targetOffset, Time.deltaTime * 5.2f);
-
-            for (int i = 0; i < waterVisualChildren.Count; i++)
-            {
-                Transform ch = waterVisualChildren[i];
-                if (ch == null) continue;
-                Vector3 lp = ch.localPosition;
-                lp.y = waterVisualBaseY[i] + currentWaterOffsetY;
-                ch.localPosition = lp;
-            }
 
             if (playerRoundShadow != null)
             {
-                bool showShadow = currentWaterOffsetY > -0.15f;
+                bool showShadow = !isInWater;
                 if (playerRoundShadow.activeSelf != showShadow)
                 {
                     playerRoundShadow.SetActive(showShadow);
@@ -518,6 +486,18 @@ namespace Survival2D.Player
                 return;
             }
 
+            if (playerCollider == null) playerCollider = GetComponent<Collider>();
+            if (cityGroundCollider == null)
+            {
+                var groundObj = GameObject.Find("CityGroundCollider");
+                if (groundObj != null) cityGroundCollider = groundObj.GetComponent<Collider>();
+            }
+            if (playerCollider != null && cityGroundCollider != null && groundCollisionIgnored != isInWater)
+            {
+                Physics.IgnoreCollision(playerCollider, cityGroundCollider, isInWater);
+                groundCollisionIgnored = isInWater;
+            }
+
             if (isOnBridge)
             {
                 rb.useGravity = false;
@@ -526,9 +506,24 @@ namespace Survival2D.Player
                 rb.position = p;
                 rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
             }
-            else if (!rb.useGravity)
+            else if (isInWater)
             {
-                rb.useGravity = true;
+                rb.useGravity = false;
+                float targetWaterY = (MoatWaterSurfaceY - heroWaistHeight) + Mathf.Sin(Time.time * 4.2f) * 0.03f;
+                Vector3 p = rb.position;
+                p.y = Mathf.MoveTowards(p.y, targetWaterY, Time.fixedDeltaTime * 5.2f);
+                rb.position = p;
+                rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+            }
+            else
+            {
+                if (!rb.useGravity) rb.useGravity = true;
+                if (rb.position.y < -0.02f)
+                {
+                    Vector3 p = rb.position;
+                    p.y = Mathf.MoveTowards(p.y, 0f, Time.fixedDeltaTime * 10f);
+                    rb.position = p;
+                }
             }
 
             if (isDashing)
@@ -563,7 +558,7 @@ namespace Survival2D.Player
                 rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
                 return;
             }
-            if (isOnBridge)
+            if (isOnBridge || isInWater)
             {
                 rb.linearVelocity = new Vector3(moveInput.x * activeSpeed, 0f, moveInput.z * activeSpeed);
             }
@@ -575,6 +570,18 @@ namespace Survival2D.Player
 
         private void ReadMoveInput()
         {
+            if (playerCollider == null) playerCollider = GetComponent<Collider>();
+            if (cityGroundCollider == null)
+            {
+                var groundObj = GameObject.Find("CityGroundCollider");
+                if (groundObj != null) cityGroundCollider = groundObj.GetComponent<Collider>();
+            }
+            if (playerCollider != null && cityGroundCollider != null && groundCollisionIgnored != isInWater)
+            {
+                Physics.IgnoreCollision(playerCollider, cityGroundCollider, isInWater);
+                groundCollisionIgnored = isInWater;
+            }
+
             if (isOnBridge)
             {
                 rb.useGravity = false;
@@ -583,9 +590,24 @@ namespace Survival2D.Player
                 rb.position = p;
                 rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
             }
-            else if (!rb.useGravity)
+            else if (isInWater)
             {
-                rb.useGravity = true;
+                rb.useGravity = false;
+                float targetWaterY = (MoatWaterSurfaceY - heroWaistHeight) + Mathf.Sin(Time.time * 4.2f) * 0.03f;
+                Vector3 p = rb.position;
+                p.y = Mathf.MoveTowards(p.y, targetWaterY, Time.fixedDeltaTime * 5.2f);
+                rb.position = p;
+                rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+            }
+            else
+            {
+                if (!rb.useGravity) rb.useGravity = true;
+                if (rb.position.y < -0.02f)
+                {
+                    Vector3 p = rb.position;
+                    p.y = Mathf.MoveTowards(p.y, 0f, Time.fixedDeltaTime * 10f);
+                    rb.position = p;
+                }
             }
 
             if (isDashing) return;

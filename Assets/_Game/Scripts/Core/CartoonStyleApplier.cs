@@ -1488,19 +1488,19 @@ namespace Survival2D.Core
                             if (gm.HasProperty("_WindStrength")) gm.SetFloat("_WindStrength", 0.085f);
                             if (gm.HasProperty("_WindSpeed")) gm.SetFloat("_WindSpeed", 2.1f);
 
-                            // Lighter pastel-bright grass variant for all grass outside the gates
+                            // Lighter green grass variant for all grass outside the gates (not white/snow)
                             var ogm = new Material(gm);
                             ogm.name = gm.name + "_OuterLight";
                             ogm.enableInstancing = true;
                             if (ogm.HasProperty(BaseColorId))
                             {
                                 Color c = ogm.GetColor(BaseColorId);
-                                ogm.SetColor(BaseColorId, new Color(Mathf.Min(4.0f, c.r * 1.25f), Mathf.Min(4.0f, c.g * 1.48f), Mathf.Min(4.0f, c.b * 1.75f), 1f));
+                                ogm.SetColor(BaseColorId, new Color(c.r * 0.96f, c.g * 1.38f, c.b * 0.92f, 1f));
                             }
-                            if (ogm.HasProperty(SaturationId)) ogm.SetFloat(SaturationId, 0.90f);
-                            if (ogm.HasProperty(ColorLiftId)) ogm.SetFloat(ColorLiftId, 0.30f);
-                            if (ogm.HasProperty(ShadowColorId)) ogm.SetColor(ShadowColorId, new Color(0.84f, 0.82f, 0.58f, 1f));
-                            if (ogm.HasProperty(RampThresholdId)) ogm.SetFloat(RampThresholdId, 0.24f);
+                            if (ogm.HasProperty(SaturationId)) ogm.SetFloat(SaturationId, 1.08f);
+                            if (ogm.HasProperty(ColorLiftId)) ogm.SetFloat(ColorLiftId, 0.20f);
+                            if (ogm.HasProperty(ShadowColorId)) ogm.SetColor(ShadowColorId, new Color(0.72f, 0.78f, 0.44f, 1f));
+                            if (ogm.HasProperty(RampThresholdId)) ogm.SetFloat(RampThresholdId, 0.28f);
                             sharedOuterGrassMats[m] = ogm;
                         }
                     }
