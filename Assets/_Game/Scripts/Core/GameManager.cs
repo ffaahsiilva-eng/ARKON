@@ -32,9 +32,10 @@ namespace Survival2D.Core
             }
             Instance = this;
 
-            // Garante taxa de quadros alta e suave acima de 120 FPS
+            // Limita a 60 FPS para aliviar a GPU: a 240 FPS a placa trabalha à toa
+            // num monitor de 60 Hz e o jogo trava. 60 FPS continua liso.
             QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = 240;
+            Application.targetFrameRate = 60;
         }
 
         private void Update()
