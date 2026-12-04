@@ -1138,125 +1138,37 @@ namespace Survival2D.Core
             var oldClusters = GameObject.Find("CartoonGrassClusters");
             if (oldClusters != null) Destroy(oldClusters);
 
-            GameObject grassPrefab = Resources.Load<GameObject>("Models/CartoonGrass_Tripo");
-            if (grassPrefab == null) return;
+            Texture2D grassTex = Resources.Load<Texture2D>("Textures/MeadowGrassFlat");
+            if (grassTex == null) return;
+            grassTex.wrapMode = TextureWrapMode.Repeat;
 
-            var grassRoot = new GameObject("FullMeadowGrass_3D");
-            var rng = new System.Random(20261202);
+            var grassPlane = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            grassPlane.name = "FullMeadowGrass_3D";
+            var col = grassPlane.GetComponent<Collider>();
+            if (col != null) Destroy(col);
 
-            Bounds b = MeasureBounds(grassPrefab);
-            float baseWidth = Mathf.Max(0.1f, Mathf.Max(b.size.x, b.size.z));
+            grassPlane.transform.position = new Vector3(0f, 0.006f, 0f);
+            grassPlane.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            grassPlane.transform.localScale = new Vector3(96f, 96f, 1f);
 
-            Material[] sharedGrassMats = null;
-            Mesh[] sharedGrassMeshes = null;
-            int idx = 0;
+            Shader sh = Shader.Find("Universal Render Pipeline/Simple Lit")
+                ?? Shader.Find("Universal Render Pipeline/Lit")
+                ?? Shader.Find("Universal Render Pipeline/Unlit");
+            var mat = new Material(sh);
+            mat.name = "Mat_MeadowGrassFlat";
+            mat.mainTexture = grassTex;
+            if (mat.HasProperty(BaseMapId)) mat.SetTexture(BaseMapId, grassTex);
+            if (mat.HasProperty(BaseColorId)) mat.SetColor(BaseColorId, Color.white);
+            if (mat.HasProperty(ColorId)) mat.SetColor(ColorId, Color.white);
+            mat.mainTextureScale = new Vector2(22f, 22f);
+            if (mat.HasProperty(BaseMapId)) mat.SetTextureScale(BaseMapId, new Vector2(22f, 22f));
 
-            void SpawnGrassTile(float px, float pz, float tileWidth, float baseY)
+            var mr = grassPlane.GetComponent<MeshRenderer>();
+            if (mr != null)
             {
-                float s = tileWidth / baseWidth;
-                GameObject inst = Instantiate(grassPrefab, grassRoot.transform);
-                inst.name = $"CartoonGrass_{idx++}";
-                inst.transform.localScale = Vector3.one * s;
-                inst.transform.rotation = Quaternion.Euler(0f, rng.Next(0, 4) * 90f, 0f);
-                // Sink the brown dirt base (~48% of height) underneath the ground plane so only grass blades show
-                inst.transform.position = new Vector3(px, baseY - (b.min.y + b.size.y * 0.48f) * s, pz);
-
-                foreach (var col in inst.GetComponentsInChildren<Collider>(true))
-                {
-                    Destroy(col);
-                }
-
-                var grassFilters = inst.GetComponentsInChildren<MeshFilter>(true);
-                if (sharedGrassMeshes == null)
-                {
-                    SimplifyHierarchyMeshes(inst, 48);
-                    sharedGrassMeshes = new Mesh[grassFilters.Length];
-                    for (int gf = 0; gf < grassFilters.Length; gf++)
-                    {
-                        sharedGrassMeshes[gf] = grassFilters[gf] != null ? grassFilters[gf].sharedMesh : null;
-                    }
-                }
-                else
-                {
-                    for (int gf = 0; gf < grassFilters.Length && gf < sharedGrassMeshes.Length; gf++)
-                    {
-                        if (grassFilters[gf] != null && sharedGrassMeshes[gf] != null)
-                            grassFilters[gf].sharedMesh = sharedGrassMeshes[gf];
-                    }
-                }
-
-                if (sharedGrassMats == null)
-                {
-                    StylizeHierarchy(inst, colorTint: new Color(2.35f, 1.88f, 1.15f, 1f), saturation: 1.18f, outlineWidth: 0f, rampSmooth: 0.025f);
-                    var firstRend = inst.GetComponentInChildren<Renderer>();
-                    if (firstRend != null)
-                    {
-                        sharedGrassMats = firstRend.sharedMaterials;
-                        for (int m = 0; m < sharedGrassMats.Length; m++)
-                        {
-                            Material gm = sharedGrassMats[m];
-                            if (gm == null) continue;
-                            gm.enableInstancing = true;
-                            if (gm.HasProperty(ColorLiftId)) gm.SetFloat(ColorLiftId, 0.14f);
-                            if (gm.HasProperty(ShadowColorId)) gm.SetColor(ShadowColorId, new Color(0.68f, 0.58f, 0.34f, 1f));
-                            if (gm.HasProperty(RampThresholdId)) gm.SetFloat(RampThresholdId, 0.36f);
-                            if (gm.HasProperty(SpecStrengthId)) gm.SetFloat(SpecStrengthId, 0.10f);
-                            if (gm.HasProperty("_WindStrength")) gm.SetFloat("_WindStrength", 0.085f);
-                            if (gm.HasProperty("_WindSpeed")) gm.SetFloat("_WindSpeed", 2.1f);
-                        }
-                    }
-                }
-
-                foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
-                {
-                    if (r == null) continue;
-                    if (sharedGrassMats != null) r.sharedMaterials = sharedGrassMats;
-                    r.shadowCastingMode = ShadowCastingMode.Off;
-                    r.receiveShadows = true;
-                }
-            }
-
-            // 1. Fill all 4 inner green quadrants (including under all houses) right up to road & plaza edges without overlapping floors
-            const float innerTileWidth = 4.40f;
-            const float halfInner = innerTileWidth * 0.5f;
-            float[] innerCoords = { 5.10f, 8.85f, 12.55f, 16.05f, 19.55f, 23.05f, 26.55f };
-            for (int ix = 0; ix < innerCoords.Length; ix++)
-            {
-                float ax = innerCoords[ix];
-                for (int iz = 0; iz < innerCoords.Length; iz++)
-                {
-                    float az = innerCoords[iz];
-                    // Skip any tile whose footprint would overlap the 20.6x20.6 plaza floor (+-10.30f)
-                    if (ax - halfInner < 10.32f && az - halfInner < 10.32f) continue;
-
-                    // Keep connecting house paths clear of grass blades
-                    if (!IsOverlappingHousePath(ax, az)) SpawnGrassTile(ax, az, innerTileWidth, 0.010f);
-                    if (!IsOverlappingHousePath(-ax, az)) SpawnGrassTile(-ax, az, innerTileWidth, 0.010f);
-                    if (!IsOverlappingHousePath(ax, -az)) SpawnGrassTile(ax, -az, innerTileWidth, 0.010f);
-                    if (!IsOverlappingHousePath(-ax, -az)) SpawnGrassTile(-ax, -az, innerTileWidth, 0.010f);
-                }
-            }
-
-            // Fill narrow strips between plaza wall (+-10.30f) and HousePath streets (+-12.40f) & street ends
-            for (float bx = -21.5f; bx <= -4.1f; bx += 1.90f) SpawnGrassTile(bx,  11.35f, 2.40f, 0.010f);
-            for (float bx =   4.1f; bx <= 14.2f; bx += 1.90f) SpawnGrassTile(bx,  11.35f, 2.40f, 0.010f);
-            for (float bx = -14.2f; bx <= -4.1f; bx += 1.90f) SpawnGrassTile(bx, -11.35f, 2.40f, 0.010f);
-            for (float bx =   4.1f; bx <= 21.5f; bx += 1.90f) SpawnGrassTile(bx, -11.35f, 2.40f, 0.010f);
-            SpawnGrassTile( 13.75f,  13.60f, 2.65f, 0.010f);
-            SpawnGrassTile(-13.75f, -13.60f, 2.65f, 0.010f);
-            SpawnGrassTile(-20.85f,  13.60f, 2.65f, 0.010f);
-            SpawnGrassTile( 20.85f, -13.60f, 2.65f, 0.010f);
-
-            // 2. Fill outer green backdrop around the perimeter walls (including under outer houses)
-            const float outerStep = 7.40f;
-            const float outerTileWidth = 8.40f;
-            for (float gx = -43.5f; gx <= 43.5f; gx += outerStep)
-            {
-                for (float gz = -43.5f; gz <= 43.5f; gz += outerStep)
-                {
-                    if (Mathf.Abs(gx) < 30.8f && Mathf.Abs(gz) < 30.8f) continue;
-                    SpawnGrassTile(gx, gz, outerTileWidth, 0.005f);
-                }
+                mr.sharedMaterial = mat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = true;
             }
         }
 
