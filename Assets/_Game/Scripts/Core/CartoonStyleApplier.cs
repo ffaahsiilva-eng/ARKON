@@ -1893,33 +1893,24 @@ namespace Survival2D.Core
             GameObject wingsPrefab = Resources.Load<GameObject>("Models/AsasInicial");
             if (wingsPrefab == null) return;
 
-            Animator anim = player.GetComponentInChildren<Animator>();
-            Transform chest = anim != null && anim.isHuman
-                ? (anim.GetBoneTransform(HumanBodyBones.UpperChest)
-                   ?? anim.GetBoneTransform(HumanBodyBones.Chest)
-                   ?? anim.GetBoneTransform(HumanBodyBones.Spine))
-                : null;
-
-            Transform wingsPivot = null;
-            foreach (Transform t in player.GetComponentsInChildren<Transform>(true))
+            Transform wingsPivot = player.transform.Find("WingsAttachPivot");
+            if (wingsPivot == null)
             {
-                if (t.name == "WingsAttachPivot") { wingsPivot = t; break; }
-                if (chest == null && (t.name.Contains("UpperChest") || t.name.Contains("Chest") || t.name.Contains("Spine2")))
-                    chest = t;
+                foreach (Transform t in player.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name == "WingsAttachPivot") { wingsPivot = t; break; }
+                }
             }
-
-            if (chest == null && wingsPivot != null) chest = wingsPivot.parent;
-            if (chest == null) return;
 
             if (wingsPivot == null)
             {
                 var pGo = new GameObject("WingsAttachPivot");
                 wingsPivot = pGo.transform;
-                wingsPivot.SetParent(chest, false);
+                wingsPivot.SetParent(player.transform, false);
             }
-            else if (wingsPivot.parent != chest)
+            else if (wingsPivot.parent != player.transform)
             {
-                wingsPivot.SetParent(chest, false);
+                wingsPivot.SetParent(player.transform, false);
             }
 
             wingsPivot.gameObject.layer = player.layer;
@@ -1931,15 +1922,14 @@ namespace Survival2D.Core
                 Destroy(oldChild);
             }
 
-            float parentScale = Mathf.Max(0.001f, chest.lossyScale.x);
             Bounds wb = MeasureBounds(wingsPrefab);
             bool wingspanAlongZ = wb.size.z >= wb.size.x;
             float span = Mathf.Max(0.2f, Mathf.Max(wb.size.x, wb.size.z));
-            float worldScale = 2.05f / span;
+            float worldScale = 2.10f / span;
 
-            wingsPivot.localScale = Vector3.one * (worldScale / parentScale);
+            wingsPivot.localScale = Vector3.one * worldScale;
             wingsPivot.localRotation = Quaternion.Euler(-8f, 0f, 0f);
-            wingsPivot.localPosition = new Vector3(0f, 0.08f / parentScale, -0.20f / parentScale);
+            wingsPivot.localPosition = new Vector3(0f, 1.32f, -0.22f);
 
             GameObject wingsInst = Instantiate(wingsPrefab, wingsPivot, false);
             wingsInst.name = "HeroWingsMesh";

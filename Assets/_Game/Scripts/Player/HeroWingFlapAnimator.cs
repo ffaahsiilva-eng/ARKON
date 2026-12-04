@@ -9,12 +9,13 @@ namespace Survival2D.Player
     /// </summary>
     public class HeroWingFlapAnimator : MonoBehaviour
     {
-        private Transform leftPivot;
-        private Transform rightPivot;
-        private float closedAngle = -26f;
+        private readonly List<Transform> leftPivots = new List<Transform>();
+        private readonly List<Transform> rightPivots = new List<Transform>();
+        private float closedAngle = -24f;
         private float openAngle = 14f;
         private float flapSpeed = 1.85f;
         private Vector3 baseLocalPos;
+        private Vector3 baseLocalScale;
         private bool initialized;
 
         public void Initialize(bool wingspanAlongZ)
@@ -22,18 +23,9 @@ namespace Survival2D.Player
             if (initialized) return;
             initialized = true;
             baseLocalPos = transform.localPosition;
+            baseLocalScale = transform.localScale;
 
             var meshFilters = GetComponentsInChildren<MeshFilter>(true);
-            if (meshFilters.Length == 0) return;
-
-            var leftGo = new GameObject("LeftWingPivot");
-            leftGo.transform.SetParent(transform, false);
-            leftPivot = leftGo.transform;
-
-            var rightGo = new GameObject("RightWingPivot");
-            rightGo.transform.SetParent(transform, false);
-            rightPivot = rightGo.transform;
-
             for (int f = 0; f < meshFilters.Length; f++)
             {
                 MeshFilter mf = meshFilters[f];
@@ -50,7 +42,7 @@ namespace Survival2D.Player
             Mesh src = srcFilter.sharedMesh;
             if (!src.isReadable)
             {
-                // Fallback: gentle whole-wing breathing if mesh is not CPU-readable
+                // Keep original renderer enabled; Update() will animate a gentle wing-spread pulse
                 return;
             }
 
@@ -89,8 +81,16 @@ namespace Survival2D.Player
                 }
             }
 
-            CreateHalfObject("LeftWingHalf", leftPivot, srcFilter.transform, verts, norms, uvs, mats, leftTrisBySub);
-            CreateHalfObject("RightWingHalf", rightPivot, srcFilter.transform, verts, norms, uvs, mats, rightTrisBySub);
+            var leftGo = new GameObject("LeftWingPivot");
+            leftGo.transform.SetParent(srcFilter.transform, false);
+            leftPivots.Add(leftGo.transform);
+
+            var rightGo = new GameObject("RightWingPivot");
+            rightGo.transform.SetParent(srcFilter.transform, false);
+            rightPivots.Add(rightGo.transform);
+
+            CreateHalfObject("LeftWingHalf", leftGo.transform, srcFilter.gameObject.layer, verts, norms, uvs, mats, leftTrisBySub);
+            CreateHalfObject("RightWingHalf", rightGo.transform, srcFilter.gameObject.layer, verts, norms, uvs, mats, rightTrisBySub);
 
             srcRenderer.enabled = false;
         }
@@ -98,7 +98,7 @@ namespace Survival2D.Player
         private static void CreateHalfObject(
             string name,
             Transform pivot,
-            Transform srcTransform,
+            int layer,
             Vector3[] verts,
             Vector3[] norms,
             Vector2[] uvs,
@@ -106,11 +106,11 @@ namespace Survival2D.Player
             List<int>[] trisBySub)
         {
             var go = new GameObject(name);
-            go.layer = srcTransform.gameObject.layer;
+            go.layer = layer;
             go.transform.SetParent(pivot, false);
-            go.transform.localPosition = srcTransform.localPosition;
-            go.transform.localRotation = srcTransform.localRotation;
-            go.transform.localScale = srcTransform.localScale;
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one;
 
             var mesh = new Mesh { name = name + "_Mesh" };
             if (verts.Length > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
@@ -139,13 +139,21 @@ namespace Survival2D.Player
             float eased = Mathf.SmoothStep(0f, 1f, wave);
             float angle = Mathf.Lerp(closedAngle, openAngle, eased);
 
-            if (leftPivot != null)
+            if (leftPivots.Count > 0 || rightPivots.Count > 0)
             {
-                leftPivot.localRotation = Quaternion.Euler(0f, -angle, 0f);
+                for (int i = 0; i < leftPivots.Count; i++)
+                {
+                    if (leftPivots[i] != null) leftPivots[i].localRotation = Quaternion.Euler(0f, -angle, 0f);
+                }
+                for (int i = 0; i < rightPivots.Count; i++)
+                {
+                    if (rightPivots[i] != null) rightPivots[i].localRotation = Quaternion.Euler(0f, angle, 0f);
+                }
             }
-            if (rightPivot != null)
+            else
             {
-                rightPivot.localRotation = Quaternion.Euler(0f, angle, 0f);
+                float spread = Mathf.Lerp(0.84f, 1.08f, eased);
+                transform.localScale = new Vector3(baseLocalScale.x * spread, baseLocalScale.y, baseLocalScale.z);
             }
 
             Vector3 lp = baseLocalPos;
