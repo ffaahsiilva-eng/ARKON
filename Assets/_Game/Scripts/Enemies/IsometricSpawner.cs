@@ -21,6 +21,15 @@ namespace Survival2D.Enemies
         [SerializeField] private int maxEnemies = 14;
         [SerializeField] private float relocateDistance = 36f;
 
+        [Header("Outer Gate Spawns")]
+        [SerializeField] private int outerSpawnGroups = 5;
+        [SerializeField] private int monstersPerGroup = 5;
+        [SerializeField] private float outerSpawnMinEdge = 31.2f;
+        [SerializeField] private float outerSpawnMaxEdge = 45.5f;
+        [SerializeField] private float minGroupCenterSpacing = 12.0f;
+        [SerializeField] private float groupSpreadRadius = 5.5f;
+        [SerializeField] private float minMonsterSpacingInGroup = 2.0f;
+
         private Transform player;
         private float timer = 1.5f;
         private float relocateTimer = 1.5f;
@@ -98,41 +107,123 @@ namespace Survival2D.Enemies
             if (enemyPrefabs == null || enemyPrefabs.Length == 0) return;
             initialCitySpawnDone = true;
 
-            int targetCount = Mathf.Max(maxEnemies, CityZoneAnchors.Length);
-            for (int i = 0; i < targetCount; i++)
+            var groupCenters = new List<Vector3>(outerSpawnGroups);
+            for (int g = 0; g < outerSpawnGroups; g++)
             {
-                Vector3 anchor = CityZoneAnchors[i % CityZoneAnchors.Length];
-                if (TryFindValidCityPositionNearAnchor(anchor, out Vector3 pos))
-                {
-                    GameObject prefab = enemyPrefabs[Random.Range(0, enemyPrefabs.Length)];
-                    if (prefab == null) continue;
+                Vector3 center = PickRandomOuterGroupCenter(groupCenters);
+                groupCenters.Add(center);
 
-                    Quaternion rot = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
-                    var e = Instantiate(prefab, pos, rot);
-                    activeEnemies.Add(e);
+                for (int m = 0; m < monstersPerGroup; m++)
+                {
+                    if (TryFindValidOuterClusterPosition(center, out Vector3 pos))
+                    {
+                        GameObject prefab = enemyPrefabs[Random.Range(0, enemyPrefabs.Length)];
+                        if (prefab == null) continue;
+
+                        Quaternion rot = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+                        var e = Instantiate(prefab, pos, rot);
+                        activeEnemies.Add(e);
+                    }
                 }
             }
         }
 
-        private bool TryFindValidCityPositionNearAnchor(Vector3 anchor, out Vector3 validPos)
+        private Vector3 PickRandomOuterGroupCenter(List<Vector3> existingCenters)
+        {
+            float minEdge = Mathf.Max(SafeZone.CityGateHalfExtent + 1.8f, outerSpawnMinEdge);
+            float maxEdge = Mathf.Max(minEdge + 2f, outerSpawnMaxEdge);
+            float minSqrGroupDist = minGroupCenterSpacing * minGroupCenterSpacing;
+
+            Vector3 bestCandidate = new Vector3(0f, 0.08f, minEdge + 4f);
+            for (int attempt = 0; attempt < 40; attempt++)
+            {
+                Vector3 candidate = SampleRandomPointOutsideGates(minEdge, maxEdge);
+                bool tooClose = false;
+                for (int i = 0; i < existingCenters.Count; i++)
+                {
+                    Vector3 d = candidate - existingCenters[i];
+                    d.y = 0f;
+                    if (d.sqrMagnitude < minSqrGroupDist)
+                    {
+                        tooClose = true;
+                        break;
+                    }
+                }
+
+                if (!tooClose && IsPositionClearOfObstacles(candidate))
+                {
+                    return candidate;
+                }
+                bestCandidate = candidate;
+            }
+
+            return bestCandidate;
+        }
+
+        private Vector3 SampleRandomPointOutsideGates(float minEdge, float maxEdge)
+        {
+            int side = Random.Range(0, 4);
+            float depth = Random.Range(minEdge, maxEdge);
+            float along = Random.Range(-maxEdge, maxEdge);
+
+            return side switch
+            {
+                0 => new Vector3(along, 0.08f, depth),   // North outside gate
+                1 => new Vector3(along, 0.08f, -depth),  // South outside gate
+                2 => new Vector3(depth, 0.08f, along),   // East outside gate
+                _ => new Vector3(-depth, 0.08f, along),  // West outside gate
+            };
+        }
+
+        private bool TryFindValidOuterClusterPosition(Vector3 groupCenter, out Vector3 validPos)
         {
             Vector3 playerPos = player != null ? player.position : Vector3.zero;
             float minSqrPlayerDist = minDistanceFromPlayerAtStart * minDistanceFromPlayerAtStart;
+            float minSqrMonsterDist = minMonsterSpacingInGroup * minMonsterSpacingInGroup;
+            float outerLimit = SafeZone.OuterWildernessHalfBounds;
 
-            for (int attempt = 0; attempt < 20; attempt++)
+            for (int attempt = 0; attempt < 36; attempt++)
             {
-                Vector2 jitter = attempt == 0 ? Vector2.zero : Random.insideUnitCircle * 6.5f;
-                Vector3 candidate = anchor + new Vector3(jitter.x, 0f, jitter.y);
-                candidate.x = Mathf.Clamp(candidate.x, -arenaHalfBounds, arenaHalfBounds);
-                candidate.z = Mathf.Clamp(candidate.z, -arenaHalfBounds, arenaHalfBounds);
+                float angle = (attempt * 137.5f + Random.Range(0f, 45f)) * Mathf.Deg2Rad;
+                float dist = Random.Range(minMonsterSpacingInGroup * 0.9f, groupSpreadRadius);
+                Vector3 candidate = groupCenter + new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
+                candidate.x = Mathf.Clamp(candidate.x, -outerLimit, outerLimit);
+                candidate.z = Mathf.Clamp(candidate.z, -outerLimit, outerLimit);
                 candidate.y = 0.08f;
 
-                Vector3 diff = candidate - playerPos;
-                diff.y = 0f;
-                if (diff.sqrMagnitude < minSqrPlayerDist) continue;
+                if (SafeZone.IsInsideCityWalls(candidate, 1.4f)) continue;
                 if (SafeZone.IsInsideSafePlaza(candidate, 1.0f)) continue;
 
+                Vector3 diffPlayer = candidate - playerPos;
+                diffPlayer.y = 0f;
+                if (diffPlayer.sqrMagnitude < minSqrPlayerDist) continue;
+
+                bool tooCloseToOtherMonster = false;
+                for (int i = 0; i < activeEnemies.Count; i++)
+                {
+                    if (activeEnemies[i] == null) continue;
+                    Vector3 d = candidate - activeEnemies[i].transform.position;
+                    d.y = 0f;
+                    if (d.sqrMagnitude < minSqrMonsterDist)
+                    {
+                        tooCloseToOtherMonster = true;
+                        break;
+                    }
+                }
+                if (tooCloseToOtherMonster) continue;
+
                 if (IsPositionClearOfObstacles(candidate))
+                {
+                    validPos = candidate;
+                    return true;
+                }
+            }
+
+            // Fallback: clamp outside gates without strict spacing if crowded
+            for (int attempt = 0; attempt < 16; attempt++)
+            {
+                Vector3 candidate = SampleRandomPointOutsideGates(outerSpawnMinEdge, outerSpawnMaxEdge);
+                if (!SafeZone.IsInsideCityWalls(candidate, 1.2f) && IsPositionClearOfObstacles(candidate))
                 {
                     validPos = candidate;
                     return true;
@@ -203,10 +294,12 @@ namespace Survival2D.Enemies
                 if (rand2D.sqrMagnitude < 0.01f) rand2D = Vector2.right * radius;
 
                 Vector3 candidate = player.position + new Vector3(rand2D.x, 0f, rand2D.y);
-                candidate.x = Mathf.Clamp(candidate.x, -arenaHalfBounds, arenaHalfBounds);
-                candidate.z = Mathf.Clamp(candidate.z, -arenaHalfBounds, arenaHalfBounds);
+                float outerLimit = Mathf.Max(arenaHalfBounds, SafeZone.OuterWildernessHalfBounds);
+                candidate.x = Mathf.Clamp(candidate.x, -outerLimit, outerLimit);
+                candidate.z = Mathf.Clamp(candidate.z, -outerLimit, outerLimit);
                 candidate.y = 0.08f;
 
+                if (SafeZone.IsInsideCityWalls(candidate, 1.4f)) continue;
                 if (SafeZone.IsInsideSafePlaza(candidate, 1.0f)) continue;
 
                 if (IsPositionClearOfObstacles(candidate))

@@ -160,6 +160,10 @@ namespace Survival2D.Enemies
             );
 
             FindPlayer();
+            if (SafeZone.IsInsideCityWalls(transform.position, 0.5f))
+            {
+                transform.position = SafeZone.ClampOutsideCityWalls(transform.position, 1.0f);
+            }
             if (SafeZone.IsInsideSafePlaza(transform.position, 0.5f))
             {
                 transform.position = SafeZone.ClampOutsideSafePlaza(transform.position, 0.85f);
@@ -222,6 +226,10 @@ namespace Survival2D.Enemies
                 return;
             }
 
+            if (SafeZone.IsInsideCityWalls(transform.position, 0.25f))
+            {
+                rb.position = SafeZone.ClampOutsideCityWalls(rb.position, 0.85f);
+            }
             if (SafeZone.IsInsideSafePlaza(transform.position, 0.25f))
             {
                 rb.position = SafeZone.ClampOutsideSafePlaza(rb.position, 0.7f);
@@ -237,7 +245,7 @@ namespace Survival2D.Enemies
             Vector3 toPlayer = playerTarget.position - transform.position;
             toPlayer.y = 0f;
             float dist = toPlayer.magnitude;
-            bool playerInSafe = SafeZone.IsInsideSafePlaza(playerTarget.position, 0.35f);
+            bool playerInSafe = IsPlayerInSafeArea();
 
             if (playerInSafe)
             {
@@ -249,12 +257,9 @@ namespace Survival2D.Enemies
             }
             else if (!hasAggro)
             {
-                if (dist <= aggroRadius)
+                if (dist <= aggroRadius && !IsPlayerInSafeArea())
                 {
-                    if (playerTarget == null || !SafeZone.IsInsideSafePlaza(playerTarget.position, 0.35f))
-            {
-                hasAggro = true;
-            }
+                    hasAggro = true;
                 }
             }
             else if (dist > aggroRadius || (loseAggroDistance > 0f && dist > loseAggroDistance))
@@ -409,6 +414,8 @@ namespace Survival2D.Enemies
                     Random.Range(-half, half)
                 );
 
+                if (SafeZone.IsInsideCityWalls(candidate, 1.2f)) continue;
+                if (SafeZone.SegmentIntersectsCityWalls(transform.position, candidate, 0.9f)) continue;
                 if (SafeZone.IsInsideSafePlaza(candidate, 1.0f)) continue;
                 if (SafeZone.SegmentIntersectsSafePlaza(transform.position, candidate, 0.8f)) continue;
 
@@ -448,10 +455,20 @@ namespace Survival2D.Enemies
             return true;
         }
 
+        private bool IsPlayerInSafeArea()
+        {
+            if (playerTarget == null) return false;
+            return SafeZone.IsInsideCityWalls(playerTarget.position, 0.35f)
+                || SafeZone.IsInsideSafePlaza(playerTarget.position, 0.35f);
+        }
+
         private Vector3 SteerOutsideSafeZone(Vector3 moveDir)
         {
             Vector3 probePos = transform.position + moveDir * 1.15f;
-            if (!SafeZone.IsInsideSafePlaza(probePos, 0.85f)) return moveDir;
+            if (!SafeZone.IsInsideCityWalls(probePos, 0.85f) && !SafeZone.IsInsideSafePlaza(probePos, 0.85f))
+            {
+                return moveDir;
+            }
 
             Vector3 normal = SafeZone.GetOutwardNormal(transform.position);
             Vector3 tangent = Vector3.Cross(Vector3.up, normal).normalized;
@@ -483,7 +500,7 @@ namespace Survival2D.Enemies
         private void TryAttack()
         {
             if (Time.time < nextAttackTime || playerTarget == null) return;
-            if (SafeZone.IsInsideSafePlaza(playerTarget.position, 0.35f)) return;
+            if (IsPlayerInSafeArea()) return;
 
             Vector3 a = transform.position; a.y = 0f;
             Vector3 b = playerTarget.position; b.y = 0f;
@@ -505,7 +522,7 @@ namespace Survival2D.Enemies
             if (isDead) return;
             if (current >= max) return;
 
-            if (playerTarget == null || !SafeZone.IsInsideSafePlaza(playerTarget.position, 0.35f))
+            if (!IsPlayerInSafeArea())
             {
                 hasAggro = true;
             }

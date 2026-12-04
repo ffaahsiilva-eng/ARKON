@@ -9,7 +9,9 @@ namespace Survival2D.Core
     public static class SafeZone
     {
         public const float PlazaHalfExtent = 10.4f;
-        public const float MapPatrolHalfBounds = 24.5f;
+        public const float CityGateHalfExtent = 29.4f;
+        public const float OuterWildernessHalfBounds = 47.0f;
+        public const float MapPatrolHalfBounds = 47.0f;
 
         /// <summary>
         /// Returns true if the horizontal (X, Z) position is inside the central plaza safe square.
@@ -74,6 +76,56 @@ namespace Survival2D.Core
                 return new Vector3(worldPos.x >= 0f ? 1f : -1f, 0f, 0f);
             }
             return new Vector3(0f, 0f, worldPos.z >= 0f ? 1f : -1f);
+        }
+
+        /// <summary>
+        /// Returns true if the horizontal (X, Z) position is inside the city perimeter walls and gates.
+        /// </summary>
+        public static bool IsInsideCityWalls(Vector3 worldPos, float extraMargin = 0f)
+        {
+            float limit = CityGateHalfExtent + extraMargin;
+            return Mathf.Abs(worldPos.x) <= limit && Mathf.Abs(worldPos.z) <= limit;
+        }
+
+        /// <summary>
+        /// Pushes a position outside the city perimeter walls and gates along the nearest edge.
+        /// </summary>
+        public static Vector3 ClampOutsideCityWalls(Vector3 worldPos, float outerBuffer = 0.85f)
+        {
+            float limit = CityGateHalfExtent + outerBuffer;
+            if (Mathf.Abs(worldPos.x) > limit || Mathf.Abs(worldPos.z) > limit)
+            {
+                return worldPos;
+            }
+
+            float dx = limit - Mathf.Abs(worldPos.x);
+            float dz = limit - Mathf.Abs(worldPos.z);
+
+            if (dx < dz)
+            {
+                worldPos.x = (worldPos.x >= 0f ? 1f : -1f) * limit;
+            }
+            else
+            {
+                worldPos.z = (worldPos.z >= 0f ? 1f : -1f) * limit;
+            }
+
+            return worldPos;
+        }
+
+        /// <summary>
+        /// Returns true if the straight line segment from A to B passes inside the city perimeter walls/gates.
+        /// </summary>
+        public static bool SegmentIntersectsCityWalls(Vector3 a, Vector3 b, float extraMargin = 0.8f)
+        {
+            const int samples = 10;
+            for (int i = 1; i <= samples; i++)
+            {
+                float t = i / (float)samples;
+                Vector3 p = Vector3.Lerp(a, b, t);
+                if (IsInsideCityWalls(p, extraMargin)) return true;
+            }
+            return false;
         }
     }
 }
