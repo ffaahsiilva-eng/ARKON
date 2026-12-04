@@ -24,7 +24,7 @@ namespace Survival2D.Enemies
         [Header("Outer Gate Spawns")]
         [SerializeField] private int outerSpawnGroups = 10;
         [SerializeField] private int monstersPerGroup = 5;
-        [SerializeField] private float outerSpawnMinEdge = 31.2f;
+        [SerializeField] private float outerSpawnMinEdge = 36.0f;
         [SerializeField] private float outerSpawnMaxEdge = 45.5f;
         [SerializeField] private float minGroupCenterSpacing = 8.5f;
         [SerializeField] private float groupSpreadRadius = 5.5f;

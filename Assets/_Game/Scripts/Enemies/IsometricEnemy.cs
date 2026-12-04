@@ -93,6 +93,13 @@ namespace Survival2D.Enemies
 
         private void Awake()
         {
+            if (SafeZone.IsInsideCityWalls(transform.position, 0.5f))
+            {
+                gameObject.SetActive(false);
+                Destroy(gameObject);
+                return;
+            }
+
             moveSpeed = Mathf.Min(moveSpeed, 1.55f);
             aggroRadius = Mathf.Min(aggroRadius, 6.5f);
             loseAggroDistance = Mathf.Min(loseAggroDistance > 0f ? loseAggroDistance : 6.5f, 6.5f);
