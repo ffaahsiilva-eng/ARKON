@@ -355,6 +355,12 @@ namespace Survival2D.Player
             }
 
             ApplyWingsBreathing();
+            if (playerRoundShadow != null && playerRoundShadow.activeSelf && hasWingsEquipped && !isInWater)
+            {
+                float shadowY = (isOnBridge ? currentBridgeY : 0f) + 0.02f;
+                Vector3 sp = playerRoundShadow.transform.position;
+                playerRoundShadow.transform.position = new Vector3(sp.x, shadowY, sp.z);
+            }
         }
 
         private void ApplyWingsBreathing()
@@ -574,7 +580,17 @@ namespace Survival2D.Player
                 return;
             }
 
-            if (isOnBridge)
+            if (hasWingsEquipped && !isInWater)
+            {
+                rb.useGravity = false;
+                float baseGroundY = isOnBridge ? currentBridgeY : 0f;
+                float targetHoverY = baseGroundY + 0.42f + Mathf.Sin(Time.time * 2.4f) * 0.06f;
+                Vector3 p = rb.position;
+                p.y = Mathf.MoveTowards(p.y, targetHoverY, Time.fixedDeltaTime * 10f);
+                rb.position = p;
+                rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+            }
+            else if (isOnBridge)
             {
                 rb.useGravity = false;
                 Vector3 p = rb.position;
@@ -582,7 +598,7 @@ namespace Survival2D.Player
                 rb.position = p;
                 rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
             }
-            else if (!rb.useGravity)
+            else if (!isInWater && !rb.useGravity)
             {
                 rb.useGravity = true;
             }
@@ -619,7 +635,7 @@ namespace Survival2D.Player
                 rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
                 return;
             }
-            if (isOnBridge)
+            if (isOnBridge || hasWingsEquipped)
             {
                 rb.linearVelocity = new Vector3(moveInput.x * activeSpeed, 0f, moveInput.z * activeSpeed);
             }
@@ -631,7 +647,17 @@ namespace Survival2D.Player
 
         private void ReadMoveInput()
         {
-            if (isOnBridge)
+            if (hasWingsEquipped && !isInWater)
+            {
+                rb.useGravity = false;
+                float baseGroundY = isOnBridge ? currentBridgeY : 0f;
+                float targetHoverY = baseGroundY + 0.42f + Mathf.Sin(Time.time * 2.4f) * 0.06f;
+                Vector3 p = rb.position;
+                p.y = Mathf.MoveTowards(p.y, targetHoverY, Time.fixedDeltaTime * 10f);
+                rb.position = p;
+                rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+            }
+            else if (isOnBridge)
             {
                 rb.useGravity = false;
                 Vector3 p = rb.position;
@@ -639,7 +665,7 @@ namespace Survival2D.Player
                 rb.position = p;
                 rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
             }
-            else if (!rb.useGravity)
+            else if (!isInWater && !rb.useGravity)
             {
                 rb.useGravity = true;
             }

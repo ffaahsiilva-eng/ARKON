@@ -16,14 +16,25 @@ namespace Survival2D.Player
         private float flapSpeed = 1.85f;
         private Vector3 baseLocalPos;
         private Vector3 baseLocalScale;
+        private Transform followBone;
+        private Vector3 relPosOffset;
+        private Quaternion relRotOffset;
+        private bool hasFollowBone;
         private bool initialized;
 
-        public void Initialize(bool wingspanAlongZ)
+        public void Initialize(bool wingspanAlongZ, Transform backBone = null)
         {
             if (initialized) return;
             initialized = true;
             baseLocalPos = transform.localPosition;
             baseLocalScale = transform.localScale;
+            followBone = backBone;
+            if (followBone != null)
+            {
+                relPosOffset = Quaternion.Inverse(followBone.rotation) * (transform.position - followBone.position);
+                relRotOffset = Quaternion.Inverse(followBone.rotation) * transform.rotation;
+                hasFollowBone = true;
+            }
 
             var meshFilters = GetComponentsInChildren<MeshFilter>(true);
             for (int f = 0; f < meshFilters.Length; f++)
@@ -159,6 +170,13 @@ namespace Survival2D.Player
             Vector3 lp = baseLocalPos;
             lp.y += (eased - 0.5f) * 0.04f;
             transform.localPosition = lp;
+        }
+
+        private void LateUpdate()
+        {
+            if (!initialized || !hasFollowBone || followBone == null) return;
+            transform.rotation = followBone.rotation * relRotOffset;
+            transform.position = followBone.position + followBone.rotation * relPosOffset;
         }
     }
 }
