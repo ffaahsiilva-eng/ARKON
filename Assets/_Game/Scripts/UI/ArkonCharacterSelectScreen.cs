@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -142,7 +143,7 @@ namespace Survival2D.UI
 
             // Header banner art ("SELECIONE O PERSONAGEM") replaces the text title.
             // Falls back to the text title if the banner art fails to load.
-            Sprite titleSprite = Resources.Load<Sprite>("UI/LobbyBannerSelecionePersonagem");
+            Sprite titleSprite = LoadBannerSprite("UI/LobbyBannerSelecionePersonagem");
             if (titleSprite != null)
             {
                 var titleGo = new GameObject("HeaderBanner");
@@ -204,7 +205,7 @@ namespace Survival2D.UI
 
             // Start button art ("INICIAR JOGO" banner) replaces the brown box + text label.
             // Falls back to the old box + label if the art fails to load.
-            Sprite startSprite = Resources.Load<Sprite>("UI/LobbyBotaoIniciarJogo");
+            Sprite startSprite = LoadBannerSprite("UI/LobbyBotaoIniciarJogo");
             startButtonUsesArt = startSprite != null;
             startButtonBg = btnGo.AddComponent<Image>();
             if (startButtonUsesArt)
@@ -358,6 +359,28 @@ namespace Survival2D.UI
         {
             IsShowing = false;
             if (studio != null) Destroy(studio.gameObject);
+        }
+
+        // Loads a lobby banner sprite. Prefers the real PNG sprite (if the image
+        // was added to Resources), otherwise decodes the embedded base64 text asset
+        // (UI/<name>B64.txt) that carries the same image. Returns null if neither exists.
+        private static Sprite LoadBannerSprite(string resourceName)
+        {
+            Sprite sprite = Resources.Load<Sprite>(resourceName);
+            if (sprite != null) return sprite;
+            TextAsset b64 = Resources.Load<TextAsset>(resourceName + "B64");
+            if (b64 == null) return null;
+            try
+            {
+                byte[] png = Convert.FromBase64String(b64.text);
+                var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                if (!tex.LoadImage(png)) return null;
+                return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private static Image CreateImage(string name, Transform parent, Color color)
