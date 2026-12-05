@@ -362,6 +362,11 @@ namespace Survival2D.UI
             foreach (var rb in heroClone.GetComponentsInChildren<Rigidbody>(true)) Destroy(rb);
 
             Bounds b = CalculateBounds(heroClone);
+            if (b.size.x < b.size.z)
+            {
+                heroClone.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                b = CalculateBounds(heroClone);
+            }
             float h = Mathf.Max(0.1f, b.size.y);
             float scale = 2.15f / h;
             Vector3 localCenter = b.center - heroClone.transform.position;

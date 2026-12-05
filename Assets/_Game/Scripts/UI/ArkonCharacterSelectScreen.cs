@@ -376,10 +376,11 @@ namespace Survival2D.UI
             }
             float h = hasB ? Mathf.Max(0.1f, b.size.y) : 1f;
             float scale = 2.15f / h;
-            Vector3 localCenter = hasB ? (b.center - inst.transform.position) : Vector3.zero;
+            Quaternion rot = (hasB && b.size.x < b.size.z) ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
+            Vector3 localCenter = hasB ? rot * (b.center - inst.transform.position) : Vector3.zero;
             float localMinY = hasB ? (b.min.y - inst.transform.position.y) : 0f;
             inst.transform.localScale = Vector3.one * scale;
-            inst.transform.localRotation = Quaternion.identity;
+            inst.transform.localRotation = rot;
             inst.transform.localPosition = hasB
                 ? new Vector3(-localCenter.x * scale, -localMinY * scale, -localCenter.z * scale)
                 : Vector3.zero;
