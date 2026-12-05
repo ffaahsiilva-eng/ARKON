@@ -48,6 +48,7 @@ namespace Survival2D.Player
         private float slashTimer;
         private bool slashFlip;
         private float thrustTimer;
+        private float currentFlightPitch = -16f;
 
         private void Awake()
         {
@@ -193,10 +194,22 @@ namespace Survival2D.Player
             KeepFeetAboveFloor();
 
             bool hasWings = EquipmentManager.Instance != null && EquipmentManager.Instance.HasWingsEquipped();
+            bool isMoving = playerController != null && playerController.MoveInput.sqrMagnitude > 0.01f;
+            HeroWingFlapAnimator.IsMovingForward = hasWings && isMoving;
             if (transform != playerRoot)
             {
-                // Recline upper body/shoulders back and bring feet forward while flying with wings
-                transform.localRotation = hasWings ? Quaternion.Euler(-16f, 0f, 0f) : Quaternion.identity;
+                if (hasWings)
+                {
+                    // Idle: recline shoulders back (-16°), feet forward; Moving: lean upper body forward (+18°), feet back
+                    float targetPitch = isMoving ? 18f : -16f;
+                    currentFlightPitch = Mathf.MoveTowards(currentFlightPitch, targetPitch, Time.deltaTime * 120f);
+                    transform.localRotation = Quaternion.Euler(currentFlightPitch, 0f, 0f);
+                }
+                else
+                {
+                    currentFlightPitch = 0f;
+                    transform.localRotation = Quaternion.identity;
+                }
             }
 
             Vector3 pRight = playerRoot.right;

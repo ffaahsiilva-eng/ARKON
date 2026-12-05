@@ -1,24 +1,22 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Survival2D.Player
 {
-    /// <summary>
-    /// Splits a single-mesh wing model into Left and Right hinged pivots at startup
-    /// and animates them smoothly opening and closing on the hero's back.
-    /// </summary>
+    /// <summary>Hinges the two wing halves at the shoulders and animates a broad opening/closing sweep.</summary>
     public class HeroWingFlapAnimator : MonoBehaviour
     {
         public static float CurrentFlapEased { get; private set; }
         public static bool IsBlockingPose { get; set; }
+        public static bool IsMovingForward { get; set; }
 
         private readonly List<Transform> leftPivots = new List<Transform>();
         private readonly List<Transform> rightPivots = new List<Transform>();
-        private float closedAngle = -30f;
-        private float openAngle = 28f;
-        private float flapSpeed = 2.15f;
-        private float flapPhase;
-        private float currentEased = 0.5f;
+        private const float FoldedYaw = 76f;
+        private const float FlapSpeed = 1.25f;
+        private float flapPhase = Mathf.PI * 0.5f;
+        private float currentEased = 1f;
         private Vector3 baseLocalPos;
         private Vector3 baseLocalScale;
         private Transform heroRoot;
@@ -37,109 +35,99 @@ namespace Survival2D.Player
             rightShoulderBone = rightShoulder;
 
             var meshFilters = GetComponentsInChildren<MeshFilter>(true);
-            for (int f = 0; f < meshFilters.Length; f++)
+            for (int i = 0; i < meshFilters.Length; i++)
             {
-                MeshFilter mf = meshFilters[f];
-                if (mf == null || mf.sharedMesh == null) continue;
-                MeshRenderer mr = mf.GetComponent<MeshRenderer>();
-                if (mr == null) continue;
-
-                SplitMeshIntoHalves(mf, mr, wingspanAlongZ);
+                MeshFilter filter = meshFilters[i];
+                if (filter == null || filter.sharedMesh == null) continue;
+                MeshRenderer renderer = filter.GetComponent<MeshRenderer>();
+                if (renderer != null) SplitMeshIntoHalves(filter, renderer, wingspanAlongZ);
             }
         }
 
-        private void SplitMeshIntoHalves(MeshFilter srcFilter, MeshRenderer srcRenderer, bool wingspanAlongZ)
+        private void SplitMeshIntoHalves(MeshFilter sourceFilter, MeshRenderer sourceRenderer, bool wingspanAlongZ)
         {
-            Mesh src = srcFilter.sharedMesh;
-            if (!src.isReadable)
+            Mesh source = sourceFilter.sharedMesh;
+            if (!source.isReadable)
             {
-                // Keep original renderer enabled; Update() will animate a gentle wing-spread pulse
+                Debug.LogWarning("[HeroWingFlapAnimator] Cosmic wing mesh is not readable; enable Read/Write on its model import settings.");
                 return;
             }
 
-            Vector3[] verts = src.vertices;
-            Vector3[] norms = src.normals;
-            Vector2[] uvs = src.uv;
-            Material[] mats = srcRenderer.sharedMaterials;
-            int subCount = src.subMeshCount;
+            Vector3[] vertices = source.vertices;
+            Vector3[] normals = source.normals;
+            Vector2[] uvs = source.uv;
+            Material[] materials = sourceRenderer.sharedMaterials;
+            int submeshCount = source.subMeshCount;
+            var leftTriangles = new List<int>[submeshCount];
+            var rightTriangles = new List<int>[submeshCount];
 
-            var leftTrisBySub = new List<int>[subCount];
-            var rightTrisBySub = new List<int>[subCount];
-            for (int s = 0; s < subCount; s++)
+            for (int submesh = 0; submesh < submeshCount; submesh++)
             {
-                leftTrisBySub[s] = new List<int>();
-                rightTrisBySub[s] = new List<int>();
-                int[] tris = src.GetTriangles(s);
-                for (int t = 0; t < tris.Length; t += 3)
+                leftTriangles[submesh] = new List<int>();
+                rightTriangles[submesh] = new List<int>();
+                int[] triangles = source.GetTriangles(submesh);
+                for (int i = 0; i < triangles.Length; i += 3)
                 {
-                    int i0 = tris[t];
-                    int i1 = tris[t + 1];
-                    int i2 = tris[t + 2];
-                    Vector3 c = (verts[i0] + verts[i1] + verts[i2]) / 3f;
-                    float axisVal = wingspanAlongZ ? c.z : c.x;
-                    if (axisVal < 0f)
-                    {
-                        leftTrisBySub[s].Add(i0);
-                        leftTrisBySub[s].Add(i1);
-                        leftTrisBySub[s].Add(i2);
-                    }
-                    else
-                    {
-                        rightTrisBySub[s].Add(i0);
-                        rightTrisBySub[s].Add(i1);
-                        rightTrisBySub[s].Add(i2);
-                    }
+                    int a = triangles[i];
+                    int b = triangles[i + 1];
+                    int c = triangles[i + 2];
+                    Vector3 center = (vertices[a] + vertices[b] + vertices[c]) / 3f;
+                    float axis = wingspanAlongZ ? center.z : center.x;
+                    List<int> target = axis < 0f ? leftTriangles[submesh] : rightTriangles[submesh];
+                    target.Add(a);
+                    target.Add(b);
+                    target.Add(c);
                 }
             }
 
-            var leftGo = new GameObject("LeftWingPivot");
-            leftGo.transform.SetParent(srcFilter.transform, false);
-            leftPivots.Add(leftGo.transform);
+            Vector3 leftHinge = wingspanAlongZ ? new Vector3(0f, 0.12f, -0.14f) : new Vector3(-0.16f, 0.12f, 0f);
+            Vector3 rightHinge = wingspanAlongZ ? new Vector3(0f, 0.12f, 0.14f) : new Vector3(0.16f, 0.12f, 0f);
+            Transform left = CreateHinge("LeftWingPivot", sourceFilter.transform, leftHinge);
+            Transform right = CreateHinge("RightWingPivot", sourceFilter.transform, rightHinge);
+            leftPivots.Add(left);
+            rightPivots.Add(right);
 
-            var rightGo = new GameObject("RightWingPivot");
-            rightGo.transform.SetParent(srcFilter.transform, false);
-            rightPivots.Add(rightGo.transform);
-
-            CreateHalfObject("LeftWingHalf", leftGo.transform, srcFilter.gameObject.layer, verts, norms, uvs, mats, leftTrisBySub);
-            CreateHalfObject("RightWingHalf", rightGo.transform, srcFilter.gameObject.layer, verts, norms, uvs, mats, rightTrisBySub);
-
-            srcRenderer.enabled = false;
+            CreateHalfObject("LeftWingHalf", left, sourceFilter.gameObject.layer, vertices, normals, uvs, materials, leftTriangles, leftHinge);
+            CreateHalfObject("RightWingHalf", right, sourceFilter.gameObject.layer, vertices, normals, uvs, materials, rightTriangles, rightHinge);
+            sourceRenderer.enabled = false;
         }
 
-        private static void CreateHalfObject(
-            string name,
-            Transform pivot,
-            int layer,
-            Vector3[] verts,
-            Vector3[] norms,
-            Vector2[] uvs,
-            Material[] mats,
-            List<int>[] trisBySub)
+        private static Transform CreateHinge(string name, Transform parent, Vector3 localPosition)
         {
-            var go = new GameObject(name);
-            go.layer = layer;
-            go.transform.SetParent(pivot, false);
-            go.transform.localPosition = Vector3.zero;
-            go.transform.localRotation = Quaternion.identity;
-            go.transform.localScale = Vector3.one;
+            var hinge = new GameObject(name).transform;
+            hinge.SetParent(parent, false);
+            hinge.localPosition = localPosition;
+            hinge.localRotation = Quaternion.identity;
+            hinge.localScale = Vector3.one;
+            return hinge;
+        }
 
+        private static void CreateHalfObject(string name, Transform hinge, int layer, Vector3[] sourceVertices,
+            Vector3[] normals, Vector2[] uvs, Material[] materials, List<int>[] trianglesBySubmesh, Vector3 hingeOffset)
+        {
+            var child = new GameObject(name);
+            child.layer = layer;
+            child.transform.SetParent(hinge, false);
+            child.transform.localPosition = Vector3.zero;
+            child.transform.localRotation = Quaternion.identity;
+            child.transform.localScale = Vector3.one;
+
+            var vertices = new Vector3[sourceVertices.Length];
+            for (int i = 0; i < vertices.Length; i++) vertices[i] = sourceVertices[i] - hingeOffset;
             var mesh = new Mesh { name = name + "_Mesh" };
-            if (verts.Length > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-            mesh.vertices = verts;
-            if (norms != null && norms.Length == verts.Length) mesh.normals = norms;
-            if (uvs != null && uvs.Length == verts.Length) mesh.uv = uvs;
-            mesh.subMeshCount = trisBySub.Length;
-            for (int s = 0; s < trisBySub.Length; s++)
-            {
-                mesh.SetTriangles(trisBySub[s], s);
-            }
+            if (vertices.Length > 65535) mesh.indexFormat = IndexFormat.UInt32;
+            mesh.vertices = vertices;
+            if (normals != null && normals.Length == vertices.Length) mesh.normals = normals;
+            if (uvs != null && uvs.Length == vertices.Length) mesh.uv = uvs;
+            mesh.subMeshCount = trianglesBySubmesh.Length;
+            for (int i = 0; i < trianglesBySubmesh.Length; i++) mesh.SetTriangles(trianglesBySubmesh[i], i);
             mesh.RecalculateBounds();
 
-            var mf = go.AddComponent<MeshFilter>();
-            mf.sharedMesh = mesh;
-            var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = mats;
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            child.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = child.AddComponent<MeshRenderer>();
+            renderer.sharedMaterials = materials;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
         }
 
         private void Update()
@@ -148,42 +136,30 @@ namespace Survival2D.Player
 
             if (IsBlockingPose)
             {
-                // Hold wings wide open while blocking so only character breathing remains
-                currentEased = Mathf.MoveTowards(currentEased, 1.0f, Time.deltaTime * 6.0f);
+                currentEased = Mathf.MoveTowards(currentEased, 1f, Time.deltaTime * 5f);
             }
             else
             {
-                flapPhase += Time.deltaTime * flapSpeed;
-                float wave = 0.5f + 0.5f * Mathf.Sin(flapPhase);
-                currentEased = Mathf.SmoothStep(0f, 1f, wave);
+                flapPhase += Time.deltaTime * FlapSpeed;
+                float cycle = 0.5f + 0.5f * Mathf.Sin(flapPhase);
+                currentEased = Mathf.SmoothStep(0f, 1f, cycle);
             }
 
-            float eased = currentEased;
-            CurrentFlapEased = eased;
-            float yawAngle = Mathf.Lerp(closedAngle, openAngle, eased);
-            float liftAngle = Mathf.Lerp(6f, 28f, eased);
+            CurrentFlapEased = currentEased;
+            float fold = Mathf.Lerp(FoldedYaw, 0f, currentEased);
+            float lift = Mathf.Lerp(17f, 4f, currentEased);
 
-            if (leftPivots.Count > 0 || rightPivots.Count > 0)
-            {
-                for (int i = 0; i < leftPivots.Count; i++)
-                {
-                    if (leftPivots[i] != null) leftPivots[i].localRotation = Quaternion.Euler(-liftAngle, -yawAngle, 0f);
-                }
-                for (int i = 0; i < rightPivots.Count; i++)
-                {
-                    if (rightPivots[i] != null) rightPivots[i].localRotation = Quaternion.Euler(liftAngle, yawAngle, 0f);
-                }
-            }
-            else
-            {
-                float spread = Mathf.Lerp(0.80f, 1.20f, eased);
-                transform.localScale = new Vector3(baseLocalScale.x * spread, baseLocalScale.y, baseLocalScale.z);
-            }
+            for (int i = 0; i < leftPivots.Count; i++)
+                if (leftPivots[i] != null) leftPivots[i].localRotation = Quaternion.Euler(-lift, -fold, 0f);
+            for (int i = 0; i < rightPivots.Count; i++)
+                if (rightPivots[i] != null) rightPivots[i].localRotation = Quaternion.Euler(lift, fold, 0f);
 
-            Vector3 lp = baseLocalPos;
-            lp.y += (eased - 0.5f) * 0.04f;
-            lp.z -= 0.10f;
-            transform.localPosition = lp;
+            // Keep the model scale fixed; articulation comes from the shoulder hinges above.
+            transform.localScale = baseLocalScale;
+            Vector3 position = baseLocalPos;
+            position.y += (currentEased - 0.5f) * 0.025f;
+            position.z += IsMovingForward ? 0.08f : -0.08f;
+            transform.localPosition = position;
         }
 
         private void LateUpdate()
@@ -193,20 +169,14 @@ namespace Survival2D.Player
             Vector3 shoulderRight = rightShoulderBone.position - leftShoulderBone.position;
             if (shoulderRight.sqrMagnitude < 0.0001f) return;
             shoulderRight.Normalize();
-
             Vector3 flatRight = Vector3.ProjectOnPlane(shoulderRight, heroRoot.up);
-            float yawDelta = flatRight.sqrMagnitude > 0.0001f
-                ? Vector3.SignedAngle(heroRoot.right, flatRight.normalized, heroRoot.up)
-                : 0f;
-            float rollDelta = flatRight.sqrMagnitude > 0.0001f
-                ? Vector3.SignedAngle(flatRight.normalized, shoulderRight, heroRoot.forward)
-                : 0f;
-
-            yawDelta = Mathf.Clamp(yawDelta, -45f, 45f);
-            rollDelta = Mathf.Clamp(rollDelta, -22f, 22f);
-
-            Quaternion targetRot = Quaternion.Euler(-22f, yawDelta, rollDelta);
-            transform.localRotation = Quaternion.Slerp(transform.localRotation, targetRot, Time.deltaTime * 18f);
+            float yaw = flatRight.sqrMagnitude > 0.0001f
+                ? Vector3.SignedAngle(heroRoot.right, flatRight.normalized, heroRoot.up) : 0f;
+            float roll = flatRight.sqrMagnitude > 0.0001f
+                ? Vector3.SignedAngle(flatRight.normalized, shoulderRight, heroRoot.forward) : 0f;
+            float pitch = IsMovingForward ? 12f : -22f;
+            Quaternion target = Quaternion.Euler(pitch, Mathf.Clamp(yaw, -45f, 45f), Mathf.Clamp(roll, -22f, 22f));
+            transform.localRotation = Quaternion.Slerp(transform.localRotation, target, Time.deltaTime * 18f);
         }
     }
 }
