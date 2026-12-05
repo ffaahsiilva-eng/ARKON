@@ -376,10 +376,12 @@ namespace Survival2D.UI
             }
             float h = hasB ? Mathf.Max(0.1f, b.size.y) : 1f;
             float scale = 2.15f / h;
+            Vector3 localCenter = hasB ? (b.center - inst.transform.position) : Vector3.zero;
+            float localMinY = hasB ? (b.min.y - inst.transform.position.y) : 0f;
             inst.transform.localScale = Vector3.one * scale;
             inst.transform.localRotation = Quaternion.identity;
             inst.transform.localPosition = hasB
-                ? new Vector3(-b.center.x * scale, -b.min.y * scale, -b.center.z * scale)
+                ? new Vector3(-localCenter.x * scale, -localMinY * scale, -localCenter.z * scale)
                 : Vector3.zero;
             foreach (var col in inst.GetComponentsInChildren<Collider>(true)) Destroy(col);
         }

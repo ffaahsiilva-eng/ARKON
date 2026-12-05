@@ -364,9 +364,10 @@ namespace Survival2D.UI
             Bounds b = CalculateBounds(heroClone);
             float h = Mathf.Max(0.1f, b.size.y);
             float scale = 2.15f / h;
+            Vector3 localCenter = b.center - heroClone.transform.position;
+            float localMinY = b.min.y - heroClone.transform.position.y;
             heroClone.transform.localScale = Vector3.one * scale;
-            Vector3 c = b.center;
-            heroClone.transform.localPosition = new Vector3(-c.x * scale, -b.min.y * scale + 0.10f, -c.z * scale);
+            heroClone.transform.localPosition = new Vector3(-localCenter.x * scale, -localMinY * scale + 0.10f, -localCenter.z * scale);
 
             Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
             if (litShader != null)
