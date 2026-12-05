@@ -67,6 +67,7 @@ namespace Survival2D.UI
         private bool isHealthPotionHoverSpinning;
 
         private string initialAnimState = "Idle";
+        private string customHeroModelResource;
 
         // Lobby live preview: keep the hero camera + Animator running even with the inventory closed.
         // Only the character select screen sets this; the inventory studio keeps the default (false).
@@ -99,6 +100,16 @@ namespace Survival2D.UI
             var go = new GameObject("HeroPreviewStudio");
             var studio = go.AddComponent<HeroPreviewStudio>();
             studio.initialAnimState = string.IsNullOrEmpty(animState) ? "Idle" : animState;
+            studio.Initialize(stageOffset, heroWidth, heroHeight);
+            return studio;
+        }
+
+        public static HeroPreviewStudio CreateForModel(Vector3 stageOffset, string modelResource, int heroWidth = 512, int heroHeight = 768)
+        {
+            var go = new GameObject("HeroPreviewStudio_Custom");
+            var studio = go.AddComponent<HeroPreviewStudio>();
+            studio.initialAnimState = "Idle";
+            studio.customHeroModelResource = modelResource;
             studio.Initialize(stageOffset, heroWidth, heroHeight);
             return studio;
         }
@@ -242,6 +253,16 @@ namespace Survival2D.UI
 
         public void CloneFromPlayer()
         {
+            string overrideModel = !string.IsNullOrEmpty(customHeroModelResource)
+                ? customHeroModelResource
+                : ArkonCharacterSelectScreen.SelectedCharacterModelResource;
+
+            if (!string.IsNullOrEmpty(overrideModel))
+            {
+                CloneCustomModel(overrideModel);
+                return;
+            }
+
             var player = GameObject.FindGameObjectWithTag("Player");
             if (player == null) return;
 
@@ -322,6 +343,58 @@ namespace Survival2D.UI
             BuildHealthPotionIconSnapshot();
             CacheCloneShield();
             OrientCloneShield();
+        }
+
+        private void CloneCustomModel(string modelResource)
+        {
+            GameObject prefab = Resources.Load<GameObject>(modelResource);
+            if (prefab == null) return;
+
+            if (heroClone != null) Destroy(heroClone);
+
+            heroClone = Instantiate(prefab, stageRoot.transform);
+            heroClone.name = "HeroPreviewClone_Custom";
+            heroClone.transform.localPosition = Vector3.zero;
+            heroClone.transform.localRotation = Quaternion.identity;
+            heroClone.transform.localScale = Vector3.one;
+
+            foreach (var col in heroClone.GetComponentsInChildren<Collider>(true)) Destroy(col);
+            foreach (var rb in heroClone.GetComponentsInChildren<Rigidbody>(true)) Destroy(rb);
+
+            Bounds b = CalculateBounds(heroClone);
+            float h = Mathf.Max(0.1f, b.size.y);
+            float scale = 2.15f / h;
+            heroClone.transform.localScale = Vector3.one * scale;
+            Vector3 c = b.center;
+            heroClone.transform.localPosition = new Vector3(-c.x * scale, -b.min.y * scale + 0.10f, -c.z * scale);
+
+            Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
+            if (litShader != null)
+            {
+                foreach (var rend in heroClone.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (rend == null) continue;
+                    Material[] mats = rend.sharedMaterials;
+                    for (int m = 0; m < mats.Length; m++)
+                    {
+                        if (mats[m] == null) continue;
+                        var mat = new Material(litShader);
+                        Texture tex = mats[m].HasProperty("_BaseMap") ? mats[m].GetTexture("_BaseMap")
+                                    : (mats[m].HasProperty("_MainTex") ? mats[m].GetTexture("_MainTex") : mats[m].mainTexture);
+                        if (tex != null)
+                        {
+                            mat.SetTexture("_BaseMap", tex);
+                            mat.mainTexture = tex;
+                        }
+                        mat.SetColor("_BaseColor", Color.white);
+                        mats[m] = mat;
+                    }
+                    rend.sharedMaterials = mats;
+                }
+            }
+
+            cloneAnim = heroClone.GetComponentInChildren<Animator>();
+            FrameHeroCamera();
         }
 
         private void GroundCloneFeet()
@@ -491,7 +564,7 @@ namespace Survival2D.UI
         {
             if (wingsCam == null) return;
 
-            GameObject wingsPrefab = Resources.Load<GameObject>("Models/AsasInicial");
+            GameObject wingsPrefab = Resources.Load<GameObject>("Models/CosmicWings3D");
             if (wingsPrefab == null) return;
 
             if (wingsShowcase != null) Destroy(wingsShowcase.gameObject);
@@ -517,33 +590,7 @@ namespace Survival2D.UI
             wingsIconClone.transform.localRotation = wingsBaseLocalRot;
             wingsIconClone.transform.localScale = Vector3.one;
 
-            Shader toonSh = Shader.Find("Survival2D/ComicToonURP");
-            if (toonSh != null)
-            {
-                foreach (var r in wingsIconClone.GetComponentsInChildren<Renderer>(true))
-                {
-                    if (r == null) continue;
-                    var mats = r.sharedMaterials;
-                    for (int m = 0; m < mats.Length; m++)
-                    {
-                        if (mats[m] == null) continue;
-                        var gm = new Material(toonSh);
-                        Texture tex = mats[m].HasProperty("_BaseMap") ? mats[m].GetTexture("_BaseMap")
-                                    : (mats[m].HasProperty("_MainTex") ? mats[m].GetTexture("_MainTex") : mats[m].mainTexture);
-                        if (tex != null) gm.SetTexture("_BaseMap", tex);
-                        gm.SetColor("_BaseColor", new Color(2.65f, 1.98f, 0.52f, 1f));
-                        gm.SetColor("_ShadowColor", new Color(0.58f, 0.36f, 0.06f, 1f));
-                        gm.SetColor("_OutlineColor", new Color(0.28f, 0.16f, 0.02f, 1f));
-                        gm.SetFloat("_OutlineWidth", 0.016f);
-                        gm.SetFloat("_ColorLift", 0.42f);
-                        gm.SetFloat("_Saturation", 1.45f);
-                        gm.SetFloat("_SpecStrength", 0.65f);
-                        gm.SetColor("_EmissionColor", new Color(0.32f, 0.22f, 0.04f, 1f));
-                        mats[m] = gm;
-                    }
-                    r.sharedMaterials = mats;
-                }
-            }
+            Survival2D.Player.CosmicWingsVisual.Apply(wingsIconClone);
 
             Bounds testB = CalculateBounds(wingsIconClone);
             if (testB.size.x < testB.size.z)

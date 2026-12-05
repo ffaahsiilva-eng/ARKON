@@ -19,16 +19,20 @@ namespace Survival2D.UI
             public string id;
             public string name;
             public string className;
+            public string modelResource;
         }
 
         private static readonly List<AccountCharacterInfo> AccountCharacters = new List<AccountCharacterInfo>
         {
-            new AccountCharacterInfo { id = "arkon_pumpkin", name = "FabregasZ", className = "Cavaleiro Abóbora" }
+            new AccountCharacterInfo { id = "arkon_pumpkin", name = "FabregasZ", className = "Cavaleiro Abóbora", modelResource = null },
+            new AccountCharacterInfo { id = "arkon_char_inicial", name = "Kaelen", className = "Guardião de Arkon", modelResource = "Models/CharInicial" }
         };
 
         public static int SelectedSlotIndex { get; private set; } = 0;
+        public static string SelectedCharacterId { get; private set; } = "arkon_pumpkin";
         public static string SelectedCharacterName { get; private set; } = "FabregasZ";
         public static string SelectedCharacterClass { get; private set; } = "Cavaleiro Abóbora";
+        public static string SelectedCharacterModelResource { get; private set; } = null;
 
         public static void AddAccountCharacter(string id, string charName, string className)
         {
@@ -36,7 +40,7 @@ namespace Survival2D.UI
             {
                 if (AccountCharacters[i].id == id) return;
             }
-            AccountCharacters.Add(new AccountCharacterInfo { id = id, name = charName, className = className });
+            AccountCharacters.Add(new AccountCharacterInfo { id = id, name = charName, className = className, modelResource = null });
         }
 
         private float prevTimeScale = 1f;
@@ -49,6 +53,7 @@ namespace Survival2D.UI
         private Text statusPrompt;
         private CanvasGroup startButtonGroup;
         private HeroPreviewStudio studio;
+        private readonly List<HeroPreviewStudio> slotStudios = new List<HeroPreviewStudio>();
         private AudioSource lobbyMusicSource;
 
         private int selectedIndex = -1;
@@ -172,8 +177,14 @@ namespace Survival2D.UI
             }
 
             // Spawn owned account characters on bottom-left floor, expanding to the right
+            slotStudios.Clear();
             for (int i = 0; i < AccountCharacters.Count; i++)
             {
+                HeroPreviewStudio s = i == 0
+                    ? studio
+                    : HeroPreviewStudio.CreateForModel(new Vector3(450f + i * 240f, -200f, 450f), AccountCharacters[i].modelResource, 640, 860);
+                if (s != null) s.LivePreview = true;
+                slotStudios.Add(s);
                 BuildCharacterFloorSlot(i);
             }
 
@@ -271,7 +282,8 @@ namespace Survival2D.UI
             var heroGo = new GameObject("Live3DCharacter");
             heroGo.transform.SetParent(slotRect, false);
             var heroRaw = heroGo.AddComponent<RawImage>();
-            heroRaw.texture = studio != null ? studio.HeroTexture : null;
+            HeroPreviewStudio slotStudio = index < slotStudios.Count ? slotStudios[index] : studio;
+            heroRaw.texture = slotStudio != null ? slotStudio.HeroTexture : null;
             heroRaw.raycastTarget = false;
             StretchFull(heroRaw.rectTransform);
 
@@ -283,8 +295,10 @@ namespace Survival2D.UI
             if (startingGame || index < 0 || index >= AccountCharacters.Count) return;
             selectedIndex = index;
             SelectedSlotIndex = index;
+            SelectedCharacterId = AccountCharacters[index].id;
             SelectedCharacterName = AccountCharacters[index].name;
             SelectedCharacterClass = AccountCharacters[index].className;
+            SelectedCharacterModelResource = AccountCharacters[index].modelResource;
 
             if (statusPrompt != null)
             {
@@ -301,15 +315,73 @@ namespace Survival2D.UI
             }
 
             // Selection spotlight + breathing on the chosen hero.
-            if (studio != null) studio.SetSelected(true);
+            for (int i = 0; i < slotStudios.Count; i++)
+            {
+                if (slotStudios[i] != null) slotStudios[i].SetSelected(i == index);
+            }
         }
 
         private void OnStartGameClicked()
         {
             if (startingGame || selectedIndex < 0) return;
+            ApplySelectedCharacterModelToPlayer();
             startingGame = true;
             fadeOutTimer = 0f;
             rootGroup.blocksRaycasts = false;
+        }
+
+        private static void ApplySelectedCharacterModelToPlayer()
+        {
+            if (string.IsNullOrEmpty(SelectedCharacterModelResource)) return;
+            var player = GameObject.FindGameObjectWithTag("Player");
+            if (player == null) return;
+
+            GameObject prefab = Resources.Load<GameObject>(SelectedCharacterModelResource);
+            if (prefab == null) return;
+
+            // Hide original character body renderers while keeping sword, shield, wings, and shadow intact
+            foreach (var r in player.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                string n = r.transform.root.name;
+                bool keep = false;
+                Transform cur = r.transform;
+                while (cur != null && cur != player.transform)
+                {
+                    if (cur.name == "SwordAttachPivot" || cur.name == "ShieldAttachPivot" || cur.name == "WingsAttachPivot" || cur.name == "PlayerRoundShadow")
+                    {
+                        keep = true;
+                        break;
+                    }
+                    cur = cur.parent;
+                }
+                if (!keep) r.enabled = false;
+            }
+
+            var existingCustom = player.transform.Find("CustomSelectedHeroVisual");
+            if (existingCustom != null) Destroy(existingCustom.gameObject);
+
+            var inst = Instantiate(prefab, player.transform, false);
+            inst.name = "CustomSelectedHeroVisual";
+            inst.layer = player.layer;
+
+            Bounds b = new Bounds(inst.transform.position, Vector3.zero);
+            bool hasB = false;
+            foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                r.gameObject.layer = player.layer;
+                if (!hasB) { b = r.bounds; hasB = true; }
+                else b.Encapsulate(r.bounds);
+            }
+            float h = hasB ? Mathf.Max(0.1f, b.size.y) : 1f;
+            float scale = 2.15f / h;
+            inst.transform.localScale = Vector3.one * scale;
+            inst.transform.localRotation = Quaternion.identity;
+            inst.transform.localPosition = hasB
+                ? new Vector3(-b.center.x * scale, -b.min.y * scale, -b.center.z * scale)
+                : Vector3.zero;
+            foreach (var col in inst.GetComponentsInChildren<Collider>(true)) Destroy(col);
         }
 
         private void Update()
@@ -358,6 +430,11 @@ namespace Survival2D.UI
         private void OnDestroy()
         {
             IsShowing = false;
+            for (int i = 0; i < slotStudios.Count; i++)
+            {
+                if (slotStudios[i] != null) Destroy(slotStudios[i].gameObject);
+            }
+            slotStudios.Clear();
             if (studio != null) Destroy(studio.gameObject);
         }
 
